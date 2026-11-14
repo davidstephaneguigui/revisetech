@@ -1,71 +1,72 @@
 # Revisetech
 
-**Revisetech** is a modular Learning Management System (LMS) designed for technology students. The designer is a contract teacher in STI2D. 
-Conceived as a "mobile-first" Progressive Web App (PWA), it allows students to review their courses and practice quizzes, while providing teachers and designers with powerful content management and tracking tools.
+**Revisetech** is a modern, modular Learning Management System (LMS) designed for technology students (initially STI2D). Conceived by a contract teacher, it bridges the gap between rigid institutional frameworks and daily classroom reality. 
 
-## 🎯 Project Objectives
+The project is designed as a "mobile-first" Progressive Web App (PWA), offering a fluid, app-like experience for students, while providing teachers and administrators with powerful, secure content management tools.
 
-The goal is to provide a simple tool for students (usable on iOS and Android without going through app stores) that is robust enough to handle the pedagogical complexity for teachers (classes, sequences, activities, validation, pedagogical freedom).
+## 🏛️ The Core Philosophy: The Two Faces of Revisetech
 
-## ✨ Current Features
+Unlike traditional monolithic applications, Revisetech is built on a strict separation of concerns, effectively creating **two distinct applications sharing a single database**:
 
-### For Learners (Students)
-*   Login and registration via invitation code.
-*   Intuitive navigation through subjects, chapters, sequences, and sessions.
-*   Quizzes with real-time score calculation and badge rewards.
-*   Receive personalized revision suggestions from the teacher.
-*   Access customized content: only activities selected by their teacher (or created locally for their class) are visible.
+1.  **The Backend (The Atelier)**
+    *   **Territory:** Teachers, Designers, Regulators (merged Referees/Supervisors).
+    *   **Purpose:** Content creation, validation, workflow management, and statistics.
+    *   **Tech:** Django (Server-Side Rendering, secure forms, Chart.js).
+    *   **Philosophy:** Robustness, security, and pedagogical complexity.
+
+2.  **The Frontend (The Arena)**
+    *   **Territory:** Students.
+    *   **Purpose:** Consuming courses, taking interactive quizzes, receiving immediate feedback, and gamification (badges, progress).
+    *   **Tech:** React (Single Page Application, API-driven).
+    *   **Philosophy:** Fluidity, reactivity, and seamless UX.
+
+*These two faces communicate exclusively via a secure API.*
+
+## ✨ Features by Role
+
+### For Students (The Arena)
+*   **Interactive Learning:** Consume customized content (only what the teacher has assigned).
+*   **Dynamic Quizzes:** Real-time score calculation, immediate visual feedback, and badge rewards.
+*   **PWA Ready:** Designed to be installable on mobile devices and usable offline (Roadmap).
+*   **Personalized Follow-up:** Receive targeted revision suggestions from teachers.
 
 ### For Teachers
-*   Create and manage classes (generate invitation codes).
-*   Associate validated subjects with their classes.
-*   **Detailed student tracking**: 4-level navigation (Class -> Sequence -> Session -> Student Profile) with color-coded global scores (Option B calculation).
-*   **Pedagogical Freedom**: 
-    *   Track session completion (Done/Not done).
-    *   Create local activities specific to their class.
-    *   Select, deselect, and reorder activities for their sessions.
-    *   Propose local activities to Designers for global publication.
-*   **Activity Bank**: Browse and import activities shared by other teachers.
-*   Send targeted suggestions (courses to review or exercises to redo).
+*   **Class Management:** Create classes, generate invitation codes, and track student progress.
+*   **Pedagogical Freedom:** Track session completion, select/reorder activities, and create *local* activities specific to their class.
+*   **Activity Bank:** Browse, import, and propose activities shared by other teachers.
 
 ### For Designers
-*   Dedicated workspace for pedagogical content creation.
-*   Create sequences and sessions.
-*   Create activities (Courses, Practical Work, Quizzes).
-*   **Proposals Workflow**: Review and accept/reject local activities proposed by teachers to promote them to the global repository.
+*   **Workshop:** Dedicated space to create subjects, chapters, sequences, and sessions.
+*   **Content Creation:** Build courses, practical work, and quizzes.
+*   **AI-Assisted Generation:** (Upcoming) Use AI to generate course skeletons as a starting point.
 
-### For Referees and Supervisors
-*   **Validation workflow**: submission, validation, and rejection of intentions and contents.
-*   **Second validation**: Ensure objectivity by preventing the first referee from giving a second review.
-*   **Statistics Dashboard**: View aggregated statistics (average, min, max, success rate) on published sequences, without accessing individual grades.
-*   Publish sequences and monitor their usage across classes.
+### For Regulators (Formerly Referee & Supervisor)
+*   **Unified Workflow:** A single, streamlined role responsible for both pedagogical validation and final publication.
+*   **Quality Control:** Review, validate, or reject intentions and contents. Manage the "Second Review" process for objectivity.
+*   **Analytics:** View aggregated statistics on published sequences without accessing individual student grades.
 
-## 🏗️ Architecture
+## 🏗️ Architecture & Tech Stack
 
-The project follows the principles of **Domain-Driven Design (DDD)**. Each Django app corresponds to a specific business domain:
+The project follows the **Domain-Driven Design (DDD)** principles. All Django apps live inside `backend/apps/`:
 
-*   `accounts`: Identity management, users, and role-based routing (Django Groups).
-*   `pedagogy`: The pure data repository (Subject, Chapter, Sequence, Session, Activity, Question). *No business views here.*
-*   `authoring`: The Designer's workshop (content creation, proposals review, activity bank).
-*   `review`: The Referee's office (pedagogical validation).
-*   `publishing`: The Supervisor's office (final publication and sequence statistics).
-*   `classroom`: The Teacher's space (class management, pedagogical freedom, local activities).
-*   `learning`: The Student's space (navigation and results).
-*   `core`: Cross-cutting views (home dashboard, help center).
+*   `accounts`: Identity, users, and role hierarchy.
+*   `pedagogy`: Pure data models (Subject, Chapter, Sequence, Session, Activity).
+*   `authoring`: The Designer's workspace.
+*   `regulation`: The unified validation and publication workflow (formerly `review` & `publishing`).
+*   `classroom`: The Teacher's space (pedagogical freedom).
+*   `learning`: The Student's data layer (API endpoints).
+*   `core`: Cross-cutting dashboard views.
 
-## 🛠️ Tech Stack
+**Environment & Stack:**
+*   **Backend:** Python 3.14, Django 6.x, SQLite (Dev).
+*   **Frontend:** React, Vite, Bootstrap 5 (for the Atelier).
+*   **Environment:** WSL 2 (Ubuntu) + VS Code (Remote).
 
-*   **Backend:** Python 3.13, Django 6.1.2
-*   **Database:** SQLite (development) / PostgreSQL (future production)
-*   **Frontend:** HTML5, CSS3, Bootstrap 5, Vanilla JavaScript (AJAX for toggles and ordering)
-*   **Typography:** Roboto font (via Google Fonts)
-*   **Future:** React (interactive islands for Quizzes and Dashboards), PWA (Manifest & Service Worker)
+## 🚀 Local Installation (WSL Environment)
 
-## 🚀 Local Installation
+The project is optimized to run in a Linux environment via WSL 2.
 
-### Prerequisites
-*   Python 3.10+
-*   Git
+**Prerequisites:** Windows 11, WSL 2 (Ubuntu), VS Code with "Remote - WSL" extension.
 
 ### Steps
 
@@ -121,13 +122,15 @@ The admin panel is available at `http://127.0.0.1:8000/admin/`.
 *   **Methodology:** Step-by-step resolution mode for complex tasks.
 *   **Versioning:** One commit per stable feature with a clear message in English.
 
-## 🗺️ Roadmap
 
-- [ ] Finalize the validation workflow (Referee / Supervisor).
-- [ ] Fix the display of Inlines in the Django admin.
-- [ ] Transform the application into a PWA (Progressive Web App).
-- [ ] Integrate React islands for interactive components (Quizzes, Dashboards).
-- [ ] Create BPMN diagrams of the platform.
+🗺️ Roadmap (Next Steps)
+☑ Secure the API and workflow (Audit fixes).
+☑ Merge Referee/Supervisor into a single "Regulator" role.
+□ Install Django REST Framework (DRF) for the Arena API.
+□ Migrate the student interface to React (LessonRunner).
+□ Integrate AI (LLM) for course skeleton generation.
+□ PWA integration (Service Worker & Offline mode).
+
 
 ---
 *Project developed by David Guigui.*

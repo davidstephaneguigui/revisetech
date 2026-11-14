@@ -84,6 +84,7 @@ class ClassTests(RevisetechTestCase):
 
 class SessionPreparationTests(RevisetechTestCase):
     def setUp(self):
+        super().setUp()
         self.sequence, self.session, self.quiz = self.make_published_quiz()
         self.login(self.teacher)
 
@@ -155,6 +156,7 @@ class SessionPreparationTests(RevisetechTestCase):
 
 class StudentFollowUpTests(RevisetechTestCase):
     def setUp(self):
+        super().setUp()
         self.sequence, self.session, self.quiz = self.make_published_quiz(questions=2)
 
     def test_teacher_opens_the_profile_of_own_student(self):
@@ -191,6 +193,7 @@ class StudentFollowUpTests(RevisetechTestCase):
 
 class StatisticsTests(RevisetechTestCase):
     def setUp(self):
+        super().setUp()
         self.sequence, self.session, self.quiz = self.make_published_quiz(questions=2)
 
     def result(self, student, score):

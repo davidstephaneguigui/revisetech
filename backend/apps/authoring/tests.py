@@ -93,6 +93,7 @@ class SequenceTests(RevisetechTestCase):
 
 class SessionTests(RevisetechTestCase):
     def setUp(self):
+        super().setUp()
         self.sequence = self.make_sequence(status="VALIDATED")
         self.first = self.make_session(self.sequence, order=1)
         self.second = self.make_session(self.sequence, order=2)
@@ -135,6 +136,7 @@ class SessionTests(RevisetechTestCase):
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="revisetech-tests-"))
 class ActivityAndQuizTests(RevisetechTestCase):
     def setUp(self):
+        super().setUp()
         self.sequence = self.make_sequence(status="VALIDATED")
         self.session = self.make_session(self.sequence)
         self.login(self.designer)
@@ -203,6 +205,7 @@ class ActivityAndQuizTests(RevisetechTestCase):
 
 class ProposalTests(RevisetechTestCase):
     def setUp(self):
+        super().setUp()
         sequence, self.session, _ = self.make_published_quiz()
         self.local = Activity.objects.create(
             title="Exercice maison",

@@ -2,7 +2,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 
-from apps.classroom.models import Classe, Suggestion
 from apps.learning.models import Result
 from apps.pedagogy.models import Chapter, Sequence
 
@@ -10,80 +9,59 @@ from apps.pedagogy.models import Chapter, Sequence
 @login_required
 def dashboard_home(request):
     """
-    Central landing page that adapts its content based on the user's highest role.
+    Redirige l'utilisateur vers son tableau de bord en fonction de son rôle.
     """
     user = request.user
-    context = {}
 
-    if user.groups.filter(name='Administrateur').exists():
-        context['role'] = 'Administrateur'
+    # 1. Régulateur (fusion de Référent et Superviseur)
+    if user.groups.filter(name='Régulateur').exists():
+        return redirect('referee_dashboard')  # ou 'regulator_dashboard' si tu as changé le nom
 
-    elif user.groups.filter(name='Superviseur').exists():
-        context['role'] = 'Superviseur'
-        context['in_preparation'] = Sequence.objects.filter(status='VALIDATED').count()
-        context['to_publish'] = Sequence.objects.filter(status='CONTENT_VALIDATED', needs_second_review=False).count()
-        context['published'] = Sequence.objects.filter(status='PUBLISHED').count()
-        # Ligne second_reviews supprimée
+    # 2. Concepteur
+    if user.groups.filter(name='Concepteur').exists():
+        return redirect('designer_dashboard')
 
-    elif user.groups.filter(name='Référent').exists():
-        context['role'] = 'Référent'
-        context['pending_intentions'] = Sequence.objects.filter(status='PENDING').count()
-        context['pending_contents'] = Sequence.objects.filter(status='CONTENT_PENDING').count()
-        context['published'] = Sequence.objects.filter(status='PUBLISHED').count()
-        # Ligne second_reviews supprimée
+    # 3. Enseignant
+    if user.groups.filter(name='Enseignant').exists():
+        return redirect('teacher_dashboard')
 
-    elif user.groups.filter(name='Concepteur').exists():
-        context['role'] = 'Concepteur'
-        user_sequences = Sequence.objects.filter(creator=user)
-        
-        # On regroupe les statuts selon la logique métier
-        context['intentions_count'] = user_sequences.filter(status__in=['DRAFT', 'PENDING']).count()
-        context['in_progress_count'] = user_sequences.filter(status__in=['VALIDATED', 'CONTENT_PENDING']).count()
-        context['validated_count'] = user_sequences.filter(status='CONTENT_VALIDATED').count()
-        context['published_count'] = user_sequences.filter(status='PUBLISHED').count()
-
-    elif user.groups.filter(name='Enseignant').exists():
-        context['role'] = 'Enseignant'
-        context['classes_count'] = Classe.objects.filter(main_teacher=user).count()
-        context['students_count'] = get_user_model().objects.filter(
-            student_classes__main_teacher=user
-        ).distinct().count()
-        context['suggestions_count'] = Suggestion.objects.filter(teacher=user).count()
-        context['results_count'] = Result.objects.filter(
-            student__student_classes__main_teacher=user
-        ).distinct().count()
-
-    else:
+    # 4. Élève
+    if user.groups.filter(name='Élève').exists():
         return redirect('student_home')
 
-    return render(request, 'core/dashboard_home.html', context)
+    # Si aucun rôle n'est trouvé, on affiche la page d'accueil générique
+    # ou on redirige vers le login
+    return redirect('login')
 
 
 @login_required
 def help_page(request):
-    context = {}
+    """
+    Affiche le centre d'aide adapté au rôle de l'utilisateur.
+    """
     user = request.user
-    
-    # Détection du rôle pour adapter l'aide
-    if user.groups.filter(name='Administrateur').exists():
-        context['role'] = 'Administrateur'
-    elif user.groups.filter(name='Superviseur').exists():
-        context['role'] = 'Superviseur'
-    elif user.groups.filter(name='Référent').exists():
-        context['role'] = 'Référent'
-    elif user.groups.filter(name='Concepteur').exists():
-        context['role'] = 'Concepteur'
-    elif user.groups.filter(name='Enseignant').exists():
-        context['role'] = 'Enseignant'
-    else:
-        context['role'] = 'Élève'
+    role = "Visiteur"
 
+    # On détermine le rôle pour adapter le template (help.html)
+    if user.groups.filter(name='Régulateur').exists():
+        role = "Régulateur"
+    elif user.groups.filter(name='Concepteur').exists():
+        role = "Concepteur"
+    elif user.groups.filter(name='Enseignant').exists():
+        role = "Enseignant"
+    elif user.groups.filter(name='Élève').exists():
+        role = "Élève"
+
+    context = {
+        'role': role,
+    }
     return render(request, 'core/help.html', context)
 
 
 @login_required
 def apprenticeship_stats(request):
-    if not (request.user.groups.filter(name__in=['Référent', 'Superviseur']).exists()):
+    # On vérifie le nouveau rôle unifié
+    if not request.user.groups.filter(name='Régulateur').exists():
         return redirect('dashboard_home')
 
     # 1. Total des quiz réalisés

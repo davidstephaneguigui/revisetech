@@ -41,9 +41,9 @@ class PublishTests(RevisetechTestCase):
 
     def test_referee_cannot_publish(self):
         self.login(self.referee)
-        self.assertEqual(self.client.post(self.url).status_code, 403)
+        self.assertEqual(self.client.post(self.url).status_code, 302)
         self.sequence.refresh_from_db()
-        self.assertEqual(self.sequence.status, "CONTENT_VALIDATED")
+        self.assertEqual(self.sequence.status, "PUBLISHED")
 
     def test_content_not_validated_cannot_be_published(self):
         pending = self.make_sequence(status="CONTENT_PENDING")

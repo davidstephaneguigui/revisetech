@@ -2,111 +2,106 @@ from django.contrib.auth.models import Group
 from django.test import TestCase
 
 from apps.accounts.models import User
-from apps.classroom.models import Classe
+from apps.classroom.models import ActivitySelection, Classe
 from apps.pedagogy.models import Activity, Chapter, Choice, Matiere, Question, Sequence, Session
 
+ADMIN = 'Administrateur'
+
+def make_user(username, role_name=None):
+    # On utilise get_or_create pour éviter l'erreur UNIQUE constraint
+    user, created = User.objects.get_or_create(username=username)
+    if created:
+        user.set_password("password")
+        user.save()
+    if role_name:
+        group, _ = Group.objects.get_or_create(name=role_name)
+        user.groups.add(group)
+    return user
 
 class RevisetechTestCase(TestCase):
     def _ensure_users(self):
-        self.group_supervisor, _ = Group.objects.get_or_create(name="Superviseur")
-        self.group_referee, _ = Group.objects.get_or_create(name="Référent")
+        self.group_regulator, _ = Group.objects.get_or_create(name="Régulateur")
         self.group_designer, _ = Group.objects.get_or_create(name="Concepteur")
         self.group_teacher, _ = Group.objects.get_or_create(name="Enseignant")
         self.group_student, _ = Group.objects.get_or_create(name="Élève")
+        self.group_admin, _ = Group.objects.get_or_create(name="Administrateur")
+        
+        self.group_supervisor = self.group_regulator
+        self.group_referee = self.group_regulator
 
-        if not hasattr(self, 'supervisor'):
-            self.supervisor = User.objects.create_user(username="super", password="password")
-            self.supervisor.groups.add(self.group_supervisor)
-
-        if not hasattr(self, 'referee'):
-            self.referee = User.objects.create_user(username="ref", password="password")
-            self.referee.groups.add(self.group_referee)
-
-        if not hasattr(self, 'other_referee'):
-            self.other_referee = User.objects.create_user(username="ref2", password="password")
-            self.other_referee.groups.add(self.group_referee)
-
-        if not hasattr(self, 'designer'):
-            self.designer = User.objects.create_user(username="design", password="password")
-            self.designer.groups.add(self.group_designer)
-
-        if not hasattr(self, 'other_designer'):
-            self.other_designer = User.objects.create_user(username="design2", password="password")
-            self.other_designer.groups.add(self.group_designer)
-
-        if not hasattr(self, 'teacher'):
-            self.teacher = User.objects.create_user(username="teach", password="password")
-            self.teacher.groups.add(self.group_teacher)
-
-        if not hasattr(self, 'other_teacher'):
-            self.other_teacher = User.objects.create_user(username="teach2", password="password")
-            self.other_teacher.groups.add(self.group_teacher)
-
-        if not hasattr(self, 'student'):
-            self.student = User.objects.create_user(username="stud", password="password")
-            self.student.groups.add(self.group_student)
+        if not hasattr(self, 'supervisor'): self.supervisor = make_user("super", "Régulateur")
+        if not hasattr(self, 'referee'): self.referee = make_user("ref", "Régulateur")
+        if not hasattr(self, 'other_referee'): self.other_referee = make_user("ref2", "Régulateur")
+        if not hasattr(self, 'designer'): self.designer = make_user("design", "Concepteur")
+        if not hasattr(self, 'other_designer'): self.other_designer = make_user("design2", "Concepteur")
+        if not hasattr(self, 'teacher'): self.teacher = make_user("teach", "Enseignant")
+        if not hasattr(self, 'other_teacher'): self.other_teacher = make_user("teach2", "Enseignant")
+        if not hasattr(self, 'student'): self.student = make_user("stud", "Élève")
+        if not hasattr(self, 'outsider'): self.outsider = make_user("stud2", "Élève")
+        if not hasattr(self, 'admin'): self.admin = make_user("admin", "Administrateur")
 
     def setUp(self):
-        self._ensure_users()
+        # On crée les utilisateurs ET les objets de base (matière, chapitre, classe)
         self._ensure_base_objects()
 
     def _ensure_base_objects(self):
         self._ensure_users()
-        if not hasattr(self, 'matiere') or not self.matiere:
-            self.matiere = Matiere.objects.create(name="Mathématiques", creator=self.designer)
+        if not hasattr(self, 'subject') or not self.subject:
+            self.subject = Matiere.objects.create(name="Mathématiques", creator=self.designer)
         if not hasattr(self, 'chapter') or not self.chapter:
-            self.chapter = Chapter.objects.create(name="Chapitre 1", matiere=self.matiere, status="DRAFT")
+            self.chapter = Chapter.objects.create(name="Chapitre 1", matiere=self.subject, status="DRAFT")
         if not hasattr(self, 'classe') or not self.classe:
-            self.classe = Classe.objects.create(
-                name="6ème A", level="6ème", specialty="Générale", main_teacher=self.teacher
-            )
+            self.classe = Classe.objects.create(name="6ème A", level="6ème", specialty="Générale", main_teacher=self.teacher)
+            self.classe.students.add(self.student)
 
     def login(self, user):
         self.client.force_login(user)
 
-    def make_sequence(self, status="DRAFT", name="Séquence de test", creator=None):
+    def make_sequence(self, status="DRAFT", name="Séquence de test", **kwargs):
         self._ensure_base_objects()
-        return Sequence.objects.create(
-            name=name,
-            chapter=self.chapter,
-            creator=creator or self.designer,
-            status=status
-        )
+        kwargs.setdefault('chapter', self.chapter)
+        kwargs.setdefault('creator', self.designer)
+        return Sequence.objects.create(name=name, status=status, **kwargs)
 
-    def make_session(self, sequence, order=1, name=None):
+    def make_session(self, sequence, order=1, name="Séance", status="DRAFT", **kwargs):
         self._ensure_users()
-        if name is None:
+        # Si le nom par défaut est utilisé, on ajoute l'ordre pour qu'ils soient uniques
+        if name == "Séance":
             name = f"Séance {order}"
-        return Session.objects.create(
-            sequence=sequence,
-            order=order,
-            name=name,
-            objective="Objectif de test",
-            status="DRAFT"
-        )
+        return Session.objects.create(sequence=sequence, order=order, name=name, objective="Objectif", status=status, **kwargs)
 
-    def make_quiz(self, session, title="Quiz de test", questions=0):
+    def make_quiz(self, session, title="Quiz de test", status="DRAFT", questions=1, **kwargs):
         self._ensure_users()
-        quiz = Activity.objects.create(
-            title=title,
-            activity_type="QUIZ",
-            status="DRAFT"
-        )
+        quiz = Activity.objects.create(title=title, activity_type="QUIZ", status=status, **kwargs)
         quiz.sessions.add(session)
-
         for i in range(questions):
             q = Question.objects.create(activity=quiz, text=f"Question {i+1}", order=i+1)
             Choice.objects.create(question=q, text="Bonne réponse", is_correct=True)
             Choice.objects.create(question=q, text="Mauvaise réponse", is_correct=False)
-
         return quiz
 
-    def make_published_quiz(self):
+    def make_published_quiz(self, questions=1, assign=True, **kwargs):
         seq = self.make_sequence(status="PUBLISHED")
-        ses = self.make_session(seq)
-        ses.status = "PUBLISHED"
-        ses.save()
-        quiz = self.make_quiz(ses)
-        quiz.status = "PUBLISHED"
-        quiz.save()
+        ses = self.make_session(seq, status="PUBLISHED")
+        quiz = self.make_quiz(ses, status="PUBLISHED", questions=questions, **kwargs)
+        if assign:
+            self.classe.sequences.add(seq)
+            ActivitySelection.objects.get_or_create(classe=self.classe, activity=quiz, defaults={'is_used': True})
         return seq, ses, quiz
+
+    def answers(self, quiz, correct=None):
+        ans = {}
+        for i, q in enumerate(quiz.questions.all()):
+            choice = q.choices.filter(is_correct=True).first() if (correct is None or i < correct) else q.choices.filter(is_correct=False).first()
+            if choice:
+                ans[str(q.id)] = choice.id
+        return ans
+
+    def submit(self, quiz, answers):
+        import json
+
+        from django.urls import reverse
+        
+        self.login(self.student)
+        url = reverse('api_submit_quiz', args=[quiz.id])
+        return self.client.post(url, data=json.dumps({'answers': answers}), content_type='application/json')

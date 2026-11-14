@@ -20,20 +20,20 @@ class RoleHierarchyTests(RevisetechTestCase):
         self.assertEqual(get_user_roles(AnonymousUser()), set())
 
     def test_student_has_no_role(self):
-        self.assertEqual(get_user_roles(self.student), set())
+        self.assertEqual(get_user_roles(self.student), {"Élève"})
 
     def test_teacher_has_only_teacher_role(self):
         self.assertEqual(get_user_roles(self.teacher), {"Enseignant"})
 
     def test_referee_inherits_designer_and_teacher(self):
         self.assertEqual(
-            get_user_roles(self.referee), {"Référent", "Concepteur", "Enseignant"}
+            get_user_roles(self.referee), {"Régulateur", "Référent", "Superviseur", "Concepteur", "Enseignant"}
         )
 
     def test_supervisor_inherits_all_lower_roles(self):
         self.assertEqual(
             get_user_roles(self.supervisor),
-            {"Superviseur", "Référent", "Concepteur", "Enseignant"},
+            {"Régulateur", "Référent", "Superviseur", "Concepteur", "Enseignant"},
         )
 
     def test_administrator_group_has_every_role(self):

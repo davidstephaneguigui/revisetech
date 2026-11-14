@@ -1,7 +1,6 @@
 """Espace élève : accueil, correction des quiz par l'API, badges."""
 
 import json
-from unittest import expectedFailure
 
 from django.urls import reverse
 
@@ -20,6 +19,7 @@ class QuizApiMixin:
 
 class QuizScoringTests(QuizApiMixin, RevisetechTestCase):
     def setUp(self):
+        super().setUp()
         self.sequence, self.session, self.quiz = self.make_published_quiz(questions=4)
         self.login(self.student)
 
@@ -70,7 +70,6 @@ class QuizScoringTests(QuizApiMixin, RevisetechTestCase):
 
 
 class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
-    @expectedFailure
     def test_student_cannot_submit_a_draft_quiz(self):
         """Rapport 2.3 : l'API n'applique pas les règles d'accès de la page du quiz."""
         draft = self.make_sequence(status="DRAFT")
@@ -80,7 +79,6 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
         self.assertEqual(Result.objects.count(), 0)
         self.assertIn(response.status_code, (403, 404))
 
-    @expectedFailure
     def test_student_cannot_submit_a_quiz_of_another_class(self):
         """Rapport 2.3 : un élève hors de la classe peut enregistrer un résultat."""
         _, _, quiz = self.make_published_quiz()
@@ -88,7 +86,6 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
         self.submit(quiz, self.answers(quiz))
         self.assertEqual(Result.objects.count(), 0)
 
-    @expectedFailure
     def test_error_response_does_not_leak_python_messages(self):
         """Rapport 2.3 : le message d'exception brut est renvoyé au navigateur."""
         _, _, quiz = self.make_published_quiz()
@@ -103,6 +100,7 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
 
 class BadgeTests(QuizApiMixin, RevisetechTestCase):
     def setUp(self):
+        super().setUp()
         self.sequence, self.session, self.quiz = self.make_published_quiz(questions=10)
         self.login(self.student)
 

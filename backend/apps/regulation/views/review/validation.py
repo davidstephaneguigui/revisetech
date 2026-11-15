@@ -4,14 +4,14 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from apps.accounts.decorators import is_designer, is_referee
+from apps.accounts.decorators import is_designer, is_regulator
 from apps.pedagogy.models import Sequence, Session
 from apps.regulation.forms import DevalidationForm
 
 
 @require_POST
 @login_required
-@is_referee
+@is_regulator
 def validate_sequence(request, sequence_id):
     """
     Allows a referee to validate a sequence and generates the session skeleton.
@@ -43,12 +43,12 @@ def validate_sequence(request, sequence_id):
         
         messages.success(request, f"L'intention de la séquence '{sequence.name}' a été validée. Le squelette des séances a été généré.")
     
-    return redirect(reverse('referee_dashboard') + '?section=intentions')
+    return redirect(reverse('regulator_dashboard') + '?section=intentions')
 
 
 @require_POST
 @login_required
-@is_referee
+@is_regulator
 def reject_sequence(request, sequence_id):
     """
     Allows a referee to reject a sequence with a mandatory reason and comment.
@@ -72,12 +72,12 @@ def reject_sequence(request, sequence_id):
         else:
             messages.error(request, "Vous devez obligatoirement justifier votre rejet par un commentaire.")
     
-    return redirect('referee_dashboard')
+    return redirect('regulator_dashboard')
 
 
 @require_POST
 @login_required
-@is_referee
+@is_regulator
 def invalidate_sequence(request, sequence_id):
     """
     Allows a referee to cancel a validation with a mandatory reason and comment.
@@ -87,7 +87,7 @@ def invalidate_sequence(request, sequence_id):
     # On vérifie d'abord si le statut permet l'annulation
     if sequence.status not in ['VALIDATED', 'CONTENT_PENDING', 'CONTENT_VALIDATED']:
         messages.error(request, "Cette action n'est pas autorisée pour cette séquence.")
-        return redirect('referee_dashboard')
+        return redirect('regulator_dashboard')
 
     form = DevalidationForm(request.POST)
     if form.is_valid():
@@ -111,12 +111,12 @@ def invalidate_sequence(request, sequence_id):
     else:
         messages.error(request, "Vous devez obligatoirement justifier cette annulation par un commentaire.")
             
-    return redirect('referee_dashboard')
+    return redirect('regulator_dashboard')
 
 
 @require_POST
 @login_required
-@is_referee
+@is_regulator
 def validate_content(request, sequence_id):
     """
     Allows a referee to validate the final content of a sequence with a comment.
@@ -142,19 +142,19 @@ def validate_content(request, sequence_id):
             chapter.save()
             messages.success(request, f"Le chapitre '{chapter.name}' est complet et prêt pour la publication.")
             
-    # Case 2: Second review requested by the supervisor
+    # Case 2: Second review requested by a regulator
     elif sequence.status == 'CONTENT_VALIDATED' and sequence.needs_second_review:
-        # <-- NOUVEAU : On vérifie que ce n'est pas le même référent
+        # <-- On vérifie que ce n'est pas le même régulateur
         if sequence.first_referee == request.user:
-            messages.error(request, "Vous ne pouvez pas donner un second avis sur une séquence que vous avez déjà validée. Un autre référent doit intervenir.")
-            return redirect('referee_dashboard')
+            messages.error(request, "Vous ne pouvez pas donner un second avis sur une séquence que vous avez déjà validée. Un autre régulateur doit intervenir.")
+            return redirect('regulator_dashboard')
             
         sequence.referee_comment += f"\n\n--- Second avis ---\n{comment}"
         sequence.needs_second_review = False
         sequence.save()
         messages.success(request, f"Votre second avis sur la séquence '{sequence.name}' a été enregistré.")
             
-    return redirect(reverse('referee_dashboard') + '?section=contents')
+    return redirect(reverse('regulator_dashboard') + '?section=contents')
 
 
 @require_POST
@@ -169,7 +169,7 @@ def submit_content(request, sequence_id):
     if sequence.status == 'VALIDATED':
         sequence.status = 'CONTENT_PENDING'
         sequence.save()
-        messages.success(request, "Le contenu de la séquence a été soumis au référent pour validation.")
+        messages.success(request, "Le contenu de la séquence a été soumis au régulateur pour validation.")
     
     return redirect('manage_sequence', sequence_id=sequence.id)
 

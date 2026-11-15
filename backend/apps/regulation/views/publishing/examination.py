@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from apps.accounts.decorators import is_supervisor
+from apps.accounts.decorators import is_regulator
 from apps.classroom.utils import compute_sequence_stats
 from apps.pedagogy.models import Sequence
 
@@ -12,9 +12,9 @@ from apps.pedagogy.models import Sequence
 def sequence_stats(request, sequence_id):
     sequence = get_object_or_404(Sequence, id=sequence_id)
     
-    # Sécurité : accessible aux Enseignants, Référents, Superviseurs
+    # Sécurité : accessible aux Enseignants, Régulateurs et aux Administrateurs uniquement
     user = request.user
-    if not (user.groups.filter(name__in=['Enseignant', 'Référent', 'Superviseur', 'Administrateur']).exists()):
+    if not (user.groups.filter(name__in=['Enseignant', 'Régulateur', 'Superviseur', 'Administrateur']).exists()):
         return redirect('dashboard_home')
 
     # Stats globales (toutes classes confondues)
@@ -44,21 +44,21 @@ def sequence_stats(request, sequence_id):
 
 
 @login_required
-@is_supervisor
-def supervisor_sequence_exam(request, sequence_id):
+@is_regulator
+def regulator_sequence_exam(request, sequence_id):
     sequence = get_object_or_404(Sequence, id=sequence_id)
     exam_type = request.GET.get('type', 'to_publish')
     
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Espace Superviseur', 'url': reverse('supervisor_dashboard')},
+        {'label': 'Espace Régulateur', 'url': reverse('regulator_publishing_dashboard')},
         {'label': sequence.name, 'url': None}
     ]
 
-    # On récupère les référents pour la demande de second avis
-    # (On exclut le premier référent si possible, sinon on prend tous les référents)
+    # On récupère les régulateurs pour la demande de second avis
+    # (On exclut le premier régulateur si possible, sinon on prend tous les régulateurs)
     User = get_user_model()
-    available_referees = User.objects.filter(groups__name='Référent')
+    available_referees = User.objects.filter(groups__name='Régulateur')
     if sequence.first_referee:
         available_referees = available_referees.exclude(id=sequence.first_referee.id)
 
@@ -69,4 +69,4 @@ def supervisor_sequence_exam(request, sequence_id):
         'sessions': sequence.sessions.all().order_by('order'),
         'available_referees': available_referees,
     }
-    return render(request, 'publishing/supervisor_sequence_exam.html', context)
+    return render(request, 'publishing/regulator_sequence_exam.html', context)

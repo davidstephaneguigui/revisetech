@@ -8,11 +8,11 @@ from apps.testing import ADMIN, RevisetechTestCase, make_user
 
 # Tableau de bord de chaque espace, et rôle minimum pour y entrer
 SPACES = {
-    "teacher_dashboard": "teacher",
-    "designer_dashboard": "designer",
-    "referee_dashboard": "referee",
-    "supervisor_dashboard": "supervisor",
-}
+        "teacher_dashboard": "teacher",
+        "designer_dashboard": "designer",
+        "regulator_dashboard": "regulator2",       
+        "regulator_publishing_dashboard": "regulator",
+    }
 
 
 class RoleHierarchyTests(RevisetechTestCase):
@@ -25,27 +25,28 @@ class RoleHierarchyTests(RevisetechTestCase):
     def test_teacher_has_only_teacher_role(self):
         self.assertEqual(get_user_roles(self.teacher), {"Enseignant"})
 
-    def test_referee_inherits_designer_and_teacher(self):
+    def test_regulator2_inherits_designer_and_teacher(self):
         self.assertEqual(
-            get_user_roles(self.referee), {"Régulateur", "Référent", "Superviseur", "Concepteur", "Enseignant"}
+            get_user_roles(self.regulator2), 
+            {"Régulateur", "Concepteur", "Enseignant"}
         )
 
-    def test_supervisor_inherits_all_lower_roles(self):
+    def test_regulator_inherits_all_lower_roles(self):
         self.assertEqual(
-            get_user_roles(self.supervisor),
-            {"Régulateur", "Référent", "Superviseur", "Concepteur", "Enseignant"},
+            get_user_roles(self.regulator),
+            {"Régulateur", "Concepteur", "Enseignant"},
         )
 
     def test_administrator_group_has_every_role(self):
         admin = make_user("admin", ADMIN)
-        self.assertIn("Superviseur", get_user_roles(admin))
+        self.assertIn("Régulateur", get_user_roles(admin))
         self.assertIn("Administrateur", get_user_roles(admin))
 
     def test_superuser_has_every_role(self):
         root = make_user("root")
         root.is_superuser = True
         root.save()
-        self.assertIn("Superviseur", get_user_roles(root))
+        self.assertIn("Régulateur", get_user_roles(root))
 
 
 class SpaceAccessTests(RevisetechTestCase):
@@ -70,18 +71,18 @@ class SpaceAccessTests(RevisetechTestCase):
 
     def test_teacher_cannot_open_higher_spaces(self):
         self.login(self.teacher)
-        for url_name in ("designer_dashboard", "referee_dashboard", "supervisor_dashboard"):
+        for url_name in ("designer_dashboard", "regulator_dashboard", "regulator_publishing_dashboard"):
             with self.subTest(space=url_name):
                 self.assertEqual(self.client.get(reverse(url_name)).status_code, 403)
 
     def test_designer_cannot_open_review_or_publishing(self):
         self.login(self.designer)
-        for url_name in ("referee_dashboard", "supervisor_dashboard"):
+        for url_name in ("regulator_dashboard", "regulator_publishing_dashboard"):
             with self.subTest(space=url_name):
                 self.assertEqual(self.client.get(reverse(url_name)).status_code, 403)
 
-    def test_supervisor_opens_lower_spaces_by_inheritance(self):
-        self.login(self.supervisor)
+    def test_regulator_opens_lower_spaces_by_inheritance(self):
+        self.login(self.regulator)
         for url_name in SPACES:
             with self.subTest(space=url_name):
                 self.assertEqual(self.client.get(reverse(url_name)).status_code, 200)

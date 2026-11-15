@@ -2,13 +2,13 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
-from apps.accounts.decorators import is_referee
+from apps.accounts.decorators import is_regulator
 from apps.pedagogy.models import Chapter, Sequence
 
 
 @login_required
-@is_referee
-def referee_dashboard(request):
+@is_regulator
+def regulator_dashboard(request):
     # On récupère la section demandée (intentions par défaut)
     open_section = request.GET.get('section', 'intentions')
     
@@ -45,12 +45,12 @@ def referee_dashboard(request):
         'open_section': open_section, # On passe la section au template
     }
     
-    return render(request, 'review/referee_home.html', context)
+    return render(request, 'review/regulator_home.html', context)
 
 
 @login_required
-@is_referee
-def referee_chapter_detail(request, chapter_id):
+@is_regulator
+def regulator_chapter_detail(request, chapter_id):
     chapter = get_object_or_404(Chapter, id=chapter_id)
     
     # Tri strict : Intentions (date), puis Contenus (date), puis 2ème avis
@@ -61,7 +61,7 @@ def referee_chapter_detail(request, chapter_id):
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Espace Référent', 'url': reverse('referee_dashboard')},
+        {'label': 'Espace Régulateur', 'url': reverse('regulator_dashboard')},
         {'label': chapter.name, 'url': None}
     ]
 
@@ -73,5 +73,5 @@ def referee_chapter_detail(request, chapter_id):
         'published': published,
         'breadcrumbs': breadcrumbs,
     }
-    return render(request, 'review/referee_chapter_detail.html', context)
+    return render(request, 'review/regulator_chapter_detail.html', context)
 

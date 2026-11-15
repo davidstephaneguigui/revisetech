@@ -27,11 +27,7 @@ def apply(sequence, action, user, comment=""):
 
     # 1. Vérification du rôle
     user_groups = list(user.groups.values_list('name', flat=True))
-    
-    # On accepte les anciens noms de rôles pour assurer la transition
     required_roles = [required_role]
-    if required_role == "Régulateur":
-        required_roles.extend(["Référent", "Superviseur"])
 
     if not any(role in user_groups for role in required_roles):
         raise PermissionDenied(_("Vous n'avez pas le rôle requis pour cette action."))

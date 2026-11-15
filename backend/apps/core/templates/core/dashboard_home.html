@@ -59,10 +59,10 @@
                 </a>
             </div>
 
-        {% elif role == 'Référent' %}
-            <!-- Intentions -->
+        {% elif role == 'Régulateur' %}
+            <!-- Intentions (à valider) -->
             <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'referee_dashboard' %}?section=intentions" class="text-decoration-none">
+                <a href="{% url 'regulator_dashboard' %}?section=intentions" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">📝</div>
                         <h5 class="fw-bold text-dark">Intentions</h5>
@@ -72,9 +72,9 @@
                 </a>
             </div>
 
-            <!-- Contenus -->
+            <!-- Contenus (à valider) -->
             <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'referee_dashboard' %}?section=contents" class="text-decoration-none">
+                <a href="{% url 'regulator_dashboard' %}?section=contents" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">📖</div>
                         <h5 class="fw-bold text-dark">Contenus</h5>
@@ -84,9 +84,9 @@
                 </a>
             </div>
 
-            <!-- Publiées -->
+            <!-- Projets / À publier -->
             <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'referee_dashboard' %}?section=published" class="text-decoration-none">
+                <a href="{% url 'regulator_dashboard' %}?section=published" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">🚀</div>
                         <h5 class="fw-bold text-dark">Publiées</h5>
@@ -96,66 +96,20 @@
                 </a>
             </div>
 
-            <!-- Suivi -->
+            <!-- Suivi des apprentissages -->
             <div class="col-12 col-md-6 col-lg-3">
                 <a href="{% url 'apprenticeship_stats' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">📊</div>
-                        <h5 class="fw-bold text-dark">Suivi des apprentissages</h5>
+                        <h5 class="fw-bold text-dark">Suivi</h5>
                         <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
                         <p class="text-muted small mb-0">Statistiques</p>
                     </div>
                 </a>
             </div>
 
-        {% elif role == 'Superviseur' %}
-            <!-- Projets en cours -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'supervisor_dashboard' %}?section=in_preparation" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">🛠️</div>
-                        <h5 class="fw-bold text-dark">Projets</h5>
-                        <h2 class="display-5 fw-bold text-in-progress mb-0">{{ in_preparation }}</h2>
-                        <p class="text-muted small mb-0">En cours</p>
-                    </div>
-                </a>
-            </div>
 
-            <!-- À publier (Vert, car validé) -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'supervisor_dashboard' %}?section=to_publish" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">📖</div>
-                        <h5 class="fw-bold text-dark">À publier</h5>
-                        <h2 class="display-5 fw-bold text-validated mb-0">{{ to_publish }}</h2>
-                        <p class="text-muted small mb-0">Prêts</p>
-                    </div>
-                </a>
-            </div>
 
-            <!-- Publiées -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'supervisor_dashboard' %}?section=published" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">✅</div>
-                        <h5 class="fw-bold text-dark">Publiées</h5>
-                        <h2 class="display-5 fw-bold text-published mb-0">{{ published }}</h2>
-                        <p class="text-muted small mb-0">En ligne</p>
-                    </div>
-                </a>
-            </div>
-
-            <!-- Suivi -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'apprenticeship_stats' %}" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">📊</div>
-                        <h5 class="fw-bold text-dark">Suivi des apprentissages</h5>
-                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
-                        <p class="text-muted small mb-0">Statistiques</p>
-                    </div>
-                </a>
-            </div>
 
         {% elif role == 'Enseignant' %}
             <!-- Enseignant -->

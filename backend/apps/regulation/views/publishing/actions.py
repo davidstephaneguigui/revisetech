@@ -4,16 +4,16 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from apps.accounts.decorators import is_supervisor
+from apps.accounts.decorators import is_regulator
 from apps.pedagogy.models import Sequence
 
 
 @require_POST
 @login_required
-@is_supervisor
+@is_regulator
 def publish_sequence(request, sequence_id):
     """
-    Allows an supervisor to publish a specific sequence. 
+    Allows a regulator to publish a specific sequence. 
     If all sequences in the chapter are published, the chapter is published too.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id)
@@ -42,15 +42,15 @@ def publish_sequence(request, sequence_id):
         else:
             messages.success(request, f"La séquence '{sequence.name}' a été publiée. Le chapitre est en attente de publication des autres séquences.")
             
-    return redirect(reverse('supervisor_dashboard') + '?section=to_publish')
+    return redirect(reverse('regulator_publishing_dashboard') + '?section=to_publish')
 
 
 @require_POST
 @login_required
-@is_supervisor
+@is_regulator
 def request_second_review(request, sequence_id):
     """
-    Allows a supervisor to request a second review from another referee.
+    Allows a regulator to request a second review from another referee.
     The status remains CONTENT_VALIDATED but the flag is raised.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id)
@@ -60,12 +60,12 @@ def request_second_review(request, sequence_id):
         sequence.save()
         messages.success(request, f"Une seconde validation a été demandée pour la séquence '{sequence.name}'.")
             
-    return redirect(reverse('supervisor_dashboard') + '?section=second_reviews')
+    return redirect(reverse('regulator_publishing_dashboard') + '?section=second_reviews')
 
 
 @require_POST
 @login_required
-@is_supervisor
+@is_regulator
 def unpublish_sequence(request, sequence_id):
     sequence = get_object_or_404(Sequence, id=sequence_id)
     
@@ -82,5 +82,5 @@ def unpublish_sequence(request, sequence_id):
             activity.save()
             
     messages.warning(request, f"La séquence '{sequence.name}' a été dépubliée.")
-    return redirect(reverse('supervisor_dashboard') + '?section=published')
+    return redirect(reverse('regulator_publishing_dashboard') + '?section=published')
 

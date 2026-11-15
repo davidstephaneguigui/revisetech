@@ -1,13 +1,13 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 
-from apps.accounts.decorators import is_supervisor
+from apps.accounts.decorators import is_regulator
 from apps.pedagogy.models import Chapter, Sequence
 
 
 @login_required
-@is_supervisor
-def supervisor_dashboard(request):
+@is_regulator
+def regulator_publishing_dashboard(request):
     # On met 'second_reviews' par défaut
     open_section = request.GET.get('section', 'second_reviews')
     
@@ -42,5 +42,5 @@ def supervisor_dashboard(request):
         'open_section': open_section,
     }
     
-    return render(request, 'publishing/supervisor_home.html', context)
+    return render(request, 'publishing/regulator_publishing_home.html', context)
 

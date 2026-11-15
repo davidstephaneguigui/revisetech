@@ -25,13 +25,10 @@ class RevisetechTestCase(TestCase):
         self.group_teacher, _ = Group.objects.get_or_create(name="Enseignant")
         self.group_student, _ = Group.objects.get_or_create(name="Élève")
         self.group_admin, _ = Group.objects.get_or_create(name="Administrateur")
-        
-        self.group_supervisor = self.group_regulator
-        self.group_referee = self.group_regulator
 
-        if not hasattr(self, 'supervisor'): self.supervisor = make_user("super", "Régulateur")
-        if not hasattr(self, 'referee'): self.referee = make_user("ref", "Régulateur")
-        if not hasattr(self, 'other_referee'): self.other_referee = make_user("ref2", "Régulateur")
+        if not hasattr(self, 'regulator'): self.regulator = make_user("reg", "Régulateur")
+        if not hasattr(self, 'regulator2'): self.regulator2 = make_user("reg2", "Régulateur")
+        if not hasattr(self, 'regulator3'): self.regulator3 = make_user("reg3", "Régulateur")
         if not hasattr(self, 'designer'): self.designer = make_user("design", "Concepteur")
         if not hasattr(self, 'other_designer'): self.other_designer = make_user("design2", "Concepteur")
         if not hasattr(self, 'teacher'): self.teacher = make_user("teach", "Enseignant")

@@ -8,8 +8,8 @@ from django.core.exceptions import PermissionDenied
 ROLE_HIERARCHY = {
     'Enseignant': ['Enseignant'],
     'Concepteur': ['Concepteur', 'Enseignant'],
-    'Régulateur': ['Régulateur', 'Référent', 'Superviseur', 'Concepteur', 'Enseignant'], # <-- On garde les anciens noms
-    'Administrateur': ['Administrateur', 'Régulateur', 'Référent', 'Superviseur', 'Concepteur', 'Enseignant'],
+    'Régulateur': ['Régulateur', 'Concepteur', 'Enseignant'],
+    'Administrateur': ['Administrateur', 'Régulateur', 'Concepteur', 'Enseignant'],
 }
 
 
@@ -61,8 +61,4 @@ def role_required(allowed_roles):
 # --- Shorthand Decorators for easier reading ---
 is_teacher = role_required(['Enseignant'])
 is_designer = role_required(['Concepteur'])
-is_regulator = role_required(['Régulateur']) # <-- Nouveau décorateur
-
-# Alias pour éviter de casser les vues existantes qui utilisent encore ces noms
-is_referee = is_regulator
-is_supervisor = is_regulator
+is_regulator = role_required(['Régulateur'])

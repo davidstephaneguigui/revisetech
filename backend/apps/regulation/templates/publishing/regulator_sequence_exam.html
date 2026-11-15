@@ -9,9 +9,9 @@
         <nav aria-label="breadcrumb" class="m-0 flex-grow-1">
             <ol class="breadcrumb bg-white p-3 rounded shadow-sm border-0 mb-0" style="border-radius: 12px;">
                 {% for step in breadcrumbs %}
-                    {% if step.label == 'Espace Superviseur' %}
+                    {% if step.label == 'Espace Régulateur' %}
                         <li class="breadcrumb-item">
-                            <a href="{% url 'supervisor_dashboard' %}?section={{ exam_type }}" class="text-decoration-none fw-bold" style="color: #6a1b9a;">
+                            <a href="{% url 'regulator_publishing_dashboard' %}?section={{ exam_type }}" class="text-decoration-none fw-bold" style="color: #6a1b9a;">
                                 {{ step.label }}
                             </a>
                         </li>
@@ -24,7 +24,7 @@
             </ol>
         </nav>
         
-        <a href="{% url 'supervisor_dashboard' %}?section={{ exam_type }}" class="btn btn-outline-secondary rounded-pill ms-3">
+        <a href="{% url 'regulator_publishing_dashboard' %}?section={{ exam_type }}" class="btn btn-outline-secondary rounded-pill ms-3">
             <i class="bi bi-arrow-left"></i> Retour
         </a>
     </div>
@@ -95,25 +95,25 @@
         <div class="col-12 col-lg-4">
             <div class="card shadow-sm border-0 position-sticky" style="border-radius: 12px; top: 20px;">
                 <div class="card-header bg-white border-0 pt-4 pb-0">
-                    <h5 class="fw-bold text-dark">Décision du Superviseur</h5>
+                    <h5 class="fw-bold text-dark">Décision du Régulateur</h5>
                 </div>
                 <div class="card-body">
                     
-                    <!-- Commentaire du Référent -->
+                    <!-- Commentaire du Régulateur -->
                     {% if sequence.referee_comment %}
                         <div class="alert alert-success mb-4">
-                            <strong><i class="bi bi-chat-left-text"></i> Avis du Référent :</strong><br>
+                            <strong><i class="bi bi-chat-left-text"></i> Avis du Régulateur :</strong><br>
                             {{ sequence.referee_comment|linebreaksbr }}
                         </div>
                     {% else %}
                         <div class="alert alert-warning mb-4">
-                            Aucun commentaire de référent disponible.
+                            Aucun commentaire de régulateur disponible.
                         </div>
                     {% endif %}
 
                     <!-- Actions selon le type -->
                     {% if exam_type == 'to_publish' %}
-                        <p class="text-muted small">Cette séquence a été validée par le référent. Vous pouvez la publier.</p>
+                        <p class="text-muted small">Cette séquence a été validée par le régulateur. Vous pouvez la publier.</p>
                         <div class="d-grid gap-2">
                             <form method="post" action="{% url 'publish_sequence' sequence.id %}">
                                 {% csrf_token %}
@@ -128,7 +128,7 @@
 
                     {% elif exam_type == 'second_review' %}
                         <div class="alert alert-info">
-                            En attente du second avis d'un autre référent.
+                            En attente du second avis d'un autre régulateur.
                         </div>
 
                     {% elif exam_type == 'published' %}
@@ -166,12 +166,12 @@
                     </div>
                     <div class="modal-body">
                         <div class="alert alert-info">
-                            La demande sera envoyée à un autre référent. Le premier référent ({{ sequence.first_referee.username|default:"Inconnu" }}) ne recevra pas la demande.
+                            La demande sera envoyée à un autre régulateur. Le premier régulateur ({{ sequence.first_referee.username|default:"Inconnu" }}) ne recevra pas la demande.
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Choisir le référent</label>
+                            <label class="form-label fw-bold">Choisir le régulateur</label>
                             <select name="referee_id" class="form-select" required>
-                                <option value="">-- Sélectionnez un référent --</option>
+                                <option value="">-- Sélectionnez un régulateur --</option>
                                 {% for ref in available_referees %}
                                     <option value="{{ ref.id }}">{{ ref.username }}</option>
                                 {% endfor %}

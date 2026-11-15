@@ -6,7 +6,7 @@ from apps.pedagogy.models import Sequence
 
 class ReviewAction(models.Model):
     """
-    Logs every devalidation or rejection action made by a referee.
+    Logs every devalidation or rejection action made by a regulator.
     """
     ACTION_TYPES = [
         ('REJECT_INTENT', "Rejet de l'intention"),
@@ -23,7 +23,7 @@ class ReviewAction(models.Model):
     ]
 
     sequence = models.ForeignKey(Sequence, on_delete=models.CASCADE, related_name="review_actions", verbose_name="Séquence")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, verbose_name="Référent")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, verbose_name="Régulateur")
     action_type = models.CharField(max_length=20, choices=ACTION_TYPES, verbose_name="Type d'action")
     reason = models.CharField(max_length=20, choices=REASONS, verbose_name="Motif")
     comment = models.TextField(verbose_name="Commentaire")

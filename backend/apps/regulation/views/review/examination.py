@@ -3,12 +3,12 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
-from apps.accounts.decorators import is_referee
+from apps.accounts.decorators import is_regulator
 from apps.pedagogy.models import Sequence
 
 
 @login_required
-@is_referee
+@is_regulator
 def compare_sequences(request, sequence_id_1):
     """
     Allows a referee to compare two sequences side-by-side, with search functionality.
@@ -48,15 +48,15 @@ def compare_sequences(request, sequence_id_1):
 
 
 @login_required
-@is_referee
-def referee_sequence_exam(request, sequence_id):
+@is_regulator
+def regulator_sequence_exam(request, sequence_id):
     sequence = get_object_or_404(Sequence, id=sequence_id)
     # On récupère le type depuis l'URL (par défaut 'content')
     exam_type = request.GET.get('type', 'content') 
     
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Espace Référent', 'url': reverse('referee_dashboard')},
+        {'label': 'Espace Régulateur', 'url': reverse('regulator_dashboard')},
         {'label': sequence.name, 'url': None}
     ]
 
@@ -73,5 +73,5 @@ def referee_sequence_exam(request, sequence_id):
     else:
         context['sessions'] = sequence.sessions.all().order_by('order')
 
-    return render(request, 'review/referee_sequence_exam.html', context)
+    return render(request, 'review/regulator_sequence_exam.html', context)
 

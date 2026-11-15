@@ -54,49 +54,31 @@
                 <p>Votre atelier est dédié à la création de contenus pédagogiques.</p>
                 
                 <h5 class="fw-bold mt-4">Créer une séquence</h5>
-                <p>Utilisez le bouton "Nouvelle séquence" pour créer un brouillon dans un chapitre. Remplissez ensuite les objectifs et le plan prévisionnel des séances. Une fois prêt, soumettez l'intention au Référent.</p>
+                <p>Utilisez le bouton "Nouvelle séquence" pour créer un brouillon dans un chapitre. Remplissez ensuite les objectifs et le plan prévisionnel des séances. Une fois prêt, soumettez l'intention au Régulateur.</p>
 
                 <h5 class="fw-bold mt-4">Remplir le contenu</h5>
-                <p>Lorsque l'intention est validée, vous pouvez ajouter les vraies séances, les activités (cours, TP, quiz) et soumettre le contenu final au Référent.</p>
+                <p>Lorsque l'intention est validée, vous pouvez ajouter les vraies séances, les activités (cours, TP, quiz) et soumettre le contenu final au Régulateur.</p>
 
                 <h5 class="fw-bold mt-4">Gérer les propositions</h5>
                 <p>Si des enseignants proposent des activités locales, vous les retrouverez dans l'onglet "Propositions". Vous pouvez les accepter pour les intégrer au programme global.</p>
             </div>
         </div>
 
-    <!-- AIDE RÉFÉRENT -->
-    {% elif role == 'Référent' %}
+    <!-- AIDE REGULATEUR -->
+    {% elif role == 'Régulateur' %}
         <div class="card shadow-sm border-0 mb-4" style="border-radius: 12px;">
             <div class="card-body p-4">
-                <h4 class="fw-bold text-primary mb-3">Guide du Référent</h4>
+                <h4 class="fw-bold text-primary mb-3">Guide du Régulateur</h4>
                 <p>Votre rôle est de valider la qualité du travail des Concepteurs.</p>
 
                 <h5 class="fw-bold mt-4">Valider les intentions</h5>
                 <p>Dans votre file d'attente, les séquences "En attente" sont des intentions. Lisez le plan prévisionnel et validez-le (ou rejetez-le avec un commentaire) pour permettre au Concepteur de commencer la rédaction.</p>
 
                 <h5 class="fw-bold mt-4">Valider les contenus</h5>
-                <p>Une fois le contenu rédigé, il apparaît dans votre file d'attente. Lisez attentivement les activités et les quiz. Si tout est bon, validez-le pour qu'il puisse être publié par le Superviseur.</p>
+                <p>Une fois le contenu rédigé, il apparaît dans votre file d'attente. Lisez attentivement les activités et les quiz. Si tout est bon, validez-le, puis publiez-le.</p>
                 
                 <h5 class="fw-bold mt-4">Second avis</h5>
-                <p>Si le Superviseur vous demande un second avis sur une séquence, vous la retrouverez dans votre onglet "Second avis". Vous pourrez confirmer ou infirmer l'avis du premier référent.</p>
-            </div>
-        </div>
-
-    <!-- AIDE SUPERVISEUR -->
-    {% elif role == 'Superviseur' %}
-        <div class="card shadow-sm border-0 mb-4" style="border-radius: 12px;">
-            <div class="card-body p-4">
-                <h4 class="fw-bold text-primary mb-3">Guide du Superviseur</h4>
-                <p>Vous gérez la publication finale et le suivi global des séquences.</p>
-
-                <h5 class="fw-bold mt-4">Publier les séquences</h5>
-                <p>Lorsqu'un Référent a validé un contenu, la séquence apparaît dans "À publier". Vous pouvez la lire une dernière fois, puis cliquer sur "Publier" pour la rendre accessible aux enseignants et aux élèves.</p>
-
-                <h5 class="fw-bold mt-4">Demander un second avis</h5>
-                <p>Si vous avez un doute sur la validation d'un contenu, vous pouvez demander l'avis d'un autre Référent. La séquence sera suspendue jusqu'à la réception de ce second avis.</p>
-
-                <h5 class="fw-bold mt-4">Suivi et dépublication</h5>
-                <p>La page "Suivi des apprentissages" vous donne des statistiques d'utilisation. Si une séquence pose problème, vous pouvez la dépublier à tout moment depuis l'onglet "Publiées".</p>
+                <p>Si un autre Régulateur vous demande de donner un second avis sur une séquence, vous la retrouverez dans votre onglet "Second avis". Vous pourrez confirmer ou infirmer l'avis et passer à la publication ou lui renvoyer pour qu'il la publie.</p>
             </div>
         </div>
 

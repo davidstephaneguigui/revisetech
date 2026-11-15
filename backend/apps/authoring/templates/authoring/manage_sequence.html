@@ -190,11 +190,11 @@
                             {% if sequence.status == 'DRAFT' %}
                                 <div class="d-flex justify-content-end gap-2 mt-4">
                                     <button type="submit" name="save_intention" class="btn btn-outline-secondary rounded-pill px-4">Enregistrer (Brouillon)</button>
-                                    <button type="submit" name="submit_intention" class="btn btn-primary rounded-pill px-4">Soumettre au Référent</button>
+                                    <button type="submit" name="submit_intention" class="btn btn-primary rounded-pill px-4">Soumettre au Régulateur</button>
                                 </div>
                             {% elif sequence.status == 'PENDING' %}
                                 <div class="alert alert-warning mt-3 mb-0">
-                                    Cette séquence est en attente de validation par le référent.
+                                    Cette séquence est en attente de validation par le régulateur.
                                 </div>
                             {% endif %}
                         </form>
@@ -214,10 +214,10 @@
         <!-- SECTION 2 : SÉANCES RÉELLES -->
         {% if sequence.status != 'DRAFT' and sequence.status != 'PENDING' %}
             
-            <!-- Bandeau d'information si verrouillé par le référent -->
+            <!-- Bandeau d'information si verrouillé par le régulateur -->
             {% if sequence.status == 'CONTENT_PENDING' %}
                 <div class="alert alert-warning mt-5">
-                    <i class="bi bi-hourglass-split"></i> <strong>En attente de validation.</strong> Le contenu a été soumis au référent. Vous ne pouvez plus le modifier pour le moment.
+                    <i class="bi bi-hourglass-split"></i> <strong>En attente de validation.</strong> Le contenu a été soumis au régulateur. Vous ne pouvez plus le modifier pour le moment.
                 </div>
             {% endif %}
 
@@ -298,8 +298,8 @@
                     {% csrf_token %}
                     <div class="modal-body">
                         <div class="alert alert-warning">
-                            <strong>Attention :</strong> L'ajout d'une séance sera notifié au référent car il modifie la structure de la séquence, l'ajout de plusieurs séances peut entrainer
-                                une nouvelle demande de validation de l'intention par le référent.
+                            <strong>Attention :</strong> L'ajout d'une séance sera notifié au régulateur car il modifie la structure de la séquence, l'ajout de plusieurs séances peut entrainer
+                                une nouvelle demande de validation de l'intention par le régulateur.
                         </div>
                         {% for field in session_form %}
                             <div class="mb-3">

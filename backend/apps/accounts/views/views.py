@@ -13,10 +13,8 @@ def dashboard_redirect(request):
         return redirect('teacher_dashboard')
     elif user.groups.filter(name='Concepteur').exists():
         return redirect('designer_dashboard')
-    elif user.groups.filter(name='Référent').exists():
-        return redirect('referee_dashboard')
-    elif user.groups.filter(name='Superviseur').exists():
-            return redirect('supervisor_dashboard')
+    elif user.groups.filter(name='Régulateur').exists():
+        return redirect('regulator_dashboard')
     elif user.groups.filter(name='Administrateur').exists():
         return redirect('/admin/')
     else:

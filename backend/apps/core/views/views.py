@@ -14,27 +14,44 @@ def dashboard_home(request):
     user = request.user
     context = {}
 
-    # 1. Calcul des données pour le Concepteur
+    # 1. Concepteur
     if user.groups.filter(name='Concepteur').exists():
-        context['intentions_count'] = Sequence.objects.filter(creator=user, status='PENDING').count()
+        context['role'] = 'Concepteur'
+        # Intentions = Brouillons (DRAFT) + Soumises (PENDING)
+        context['intentions_count'] = Sequence.objects.filter(creator=user, status__in=['DRAFT', 'PENDING']).count()
+        # En cours = Validées (VALIDATED) + Contenu en attente (CONTENT_PENDING)
+        context['in_progress_count'] = Sequence.objects.filter(creator=user, status__in=['VALIDATED', 'CONTENT_PENDING']).count()
+        # Validées = Contenu validé, prêtes à publier
+        context['validated_count'] = Sequence.objects.filter(creator=user, status='CONTENT_VALIDATED').count()
+        # Publiées
         context['published_count'] = Sequence.objects.filter(creator=user, status='PUBLISHED').count()
 
-    # 2. Calcul des données pour l'Enseignant
-    if user.groups.filter(name='Enseignant').exists():
+    # 2. Régulateur
+    elif user.groups.filter(name='Régulateur').exists():
+        context['role'] = 'Régulateur'
+        context['pending_intentions'] = Sequence.objects.filter(status='PENDING').count()
+        context['pending_contents'] = Sequence.objects.filter(status='CONTENT_PENDING').count()
+        context['published'] = Sequence.objects.filter(status='PUBLISHED').count()
+
+    # 3. Enseignant
+    elif user.groups.filter(name='Enseignant').exists():
+        context['role'] = 'Enseignant'
         from apps.classroom.models import Classe
+        from apps.learning.models import Result
+        
         classes = Classe.objects.filter(main_teacher=user)
         context['classes_count'] = classes.count()
         context['students_count'] = sum(c.students.count() for c in classes)
+        # Compte les résultats des élèves qui sont dans les classes de ce prof
+        context['results_count'] = Result.objects.filter(student__student_classes__in=classes).distinct().count()
 
-    # 3. On détermine le rôle principal pour l'affichage
-    if user.groups.filter(name='Régulateur').exists():
-        context['role'] = "Régulateur"
-    elif user.groups.filter(name='Concepteur').exists():
-        context['role'] = "Concepteur"
-    elif user.groups.filter(name='Enseignant').exists():
-        context['role'] = "Enseignant"
+    # 4. Élève
     elif user.groups.filter(name='Élève').exists():
-        context['role'] = "Élève"
+        context['role'] = 'Élève'
+
+    # 5. Admin / Autres
+    else:
+        context['role'] = 'Administrateur'
 
     return render(request, 'core/dashboard_home.html', context)
 

@@ -1,24 +1,24 @@
 {% extends 'base_dashboard.html' %}
 {% load static %}
 
-{% block title %}Espace Superviseur - Revisetech{% endblock %}
+{% block title %}Espace Régulateur - Revisetech{% endblock %}
 
 {% block content %}
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3 class="mb-0 fw-bold text-muted">
-            Espace Superviseur
-            {% if open_section == 'in_preparation' %} - Projets en cours{% endif %}
-            {% if open_section == 'to_publish' %} - À publier{% endif %}
-            {% if open_section == 'second_reviews' %} - Second avis{% endif %}
-            {% if open_section == 'published' %} - Séquences publiées{% endif %}
-        </h3>
-        <a href="{% url 'dashboard_home' %}" class="btn btn-outline-secondary rounded-pill">
-            <i class="bi bi-house"></i> Accueil
-        </a>
-    </div>
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h3 class="mb-0 fw-bold text-muted">
+                Espace Régulateur 
+                {% if open_section == 'intentions' %}- Intentions{% endif %}
+                {% if open_section == 'contents' %}- Contenus{% endif %}
+                {% if open_section == 'second_review' %}- Second Avis{% endif %}
+                {% if open_section == 'published' %}- Séquences Publiées{% endif %}
+            </h3>
+            <a href="{% url 'dashboard_home' %}" class="btn btn-outline-secondary rounded-pill">
+                <i class="bi bi-house"></i> Accueil
+            </a>
+        </div>
 
     <!-- Les Onglets des Chapitres -->
-    <ul class="nav nav-tabs mb-4" id="supervisorChaptersTab" role="tablist">
+    <ul class="nav nav-tabs mb-4" id="refereeChaptersTab" role="tablist">
         {% for tab in chapter_tabs %}
             <li class="nav-item" role="presentation">
                 <button class="nav-link {% if forloop.first %}active{% endif %} fw-bold" 
@@ -38,26 +38,26 @@
     </ul>
 
     <!-- Le Contenu des Onglets -->
-    <div class="tab-content" id="supervisorChaptersTabContent">
+    <div class="tab-content" id="refereeChaptersTabContent">
         {% for tab in chapter_tabs %}
             <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" 
                  id="content-{{ tab.chapter.id }}" role="tabpanel">
                 
-                <!-- 1. Projets en cours (Orange) -->
-                {% if tab.in_preparation %}
-                <div class="card shadow-sm border-0 mb-4 border-in-progress">
+                <!-- 1. Intentions (Jaune) -->
+                {% if tab.pending_intentions %}
+                <div class="card shadow-sm border-start border-4 mb-4 border-intention">
                     <div class="card-header bg-white border-0 pt-3 pb-0">
-                        <h5 class="fw-bold text-in-progress">Projets en cours de rédaction ({{ tab.in_preparation|length }})</h5>
+                        <h5 class="fw-bold text-intention">Intentions à valider ({{ tab.pending_intentions|length }})</h5>
                     </div>
                     <div class="card-body p-0">
                         <div class="list-group list-group-flush">
-                            {% for seq in tab.in_preparation %}
+                            {% for seq in tab.pending_intentions %}
                                 <div class="list-group-item d-flex justify-content-between align-items-center p-3">
                                     <div>
                                         <strong>{{ seq.name }}</strong><br>
-                                        <span class="text-muted small">Par {{ seq.creator.username }}</span>
+                                        <span class="text-muted small">Par {{ seq.creator.username }} le {{ seq.created_at|date:"d/m/Y" }}</span>
                                     </div>
-                                    <a href="{% url 'supervisor_sequence_exam' seq.id %}?type=in_preparation" class="btn btn-sm btn-outline-warning rounded-pill px-3">Suivre</a>
+                                    <a href="{% url 'regulator_sequence_exam' seq.id %}?type=intention" class="btn btn-sm btn-outline-danger rounded-pill px-3">Examiner</a>
                                 </div>
                             {% endfor %}
                         </div>
@@ -65,21 +65,21 @@
                 </div>
                 {% endif %}
 
-                <!-- 2. À publier (Vert) -->
-                {% if tab.to_publish %}
-                <div class="card shadow-sm border-0 mb-4 border-validated">
+                <!-- 2. Contenus (Orange) -->
+                {% if tab.pending_contents %}
+                <div class="card shadow-sm border-start border-4 mb-4 border-in-progress">
                     <div class="card-header bg-white border-0 pt-3 pb-0">
-                        <h5 class="fw-bold text-validated">Séquences à publier ({{ tab.to_publish|length }})</h5>
+                        <h5 class="fw-bold text-in-progress">Contenus à valider ({{ tab.pending_contents|length }})</h5>
                     </div>
                     <div class="card-body p-0">
                         <div class="list-group list-group-flush">
-                            {% for seq in tab.to_publish %}
+                            {% for seq in tab.pending_contents %}
                                 <div class="list-group-item d-flex justify-content-between align-items-center p-3">
                                     <div>
                                         <strong>{{ seq.name }}</strong><br>
-                                        <span class="text-muted small">Par {{ seq.creator.username }}</span>
+                                        <span class="text-muted small">Par {{ seq.creator.username }} le {{ seq.created_at|date:"d/m/Y" }}</span>
                                     </div>
-                                    <a href="{% url 'supervisor_sequence_exam' seq.id %}?type=to_publish" class="btn btn-sm btn-outline-success rounded-pill px-3">Examiner</a>
+                                    <a href="{% url 'regulator_sequence_exam' seq.id %}?type=content" class="btn btn-sm btn-outline-primary rounded-pill px-3">Examiner</a>
                                 </div>
                             {% endfor %}
                         </div>
@@ -89,7 +89,7 @@
 
                 <!-- 3. Second Avis (Cyan) -->
                 {% if tab.second_reviews %}
-                <div class="card shadow-sm border-0 mb-4 border-published">
+                <div class="card shadow-sm border-start border-4 mb-4 border-published">
                     <div class="card-header bg-white border-0 pt-3 pb-0">
                         <h5 class="fw-bold text-published">Demandes de second avis ({{ tab.second_reviews|length }})</h5>
                     </div>
@@ -99,9 +99,9 @@
                                 <div class="list-group-item d-flex justify-content-between align-items-center p-3">
                                     <div>
                                         <strong>{{ seq.name }}</strong><br>
-                                        <span class="text-muted small">Par {{ seq.creator.username }}</span>
+                                        <span class="text-muted small">Par {{ seq.creator.username }} le {{ seq.created_at|date:"d/m/Y" }}</span>
                                     </div>
-                                    <a href="{% url 'supervisor_sequence_exam' seq.id %}?type=second_review" class="btn btn-sm btn-outline-info rounded-pill px-3">Suivre</a>
+                                    <a href="{% url 'regulator_sequence_exam' seq.id %}?type=second_review" class="btn btn-sm btn-outline-warning rounded-pill px-3">Examiner</a>
                                 </div>
                             {% endfor %}
                         </div>
@@ -109,11 +109,11 @@
                 </div>
                 {% endif %}
 
-                <!-- 4. Publiées (Cyan) -->
+                <!-- 4. Séquences publiées (Vert) -->
                 {% if tab.published %}
-                <div class="card shadow-sm border-0 mb-4 border-published">
+                <div class="card shadow-sm border-start border-4 mb-4 border-validated">
                     <div class="card-header bg-white border-0 pt-3 pb-0">
-                        <h5 class="fw-bold text-published">Séquences publiées ({{ tab.published|length }})</h5>
+                        <h5 class="fw-bold text-validated">Séquences publiées ({{ tab.published|length }})</h5>
                     </div>
                     <div class="card-body p-0">
                         <div class="list-group list-group-flush">
@@ -123,7 +123,7 @@
                                         <strong>{{ seq.name }}</strong><br>
                                         <span class="text-muted small">Par {{ seq.creator.username }}</span>
                                     </div>
-                                    <a href="{% url 'supervisor_sequence_exam' seq.id %}?type=published" class="btn btn-sm btn-outline-success rounded-pill px-3">Voir</a>
+                                    <a href="{% url 'regulator_sequence_exam' seq.id %}?type=published" class="btn btn-sm btn-outline-success rounded-pill px-3">Lire</a>
                                 </div>
                             {% endfor %}
                         </div>
@@ -131,8 +131,11 @@
                 </div>
                 {% endif %}
 
-                {% if not tab.in_preparation and not tab.to_publish and not tab.second_reviews and not tab.published %}
-                    <div class="alert alert-success">Tout est à jour dans ce chapitre !</div>
+                <!-- Si tout est vide pour cette section dans ce chapitre -->
+                {% if not tab.pending_intentions and not tab.pending_contents and not tab.second_reviews and not tab.published %}
+                <div class="alert alert-success">
+                    <i class="bi bi-check-circle-fill"></i> Tout est à jour dans ce chapitre pour cette section !
+                </div>
                 {% endif %}
             </div>
         {% endfor %}

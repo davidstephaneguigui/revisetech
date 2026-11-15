@@ -1,6 +1,4 @@
-"""Validation par le référent : intention, contenu, rejet, second avis."""
-
-from unittest import expectedFailure
+"""Validation par le régulateur : intention, contenu, rejet, second avis."""
 
 from django.urls import reverse
 
@@ -17,11 +15,11 @@ class IntentionValidationTests(RevisetechTestCase):
         self.url = reverse("validate_sequence", args=[self.sequence.id])
 
     def test_get_request_is_refused(self):
-        self.login(self.referee)
+        self.login(self.regulator2)
         self.assertEqual(self.client.get(self.url).status_code, 405)
 
-    def test_referee_validates_a_pending_intention(self):
-        self.login(self.referee)
+    def test_regulator_validates_a_pending_intention(self):
+        self.login(self.regulator2)
         self.client.post(self.url)
         self.sequence.refresh_from_db()
         self.assertEqual(self.sequence.status, "VALIDATED")
@@ -31,14 +29,14 @@ class IntentionValidationTests(RevisetechTestCase):
         PlannedSession.objects.create(
             sequence=self.sequence, order=2, name="Pratique", session_type="TP"
         )
-        self.login(self.referee)
+        self.login(self.regulator2)
         self.client.post(self.url)
         sessions = list(self.sequence.sessions.values_list("order", "name", "session_type"))
         self.assertEqual(sessions, [(1, "Découverte", "COURSE"), (2, "Pratique", "TP")])
 
     def test_draft_sequence_cannot_be_validated(self):
         draft = self.make_sequence(status="DRAFT")
-        self.login(self.referee)
+        self.login(self.regulator2)
         self.client.post(reverse("validate_sequence", args=[draft.id]))
         draft.refresh_from_db()
         self.assertEqual(draft.status, "DRAFT")
@@ -51,9 +49,9 @@ class IntentionValidationTests(RevisetechTestCase):
                 self.sequence.refresh_from_db()
                 self.assertEqual(self.sequence.status, "PENDING")
 
-    def test_supervisor_validates_by_role_inheritance(self):
-        """Rapport 3.4 : le superviseur hérite du rôle de référent."""
-        self.login(self.supervisor)
+    def test_regulatorvalidates_by_role_inheritance(self):
+        """Rapport 3.4 : le régulateur gère les droits de validation."""
+        self.login(self.regulator)
         self.client.post(self.url)
         self.sequence.refresh_from_db()
         self.assertEqual(self.sequence.status, "VALIDATED")
@@ -63,7 +61,7 @@ class RejectionTests(RevisetechTestCase):
     def setUp(self):
         self.sequence = self.make_sequence(status="PENDING")
         self.url = reverse("reject_sequence", args=[self.sequence.id])
-        self.login(self.referee)
+        self.login(self.regulator2)
 
     def test_rejection_without_comment_is_refused(self):
         self.client.post(self.url, {"reason": "ERROR", "comment": ""})
@@ -77,7 +75,7 @@ class RejectionTests(RevisetechTestCase):
         self.assertEqual(self.sequence.status, "DRAFT")
         action = ReviewAction.objects.get()
         self.assertEqual(action.action_type, "REJECT_INTENT")
-        self.assertEqual(action.user, self.referee)
+        self.assertEqual(action.user, self.regulator2)
         self.assertEqual(action.sequence, self.sequence)
 
     def test_only_pending_sequences_can_be_rejected(self):
@@ -89,7 +87,7 @@ class RejectionTests(RevisetechTestCase):
 
 class InvalidationTests(RevisetechTestCase):
     def invalidate(self, sequence, data=JUSTIFICATION):
-        self.login(self.referee)
+        self.login(self.regulator2)
         self.client.post(reverse("invalidate_sequence", args=[sequence.id]), data)
         sequence.refresh_from_db()
         return sequence
@@ -130,20 +128,20 @@ class ContentValidationTests(RevisetechTestCase):
         response = self.client.post(reverse("submit_content", args=[sequence.id]))
         self.assertEqual(response.status_code, 404)
 
-    def test_referee_validates_content_and_is_recorded(self):
+    def test_regulator_validates_content_and_is_recorded(self):
         sequence = self.make_sequence(status="CONTENT_PENDING")
-        self.login(self.referee)
+        self.login(self.regulator2)
         self.client.post(
             reverse("validate_content", args=[sequence.id]), {"referee_comment": "Très bien."}
         )
         sequence.refresh_from_db()
         self.assertEqual(sequence.status, "CONTENT_VALIDATED")
-        self.assertEqual(sequence.first_referee, self.referee)
+        self.assertEqual(sequence.first_referee, self.regulator2)
         self.assertEqual(sequence.referee_comment, "Très bien.")
 
     def test_draft_content_cannot_be_validated(self):
         sequence = self.make_sequence(status="DRAFT")
-        self.login(self.referee)
+        self.login(self.regulator2)
         self.client.post(reverse("validate_content", args=[sequence.id]))
         sequence.refresh_from_db()
         self.assertEqual(sequence.status, "DRAFT")
@@ -152,21 +150,21 @@ class ContentValidationTests(RevisetechTestCase):
 class SecondReviewTests(RevisetechTestCase):
     def setUp(self):
         self.sequence = self.make_sequence(status="CONTENT_VALIDATED")
-        self.sequence.first_referee = self.referee
+        self.sequence.first_referee = self.regulator2
         self.sequence.referee_comment = "Premier avis."
         self.sequence.needs_second_review = True
         self.sequence.save()
         self.url = reverse("validate_content", args=[self.sequence.id])
 
     def test_first_referee_cannot_give_the_second_opinion(self):
-        self.login(self.referee)
+        self.login(self.regulator2)
         self.client.post(self.url, {"referee_comment": "Je confirme."})
         self.sequence.refresh_from_db()
         self.assertTrue(self.sequence.needs_second_review)
         self.assertEqual(self.sequence.referee_comment, "Premier avis.")
 
     def test_another_referee_gives_the_second_opinion(self):
-        self.login(self.other_referee)
+        self.login(self.regulator3)
         self.client.post(self.url, {"referee_comment": "D'accord."})
         self.sequence.refresh_from_db()
         self.assertFalse(self.sequence.needs_second_review)
@@ -174,17 +172,17 @@ class SecondReviewTests(RevisetechTestCase):
         self.assertIn("D'accord.", self.sequence.referee_comment)
 
 
-class RefereePagesTests(RevisetechTestCase):
-    def test_exam_page_opens_for_referee(self):
+class RegulatorPagesTests(RevisetechTestCase):
+    def test_exam_page_opens_for_regulator(self):
         sequence = self.make_sequence(status="CONTENT_PENDING")
-        self.login(self.referee)
-        response = self.client.get(reverse("referee_sequence_exam", args=[sequence.id]))
+        self.login(self.regulator2)
+        response = self.client.get(reverse("regulator_sequence_exam", args=[sequence.id]))
         self.assertEqual(response.status_code, 200)
 
     def test_exam_and_compare_pages_are_closed_to_students(self):
         sequence = self.make_sequence(status="CONTENT_PENDING")
         self.login(self.student)
-        for url_name in ("referee_sequence_exam", "compare_sequences"):
+        for url_name in ("regulator_sequence_exam", "compare_sequences"):
             with self.subTest(page=url_name):
                 response = self.client.get(reverse(url_name, args=[sequence.id]))
                 self.assertEqual(response.status_code, 403)
@@ -194,15 +192,14 @@ class RefereePagesTests(RevisetechTestCase):
         other = self.make_sequence(name="Autre séquence")
         other.tags = "logique, SIN"
         other.save()
-        self.login(self.referee)
+        self.login(self.regulator2)
         response = self.client.get(
             reverse("compare_sequences", args=[first.id]), {"q": "logique"}
         )
         self.assertEqual(list(response.context["other_sequences"]), [other])
 
-    @expectedFailure
     def test_chapter_detail_page_opens(self):
-        """Rapport 3.10 : le template referee_chapter_detail.html n'existe pas."""
-        self.login(self.referee)
-        response = self.client.get(reverse("referee_chapter_detail", args=[self.chapter.id]))
+        """Rapport 3.10 : le template regulator_chapter_detail.html n'existe pas."""
+        self.login(self.regulator2)
+        response = self.client.get(reverse("regulator_chapter_detail", args=[self.chapter.id]))
         self.assertEqual(response.status_code, 200)

@@ -15,7 +15,7 @@ class DashboardHomeTests(RevisetechTestCase):
         expected = {
             "teacher": "Enseignant",
             "designer": "Concepteur",
-            "referee": "Régulateur",
+            "regulator": "Régulateur",
         }
         for attribute, role in expected.items():
             with self.subTest(role=role):
@@ -54,7 +54,7 @@ def test_teacher_counters_only_count_own_classes(self):
         self.assertEqual((context["classes_count"], context["students_count"]), (0, 0))
 
 def test_help_page_adapts_to_the_role(self):
-        for user, role in ((self.student, "Élève"), (self.referee, "Référent")):
+        for user, role in ((self.student, "Élève"), (self.regulator2, "Régulateur")):
             with self.subTest(role=role):
                 self.login(user)
                 response = self.client.get(reverse("help_page"))
@@ -62,10 +62,10 @@ def test_help_page_adapts_to_the_role(self):
 
 
 class GlobalStatisticsTests(RevisetechTestCase):
-    def test_referee_sees_the_statistics(self):
+    def test_regulator_sees_the_statistics(self):
         _, _, quiz = self.make_published_quiz()
         Result.objects.create(student=self.student, activity=quiz, score=1, max_score=2)
-        self.login(self.referee)
+        self.login(self.regulator2)
         response = self.client.get(reverse("apprenticeship_stats"), follow=True)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["total_results"], 1)

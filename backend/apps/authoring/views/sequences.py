@@ -120,7 +120,7 @@ def manage_sequence(request, sequence_id):
 
                 
                 
-                messages.warning(request, "La séance a été ajoutée. Le référent sera notifié de cette modification lors de sa prochaine lecture.")
+                messages.warning(request, "La séance a été ajoutée. Le régulateur sera notifié de cette modification lors de sa prochaine lecture.")
                 return redirect('manage_sequence', sequence_id=sequence.id)
 
     review_actions = sequence.review_actions.all()    

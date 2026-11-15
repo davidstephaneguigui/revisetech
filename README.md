@@ -40,7 +40,7 @@ Unlike traditional monolithic applications, Revisetech is built on a strict sepa
 *   **Content Creation:** Build courses, practical work, and quizzes.
 *   **AI-Assisted Generation:** (Upcoming) Use AI to generate course skeletons as a starting point.
 
-### For Regulators (Formerly Referee & Supervisor)
+### For Regulators
 *   **Unified Workflow:** A single, streamlined role responsible for both pedagogical validation and final publication.
 *   **Quality Control:** Review, validate, or reject intentions and contents. Manage the "Second Review" process for objectivity.
 *   **Analytics:** View aggregated statistics on published sequences without accessing individual student grades.
@@ -126,7 +126,7 @@ The admin panel is available at `http://127.0.0.1:8000/admin/`.
 🗺️ Roadmap (Next Steps)
 ☑ Secure the API and workflow (Audit fixes).
 ☑ Merge Referee/Supervisor into a single "Regulator" role.
-□ Install Django REST Framework (DRF) for the Arena API.
+☑ Install Django REST Framework (DRF) for the Arena API.
 □ Migrate the student interface to React (LessonRunner).
 □ Integrate AI (LLM) for course skeleton generation.
 □ PWA integration (Service Worker & Offline mode).

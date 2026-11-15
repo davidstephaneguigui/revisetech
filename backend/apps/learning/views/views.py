@@ -4,8 +4,12 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_POST
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
 from apps.classroom.models import ActivitySelection, Suggestion
+from apps.learning.serializers import QuizSerializer
 from apps.pedagogy.models import Activity, Choice, Matiere, Sequence
 from apps.pedagogy.views.activities import can_view_unpublished
 
@@ -134,4 +138,25 @@ def api_submit_quiz(request, activity_id):
         return JsonResponse({'status': 'success', 'score': score, 'max_score': max_score})
         
     except Exception:
-        return JsonResponse({'status': 'error', 'message': 'Une erreur est survenue lors de la soumission du quiz.'}, status=400)       
+        return JsonResponse({'status': 'error', 'message': 'Une erreur est survenue lors de la soumission du quiz.'}, status=400)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def api_get_quiz(request, activity_id):
+    """
+    Renvoie les données d'un quiz au format JSON pour le Frontend React.
+    """
+    activity = get_object_or_404(Activity, id=activity_id)
+    
+    if activity.activity_type != 'QUIZ':
+        return Response({'error': "Cette activité n'est pas un quiz."}, status=400)
+
+    # Sécurité : on ne renvoie que si c'est publié (ou si on est prof)
+    if activity.status != 'PUBLISHED':
+         # Tu pourras affiner plus tard avec can_view_unpublished
+         return Response({'error': "Quiz non disponible."}, status=403)
+
+    # Le sérialiseur fait le travail de transformation en JSON
+    serializer = QuizSerializer(activity)
+    return Response(serializer.data)

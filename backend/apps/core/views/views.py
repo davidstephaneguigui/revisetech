@@ -9,29 +9,34 @@ from apps.pedagogy.models import Chapter, Sequence
 @login_required
 def dashboard_home(request):
     """
-    Redirige l'utilisateur vers son tableau de bord en fonction de son rôle.
+    Affiche la page d'accueil et calcule les statistiques selon le rôle.
     """
     user = request.user
+    context = {}
 
-    # 1. Régulateur (fusion de Référent et Superviseur)
-    if user.groups.filter(name='Régulateur').exists():
-        return redirect('referee_dashboard')  # ou 'regulator_dashboard' si tu as changé le nom
-
-    # 2. Concepteur
+    # 1. Calcul des données pour le Concepteur
     if user.groups.filter(name='Concepteur').exists():
-        return redirect('designer_dashboard')
+        context['intentions_count'] = Sequence.objects.filter(creator=user, status='PENDING').count()
+        context['published_count'] = Sequence.objects.filter(creator=user, status='PUBLISHED').count()
 
-    # 3. Enseignant
+    # 2. Calcul des données pour l'Enseignant
     if user.groups.filter(name='Enseignant').exists():
-        return redirect('teacher_dashboard')
+        from apps.classroom.models import Classe
+        classes = Classe.objects.filter(main_teacher=user)
+        context['classes_count'] = classes.count()
+        context['students_count'] = sum(c.students.count() for c in classes)
 
-    # 4. Élève
-    if user.groups.filter(name='Élève').exists():
-        return redirect('student_home')
+    # 3. On détermine le rôle principal pour l'affichage
+    if user.groups.filter(name='Régulateur').exists():
+        context['role'] = "Régulateur"
+    elif user.groups.filter(name='Concepteur').exists():
+        context['role'] = "Concepteur"
+    elif user.groups.filter(name='Enseignant').exists():
+        context['role'] = "Enseignant"
+    elif user.groups.filter(name='Élève').exists():
+        context['role'] = "Élève"
 
-    # Si aucun rôle n'est trouvé, on affiche la page d'accueil générique
-    # ou on redirige vers le login
-    return redirect('login')
+    return render(request, 'core/dashboard_home.html', context)
 
 
 @login_required

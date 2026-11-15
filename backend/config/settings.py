@@ -47,6 +47,9 @@ INSTALLED_APPS = [
     'apps.learning',
     'apps.pedagogy',
     'apps.regulation',
+    
+    # Third-party apps
+    'rest_framework',
 ]
 
 

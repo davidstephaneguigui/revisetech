@@ -12,18 +12,18 @@ from apps.testing import RevisetechTestCase
 
 class DashboardHomeTests(RevisetechTestCase):
     def test_each_role_gets_its_own_dashboard(self):
-        # On teste la redirection vers la bonne URL plutôt que le contexte de la page
         expected = {
-            "teacher": "teacher_dashboard",
-            "designer": "designer_dashboard",
-            "referee": "referee_dashboard",  # Le référent va vers l'espace Régulateur
+            "teacher": "Enseignant",
+            "designer": "Concepteur",
+            "referee": "Régulateur",
         }
-        for attribute, url_name in expected.items():
-            with self.subTest(role=attribute):
+        for attribute, role in expected.items():
+            with self.subTest(role=role):
                 self.login(getattr(self, attribute))
+                # On vérifie qu'on a bien la page (200) et le bon rôle
                 response = self.client.get(reverse("dashboard_home"))
-                self.assertRedirects(response, reverse(url_name))
-
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["role"], role)
 def test_student_is_sent_to_the_student_home(self):
         self.login(self.student)
         response = self.client.get(reverse("dashboard_home"))

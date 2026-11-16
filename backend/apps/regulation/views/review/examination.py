@@ -11,7 +11,7 @@ from apps.pedagogy.models import Sequence
 @is_regulator
 def compare_sequences(request, sequence_id_1):
     """
-    Allows a referee to compare two sequences side-by-side, with search functionality.
+    Allows a regulator to compare two sequences side-by-side, with search functionality.
     """
     sequence1 = get_object_or_404(Sequence, id=sequence_id_1)
     

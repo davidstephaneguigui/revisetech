@@ -18,7 +18,7 @@
         </div>
 
     <!-- Les Onglets des Chapitres -->
-    <ul class="nav nav-tabs mb-4" id="refereeChaptersTab" role="tablist">
+    <ul class="nav nav-tabs mb-4" id="regulatorChaptersTab" role="tablist">
         {% for tab in chapter_tabs %}
             <li class="nav-item" role="presentation">
                 <button class="nav-link {% if forloop.first %}active{% endif %} fw-bold" 
@@ -38,7 +38,7 @@
     </ul>
 
     <!-- Le Contenu des Onglets -->
-    <div class="tab-content" id="refereeChaptersTabContent">
+    <div class="tab-content" id="regulatorChaptersTabContent">
         {% for tab in chapter_tabs %}
             <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" 
                  id="content-{{ tab.chapter.id }}" role="tabpanel">

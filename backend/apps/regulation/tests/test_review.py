@@ -132,12 +132,12 @@ class ContentValidationTests(RevisetechTestCase):
         sequence = self.make_sequence(status="CONTENT_PENDING")
         self.login(self.regulator2)
         self.client.post(
-            reverse("validate_content", args=[sequence.id]), {"referee_comment": "Très bien."}
+            reverse("validate_content", args=[sequence.id]), {"regulator_comment": "Très bien."}
         )
         sequence.refresh_from_db()
         self.assertEqual(sequence.status, "CONTENT_VALIDATED")
-        self.assertEqual(sequence.first_referee, self.regulator2)
-        self.assertEqual(sequence.referee_comment, "Très bien.")
+        self.assertEqual(sequence.first_regulator, self.regulator2)
+        self.assertEqual(sequence.regulator_comment, "Très bien.")
 
     def test_draft_content_cannot_be_validated(self):
         sequence = self.make_sequence(status="DRAFT")
@@ -150,26 +150,26 @@ class ContentValidationTests(RevisetechTestCase):
 class SecondReviewTests(RevisetechTestCase):
     def setUp(self):
         self.sequence = self.make_sequence(status="CONTENT_VALIDATED")
-        self.sequence.first_referee = self.regulator2
-        self.sequence.referee_comment = "Premier avis."
+        self.sequence.first_regulator = self.regulator2
+        self.sequence.regulator_comment = "Premier avis."
         self.sequence.needs_second_review = True
         self.sequence.save()
         self.url = reverse("validate_content", args=[self.sequence.id])
 
-    def test_first_referee_cannot_give_the_second_opinion(self):
+    def test_first_regulator_cannot_give_the_second_opinion(self):
         self.login(self.regulator2)
-        self.client.post(self.url, {"referee_comment": "Je confirme."})
+        self.client.post(self.url, {"regulator_comment": "Je confirme."})
         self.sequence.refresh_from_db()
         self.assertTrue(self.sequence.needs_second_review)
-        self.assertEqual(self.sequence.referee_comment, "Premier avis.")
+        self.assertEqual(self.sequence.regulator_comment, "Premier avis.")
 
-    def test_another_referee_gives_the_second_opinion(self):
+    def test_another_regulator_gives_the_second_opinion(self):
         self.login(self.regulator3)
-        self.client.post(self.url, {"referee_comment": "D'accord."})
+        self.client.post(self.url, {"regulator_comment": "D'accord."})
         self.sequence.refresh_from_db()
         self.assertFalse(self.sequence.needs_second_review)
-        self.assertIn("Premier avis.", self.sequence.referee_comment)
-        self.assertIn("D'accord.", self.sequence.referee_comment)
+        self.assertIn("Premier avis.", self.sequence.regulator_comment)
+        self.assertIn("D'accord.", self.sequence.regulator_comment)
 
 
 class RegulatorPagesTests(RevisetechTestCase):

@@ -15,7 +15,7 @@ class PublishTests(RevisetechTestCase):
         self.quiz = self.make_quiz(self.session)
         self.url = reverse("publish_sequence", args=[self.sequence.id])
 
-    def test_supervisor_publishes_sequence_sessions_and_activities(self):
+    def test_regulator_publishes_sequence_sessions_and_activities(self):
         self.login(self.regulator)
         self.client.post(self.url)
         for item in (self.sequence, self.session, self.quiz):
@@ -39,7 +39,7 @@ class PublishTests(RevisetechTestCase):
         self.login(self.regulator)
         self.assertEqual(self.client.get(self.url).status_code, 405)
 
-    def test_referee_cannot_publish(self):
+    def test_regulator_cannot_publish(self):
         self.login(self.regulator2)
         self.assertEqual(self.client.post(self.url).status_code, 302)
         self.sequence.refresh_from_db()

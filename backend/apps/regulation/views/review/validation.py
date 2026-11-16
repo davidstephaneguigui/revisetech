@@ -14,15 +14,15 @@ from apps.regulation.forms import DevalidationForm
 @is_regulator
 def validate_sequence(request, sequence_id):
     """
-    Allows a referee to validate a sequence and generates the session skeleton.
+    Allows a regulator to validate a sequence and generates the session skeleton.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id)
     
     if sequence.status == 'PENDING':
         # Get the comment from the form
-        comment = request.POST.get('referee_comment', '')
+        comment = request.POST.get('regulator_comment', '')
         if comment:
-            sequence.referee_comment = comment
+            sequence.regulator_comment = comment
             
         sequence.status = 'VALIDATED'
         sequence.needs_second_review = False # Reset the flag
@@ -51,7 +51,7 @@ def validate_sequence(request, sequence_id):
 @is_regulator
 def reject_sequence(request, sequence_id):
     """
-    Allows a referee to reject a sequence with a mandatory reason and comment.
+    Allows a regulatorto reject a sequence with a mandatory reason and comment.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id)
     
@@ -80,7 +80,7 @@ def reject_sequence(request, sequence_id):
 @is_regulator
 def invalidate_sequence(request, sequence_id):
     """
-    Allows a referee to cancel a validation with a mandatory reason and comment.
+    Allows a regulator to cancel a validation with a mandatory reason and comment.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id)
     
@@ -119,17 +119,17 @@ def invalidate_sequence(request, sequence_id):
 @is_regulator
 def validate_content(request, sequence_id):
     """
-    Allows a referee to validate the final content of a sequence with a comment.
+    Allows a regulator to validate the final content of a sequence with a comment.
     Handles both first validation and second reviews.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id)
-    comment = request.POST.get('referee_comment', '')
+    comment = request.POST.get('regulator_comment', '')
     
     # Case 1: First validation of the content
     if sequence.status == 'CONTENT_PENDING':
         sequence.status = 'CONTENT_VALIDATED'
-        sequence.referee_comment = comment
-        sequence.first_referee = request.user  # <-- On enregistre l'auteur du premier avis
+        sequence.regulator_comment = comment
+        sequence.first_regulator = request.user  # <-- On enregistre l'auteur du premier avis
         sequence.save()
         
         messages.success(request, f"Le contenu de la séquence '{sequence.name}' a été validé.")
@@ -145,11 +145,11 @@ def validate_content(request, sequence_id):
     # Case 2: Second review requested by a regulator
     elif sequence.status == 'CONTENT_VALIDATED' and sequence.needs_second_review:
         # <-- On vérifie que ce n'est pas le même régulateur
-        if sequence.first_referee == request.user:
+        if sequence.first_regulator == request.user:
             messages.error(request, "Vous ne pouvez pas donner un second avis sur une séquence que vous avez déjà validée. Un autre régulateur doit intervenir.")
             return redirect('regulator_dashboard')
             
-        sequence.referee_comment += f"\n\n--- Second avis ---\n{comment}"
+        sequence.regulator_comment += f"\n\n--- Second avis ---\n{comment}"
         sequence.needs_second_review = False
         sequence.save()
         messages.success(request, f"Votre second avis sur la séquence '{sequence.name}' a été enregistré.")
@@ -162,7 +162,7 @@ def validate_content(request, sequence_id):
 @is_designer
 def submit_content(request, sequence_id):
     """
-    Allows the designer to submit the filled sequence content to the referee.
+    Allows the designer to submit the filled sequence content to the regulator.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id, creator=request.user)
     

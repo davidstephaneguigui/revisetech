@@ -47,7 +47,7 @@ class SequenceTests(RevisetechTestCase):
         self.assertEqual(sequence.status, "DRAFT")
         self.assertEqual(sequence.tags, "binaire, logique")
 
-    def test_submitting_the_intention_sends_it_to_the_referee(self):
+    def test_submitting_the_intention_sends_it_to_the_regulator(self):
         sequence = self.make_sequence()
         self.login(self.designer)
         self.client.post(

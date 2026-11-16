@@ -9,7 +9,7 @@ The project is designed as a "mobile-first" Progressive Web App (PWA), offering 
 Unlike traditional monolithic applications, Revisetech is built on a strict separation of concerns, effectively creating **two distinct applications sharing a single database**:
 
 1.  **The Backend (The Atelier)**
-    *   **Territory:** Teachers, Designers, Regulators (merged Referees/Supervisors).
+    *   **Territory:** Teachers, Designers, Regulators.
     *   **Purpose:** Content creation, validation, workflow management, and statistics.
     *   **Tech:** Django (Server-Side Rendering, secure forms, Chart.js).
     *   **Philosophy:** Robustness, security, and pedagogical complexity.
@@ -125,7 +125,6 @@ The admin panel is available at `http://127.0.0.1:8000/admin/`.
 
 🗺️ Roadmap (Next Steps)
 ☑ Secure the API and workflow (Audit fixes).
-☑ Merge Referee/Supervisor into a single "Regulator" role.
 ☑ Install Django REST Framework (DRF) for the Arena API.
 □ Migrate the student interface to React (LessonRunner).
 □ Integrate AI (LLM) for course skeleton generation.

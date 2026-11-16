@@ -39,7 +39,7 @@ def apply(sequence, action, user, comment=""):
     # 3. Mise à jour du statut de la séquence
     sequence.status = target
     if comment and action in ["validate_intention", "validate_content"]:
-        sequence.referee_comment = comment
+        sequence.regulator_comment = comment
     sequence.save()
 
     # 4. Cascade sur les séances et activités

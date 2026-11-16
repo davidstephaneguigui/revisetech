@@ -50,7 +50,7 @@ def publish_sequence(request, sequence_id):
 @is_regulator
 def request_second_review(request, sequence_id):
     """
-    Allows a regulator to request a second review from another referee.
+    Allows a regulator to request a second review from another regulator.
     The status remains CONTENT_VALIDATED but the flag is raised.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id)

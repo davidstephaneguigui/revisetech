@@ -14,7 +14,7 @@ def sequence_stats(request, sequence_id):
     
     # Sécurité : accessible aux Enseignants, Régulateurs et aux Administrateurs uniquement
     user = request.user
-    if not (user.groups.filter(name__in=['Enseignant', 'Régulateur', 'Superviseur', 'Administrateur']).exists()):
+    if not (user.groups.filter(name__in=['Enseignant', 'Régulateur', 'Administrateur']).exists()):
         return redirect('dashboard_home')
 
     # Stats globales (toutes classes confondues)
@@ -58,15 +58,15 @@ def regulator_sequence_exam(request, sequence_id):
     # On récupère les régulateurs pour la demande de second avis
     # (On exclut le premier régulateur si possible, sinon on prend tous les régulateurs)
     User = get_user_model()
-    available_referees = User.objects.filter(groups__name='Régulateur')
-    if sequence.first_referee:
-        available_referees = available_referees.exclude(id=sequence.first_referee.id)
+    available_regulators = User.objects.filter(groups__name='Régulateur')
+    if sequence.first_regulator:
+        available_regulators = available_regulators.exclude(id=sequence.first_regulator.id)
 
     context = {
         'sequence': sequence,
         'exam_type': exam_type,
         'breadcrumbs': breadcrumbs,
         'sessions': sequence.sessions.all().order_by('order'),
-        'available_referees': available_referees,
+        'available_regulators': available_regulators,
     }
     return render(request, 'publishing/regulator_sequence_exam.html', context)

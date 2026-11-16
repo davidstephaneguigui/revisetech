@@ -1,16 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.urls import reverse
 
 from apps.accounts.decorators import is_designer
-from apps.pedagogy.models import (
-    Chapter,
-    Sequence,
-)
+from apps.pedagogy.models import Chapter, Sequence
 
-from ..forms import (
-    SequenceForm,
-)
+from ..forms import SequenceForm
 from ..models import ActivityProposal
 
 
@@ -55,12 +51,33 @@ def designer_dashboard(request):
                 'is_empty': seqs.count() == 0
             })
 
+    # Construction du fil d'Ariane dynamique selon le statut
+    status_labels = {
+        'INTENTIONS': 'Intentions',
+        'IN_PROGRESS': 'En cours',
+        'VALIDATED': 'Validées',
+        'PUBLISHED': 'Publiées',
+    }
+    
+    current_status_label = status_labels.get(open_status, 'Mon Atelier')
+    
+    if open_status:
+        breadcrumbs = [
+            {'label': 'Mon Atelier', 'url': reverse('designer_dashboard')},
+            {'label': current_status_label, 'url': None}
+        ]
+    else:
+        breadcrumbs = [
+            {'label': 'Mon Atelier', 'url': None}
+        ]
+
     context = {
         'chapter_tabs': chapter_tabs,
         'form': form,
         'chapters': Chapter.objects.all(),
         'pending_proposals_count': ActivityProposal.objects.filter(status='PENDING').count(),
         'open_status': open_status,
+        'breadcrumbs': breadcrumbs,
     }
     
     return render(request, 'authoring/designer_home.html', context)

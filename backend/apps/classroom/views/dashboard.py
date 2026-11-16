@@ -26,10 +26,17 @@ def teacher_dashboard(request):
             classe.main_teacher = request.user
             classe.save()
             return redirect('teacher_dashboard')
-    
+
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Mes préparations', 'url': None},
+        {'label': 'Mes Classes', 'url': None},
+    ]
+
     context = {
-        'classes': classes,
-        'form': form
+            'classes': classes,
+            'form': form,
+            'breadcrumbs': breadcrumbs,
     }
     
     return render(request, 'classroom/teacher_home.html', context)
@@ -40,7 +47,8 @@ def teacher_dashboard(request):
 def teacher_preparations(request):
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes préparations', 'url': None}
+        {'label': 'Mes Classes', 'url': None},
+        {'label': 'Mes préparations', 'url': None},
     ]
     
     context = {

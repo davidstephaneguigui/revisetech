@@ -27,10 +27,12 @@
                 <div class="row justify-content-center w-100 m-0">
                     <div class="col-12 col-lg-10 d-flex flex-wrap flex-lg-nowrap justify-content-between align-items-center">
                         
-                        <!-- Logo -->
-                        <a class="navbar-brand fs-3 fw-bolder m-0" href="{% url 'dashboard_home' %}" style="color: #6a1b9a;">
-                            Revisetech
-                        </a>
+                        <!-- Logo et Bouton Accueil -->
+                        <div class="d-flex align-items-center gap-3">
+                            <a class="navbar-brand fs-3 fw-bolder m-0" href="{% url 'dashboard_home' %}" style="color: #6a1b9a;">
+                                Revisetech
+                            </a>
+                        </div>
                         
                         <!-- Bouton Burger -->
                         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation">
@@ -138,6 +140,7 @@
             <div class="row justify-content-center">
                 <!-- Le contenu est aussi centré sur 10 colonnes -->
                 <div class="col-12 col-lg-10">
+                    {% include "core/breadcrumb.html" %}
                     {% block content %}
                     {% endblock %}
                 </div>

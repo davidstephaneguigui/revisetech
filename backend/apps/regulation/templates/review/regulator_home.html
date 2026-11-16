@@ -4,19 +4,6 @@
 {% block title %}Espace Régulateur - Revisetech{% endblock %}
 
 {% block content %}
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <a href="{% url 'dashboard_home' %}" class="btn btn-outline-secondary rounded-pill">
-                <i class="bi bi-house"></i> Accueil
-            </a>
-            <h3 class="mb-0 fw-bold text-muted">
-                Espace Régulateur 
-                {% if open_section == 'intentions' %}- Intentions{% endif %}
-                {% if open_section == 'contents' %}- Contenus{% endif %}
-                {% if open_section == 'second_review' %}- Second Avis{% endif %}
-                {% if open_section == 'published' %}- Séquences Publiées{% endif %}
-            </h3>
-        </div>
-
     <!-- Les Onglets des Chapitres -->
     <ul class="nav nav-tabs mb-4" id="regulatorChaptersTab" role="tablist">
         {% for tab in chapter_tabs %}

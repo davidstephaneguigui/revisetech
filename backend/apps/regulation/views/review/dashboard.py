@@ -40,9 +40,32 @@ def regulator_dashboard(request):
     # On trie pour que les chapitres avec le plus d'actions soient en premier
     chapter_tabs = sorted(chapter_tabs, key=lambda x: x['total_actions'], reverse=True)
 
+    # Construction du fil d'Ariane dynamique selon la section
+    section_labels = {
+        'intentions': 'Intentions',
+        'contents': 'Contenus',
+        'second_review': 'Second avis',
+        'published': 'Publiées',
+    }
+    
+    current_section_label = section_labels.get(open_section)
+    
+    if current_section_label:
+        breadcrumbs = [
+            {'label': 'Accueil', 'url': reverse('dashboard_home')},
+            {'label': 'Espace Régulateur', 'url': reverse('regulator_dashboard')},
+            {'label': current_section_label, 'url': None}
+        ]
+    else:
+        breadcrumbs = [
+            {'label': 'Accueil', 'url': reverse('dashboard_home')},
+            {'label': 'Espace Régulateur', 'url': None}
+        ]
+
     context = {
         'chapter_tabs': chapter_tabs,
-        'open_section': open_section, # On passe la section au template
+        'open_section': open_section,
+        'breadcrumbs': breadcrumbs,
     }
     
     return render(request, 'review/regulator_home.html', context)
@@ -59,6 +82,7 @@ def regulator_chapter_detail(request, chapter_id):
     second_reviews = Sequence.objects.filter(chapter=chapter, status='CONTENT_VALIDATED', needs_second_review=True).order_by('created_at')
     published = Sequence.objects.filter(chapter=chapter, status='PUBLISHED').order_by('-id')
 
+    # Fil d'Ariane simple pour un chapitre spécifique
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Espace Régulateur', 'url': reverse('regulator_dashboard')},
@@ -73,5 +97,5 @@ def regulator_chapter_detail(request, chapter_id):
         'published': published,
         'breadcrumbs': breadcrumbs,
     }
-    return render(request, 'review/regulator_chapter_detail.html', context)
 
+    return render(request, 'review/regulator_chapter_detail.html', context)

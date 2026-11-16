@@ -1,11 +1,13 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer, is_regulator
 from apps.pedagogy.models import Sequence, Session
+from apps.regulation import workflow
 from apps.regulation.forms import DevalidationForm
 
 
@@ -165,11 +167,13 @@ def submit_content(request, sequence_id):
     Allows the designer to submit the filled sequence content to the regulator.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id, creator=request.user)
-    
-    if sequence.status == 'VALIDATED':
-        sequence.status = 'CONTENT_PENDING'
-        sequence.save()
+
+    try:
+        # Utilisation du workflow centralisé (gère la vérification du statut DRAFT -> CONTENT_PENDING)
+        workflow.apply(sequence, "submit_content", request.user)
         messages.success(request, "Le contenu de la séquence a été soumis au régulateur pour validation.")
-    
+    except (ValueError, PermissionDenied) as e:
+        messages.error(request, str(e))
+        
     return redirect('manage_sequence', sequence_id=sequence.id)
 

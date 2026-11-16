@@ -9,8 +9,10 @@ class ReviewAction(models.Model):
     Logs every devalidation or rejection action made by a regulator.
     """
     ACTION_TYPES = [
-        ('REJECT_INTENT', "Rejet de l'intention"),
-        ('INVALIDATE_INTENT', "Annulation de la validation de l'intention"),
+        ('SUBMIT_CONTENT', "Soumission du contenu"),
+        ('VALIDATE_CONTENT', "Validation du contenu"),
+        ('PUBLISH', "Publication"),
+        ('UNPUBLISH', "Dépublication"),
         ('REJECT_CONTENT', "Rejet du contenu"),
         ('INVALIDATE_CONTENT', "Annulation de la validation du contenu"),
     ]

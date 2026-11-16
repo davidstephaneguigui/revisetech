@@ -11,17 +11,7 @@
 
 {% block content %}
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <a href="{% url 'dashboard_home' %}" class="btn btn-outline-secondary rounded-pill">
-            <i class="bi bi-house"></i> Accueil
-        </a>
-        <h3 class="mb-0 fw-bold text-muted">
-            Mon Atelier
-            {% if open_status == 'INTENTIONS' %}- Intentions{% endif %}
-            {% if open_status == 'IN_PROGRESS' %}- En cours{% endif %}
-            {% if open_status == 'VALIDATED' %}- Validées{% endif %}
-            {% if open_status == 'PUBLISHED' %}- Publiées{% endif %}
-        </h3>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 ms-auto">
             <!-- Les boutons existants -->
             <a href="{% url 'designer_proposals' %}" class="btn btn-warning rounded-pill px-4 shadow-sm">
                 <i class="bi bi-inbox"></i> Propositions

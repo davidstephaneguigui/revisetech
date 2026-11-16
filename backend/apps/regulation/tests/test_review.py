@@ -1,61 +1,11 @@
-"""Validation par le régulateur : intention, contenu, rejet, second avis."""
+"""Validation par le régulateur : contenu, rejet, second avis."""
 
 from django.urls import reverse
 
-from apps.pedagogy.models import PlannedSession
 from apps.regulation.models import ReviewAction
 from apps.testing import RevisetechTestCase
 
 JUSTIFICATION = {"reason": "ERROR", "comment": "Objectifs à préciser."}
-
-
-class IntentionValidationTests(RevisetechTestCase):
-    def setUp(self):
-        self.sequence = self.make_sequence(status="PENDING")
-        self.url = reverse("validate_sequence", args=[self.sequence.id])
-
-    def test_get_request_is_refused(self):
-        self.login(self.regulator2)
-        self.assertEqual(self.client.get(self.url).status_code, 405)
-
-    def test_regulator_validates_a_pending_intention(self):
-        self.login(self.regulator2)
-        self.client.post(self.url)
-        self.sequence.refresh_from_db()
-        self.assertEqual(self.sequence.status, "VALIDATED")
-
-    def test_validation_creates_sessions_from_planned_sessions(self):
-        PlannedSession.objects.create(sequence=self.sequence, order=1, name="Découverte")
-        PlannedSession.objects.create(
-            sequence=self.sequence, order=2, name="Pratique", session_type="TP"
-        )
-        self.login(self.regulator2)
-        self.client.post(self.url)
-        sessions = list(self.sequence.sessions.values_list("order", "name", "session_type"))
-        self.assertEqual(sessions, [(1, "Découverte", "COURSE"), (2, "Pratique", "TP")])
-
-    def test_draft_sequence_cannot_be_validated(self):
-        draft = self.make_sequence(status="DRAFT")
-        self.login(self.regulator2)
-        self.client.post(reverse("validate_sequence", args=[draft.id]))
-        draft.refresh_from_db()
-        self.assertEqual(draft.status, "DRAFT")
-
-    def test_student_and_designer_cannot_validate(self):
-        for user in (self.student, self.designer):
-            with self.subTest(user=user.username):
-                self.login(user)
-                self.assertEqual(self.client.post(self.url).status_code, 403)
-                self.sequence.refresh_from_db()
-                self.assertEqual(self.sequence.status, "PENDING")
-
-    def test_regulatorvalidates_by_role_inheritance(self):
-        """Rapport 3.4 : le régulateur gère les droits de validation."""
-        self.login(self.regulator)
-        self.client.post(self.url)
-        self.sequence.refresh_from_db()
-        self.assertEqual(self.sequence.status, "VALIDATED")
-
 
 class RejectionTests(RevisetechTestCase):
     def setUp(self):

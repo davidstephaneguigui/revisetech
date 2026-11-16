@@ -90,13 +90,12 @@ def manage_sequence(request, sequence_id):
             
         if intention_form.is_valid() and planned_sessions_formset.is_valid():
                 seq = intention_form.save(commit=False)
-                if 'submit_intention' in request.POST:
-                    # --- SÉCURITÉ 3.3 : Empêcher de soumettre une séquence publiée ---
+                if 'submit_content' in request.POST:
                     if sequence.status == 'PUBLISHED':
                         messages.error(request, _("Une séquence publiée ne peut pas être soumise à nouveau. Elle doit d'abord être dépubliée."))
                     else:
-                        seq.status = 'PENDING'
-                        messages.success(request, _("La séquence a été soumise pour validation."))
+                        seq.status = 'CONTENT_PENDING'
+                        messages.success(request, _("Le contenu de la séquence a été soumis au régulateur pour validation."))
                 else:
                     messages.success(request, _("Les caractéristiques ont été enregistrées."))
                 seq.save()
@@ -116,9 +115,7 @@ def manage_sequence(request, sequence_id):
                 
                 # Flag the sequence as having changes that need review, without blocking the designer
                 sequence.has_unreviewed_changes = True
-                sequence.save()
-
-                
+                sequence.save()             
                 
                 messages.warning(request, "La séance a été ajoutée. Le régulateur sera notifié de cette modification lors de sa prochaine lecture.")
                 return redirect('manage_sequence', sequence_id=sequence.id)

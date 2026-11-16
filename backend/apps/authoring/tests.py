@@ -47,37 +47,6 @@ class SequenceTests(RevisetechTestCase):
         self.assertEqual(sequence.status, "DRAFT")
         self.assertEqual(sequence.tags, "binaire, logique")
 
-    def test_submitting_the_intention_sends_it_to_the_regulator(self):
-        sequence = self.make_sequence()
-        self.login(self.designer)
-        self.client.post(
-            reverse("manage_sequence", args=[sequence.id]),
-            {**INTENTION, "submit_intention": "1"},
-        )
-        sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "PENDING")
-
-    def test_intention_without_objectives_is_not_submitted(self):
-        sequence = self.make_sequence()
-        self.login(self.designer)
-        self.client.post(
-            reverse("manage_sequence", args=[sequence.id]),
-            {**INTENTION, "objectives": "", "submit_intention": "1"},
-        )
-        sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "DRAFT")
-
-    def test_published_sequence_cannot_be_resubmitted_as_intention(self):
-        """Rapport 3.3 : une séquence publiée peut être renvoyée en PENDING."""
-        sequence = self.make_sequence(status="PUBLISHED")
-        self.login(self.designer)
-        self.client.post(
-            reverse("manage_sequence", args=[sequence.id]),
-            {**INTENTION, "submit_intention": "1"},
-        )
-        sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "PUBLISHED")
-
     def test_draft_sequence_can_be_deleted(self):
         sequence = self.make_sequence()
         self.login(self.designer)
@@ -85,7 +54,7 @@ class SequenceTests(RevisetechTestCase):
         self.assertFalse(Sequence.objects.filter(id=sequence.id).exists())
 
     def test_sequence_under_review_cannot_be_deleted(self):
-        sequence = self.make_sequence(status="PENDING")
+        sequence = self.make_sequence(status="CONTENT_PENDING")
         self.login(self.designer)
         self.client.post(reverse("delete_sequence", args=[sequence.id]))
         self.assertTrue(Sequence.objects.filter(id=sequence.id).exists())

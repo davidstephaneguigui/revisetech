@@ -6,11 +6,16 @@ from apps.regulation.models import ReviewAction
 # Dictionnaire des transitions autorisées
 # Format : "action": (statuts_de_depart, statut_d_arrivee, role_requis)
 TRANSITIONS = {
-    "submit_intention": ({"DRAFT"}, "PENDING", "Concepteur"),
-    "validate_intention": ({"PENDING"}, "VALIDATED", "Régulateur"),
-    "submit_content": ({"VALIDATED"}, "CONTENT_PENDING", "Concepteur"),
+    # Le concepteur soumet directement son contenu fini (plus besoin de valider l'intention)
+    "submit_content": ({"DRAFT", "VALIDATED"}, "CONTENT_PENDING", "Concepteur"),
+    
+    # Le régulateur valide le contenu final
     "validate_content": ({"CONTENT_PENDING"}, "CONTENT_VALIDATED", "Régulateur"),
+    
+    # La publication
     "publish": ({"CONTENT_VALIDATED"}, "PUBLISHED", "Régulateur"),
+    
+    # La dépublication
     "unpublish": ({"PUBLISHED"}, "CONTENT_VALIDATED", "Régulateur"),
 }
 

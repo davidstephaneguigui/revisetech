@@ -8,11 +8,7 @@ from apps.accounts.decorators import is_teacher
 from apps.classroom.utils import compute_sequence_stats
 from apps.pedagogy.models import Sequence
 
-from ..forms import (
-    AddSequenceToClassForm,
-    AddStudentForm,
-    JoinClassForm,
-)
+from ..forms import AddSequenceToClassForm, AddStudentForm
 from ..models import Classe, SessionCompletion
 from ..utils import get_student_global_score
 
@@ -179,30 +175,3 @@ def class_results(request, class_id):
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/class_results.html', context)
-
-
-@login_required
-def join_class(request):
-    """
-    Allow a student to join a class using an invitation code.
-    """
-    form = JoinClassForm()
-    
-    if request.method == 'POST':
-        form = JoinClassForm(request.POST)
-        if form.is_valid():
-            code = form.cleaned_data['code_invitation'].upper()
-            try:
-                classe = Classe.objects.get(code_invitation=code)
-                classe.students.add(request.user)
-                messages.success(request, f"Tu as rejoint la classe {classe.name} !")
-                return redirect('student_home')
-            except Classe.DoesNotExist:
-                form.add_error('code_invitation', "Ce code d'invitation n'est pas valide.")
-    
-    context = {
-        'form': form
-    }
-    
-    return render(request, 'classroom/join_class.html', context)
-

@@ -11,6 +11,9 @@
 
 {% block content %}
     <div class="d-flex justify-content-between align-items-center mb-4">
+        <a href="{% url 'dashboard_home' %}" class="btn btn-outline-secondary rounded-pill">
+            <i class="bi bi-house"></i> Accueil
+        </a>
         <h3 class="mb-0 fw-bold text-muted">
             Mon Atelier
             {% if open_status == 'INTENTIONS' %}- Intentions{% endif %}
@@ -29,9 +32,6 @@
             <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#addSequenceModal">
                 + Nouvelle séquence
             </button>
-            <a href="{% url 'dashboard_home' %}" class="btn btn-outline-secondary rounded-pill">
-                <i class="bi bi-house"></i> Accueil
-            </a>
         </div>
     </div>
 

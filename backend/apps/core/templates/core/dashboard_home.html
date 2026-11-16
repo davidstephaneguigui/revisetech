@@ -169,6 +169,18 @@
                 </a>
             </div>
 
+        {% elif role == 'Élève' %}
+            <!-- Mes cours (ou Mon Espace) -->
+            <div class="col-12 col-md-6 col-lg-4">
+                <a href="{% url 'student_home' %}" class="text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2">🎒</div>
+                        <h5 class="fw-bold text-dark">Mon Espace Élève</h5>
+                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
+                        <p class="text-muted small mb-0">Accéder à mes cours et quiz</p>
+                    </div>
+                </a>
+            </div>
         {% else %}
             <!-- Administrateur ou autres -->
             <div class="col-12 col-md-6 col-lg-3">

@@ -1,14 +1,16 @@
 import json
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.classroom.models import ActivitySelection, Suggestion
+from apps.classroom.forms import JoinClassForm
+from apps.classroom.models import ActivitySelection, Classe, Suggestion
 from apps.learning.serializers import QuizSerializer
 from apps.pedagogy.models import Activity, Choice, Matiere, Sequence
 from apps.pedagogy.views.activities import can_view_unpublished
@@ -160,3 +162,29 @@ def api_get_quiz(request, activity_id):
     # Le sérialiseur fait le travail de transformation en JSON
     serializer = QuizSerializer(activity)
     return Response(serializer.data)
+
+
+@login_required
+def join_class(request):
+    """
+    Allow a student to join a class using an invitation code.
+    """
+    form = JoinClassForm()
+    
+    if request.method == 'POST':
+        form = JoinClassForm(request.POST)
+        if form.is_valid():
+            code = form.cleaned_data['code_invitation'].upper()
+            try:
+                classe = Classe.objects.get(code_invitation=code)
+                classe.students.add(request.user)
+                messages.success(request, f"Tu as rejoint la classe {classe.name} !")
+                return redirect('student_home')
+            except Classe.DoesNotExist:
+                form.add_error('code_invitation', "Ce code d'invitation n'est pas valide.")
+    
+    context = {
+        'form': form
+    }
+    
+    return render(request, 'learning/join_class.html', context)

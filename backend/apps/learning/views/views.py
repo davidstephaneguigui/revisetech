@@ -154,10 +154,24 @@ def api_get_quiz(request, activity_id):
     if activity.activity_type != 'QUIZ':
         return Response({'error': "Cette activité n'est pas un quiz."}, status=400)
 
-    # Sécurité : on ne renvoie que si c'est publié (ou si on est prof)
-    if activity.status != 'PUBLISHED':
-         # Tu pourras affiner plus tard avec can_view_unpublished
-         return Response({'error': "Quiz non disponible."}, status=403)
+    # --- SÉCURITÉ 3.5 : Même logique que api_submit_quiz et activity_detail ---
+    if not can_view_unpublished(request.user) and activity.status != 'PUBLISHED':
+        return Response({'error': "Quiz non disponible."}, status=403)
+
+    if not can_view_unpublished(request.user):
+        student_classes = request.user.student_classes.all()
+        
+        if activity.is_local:
+            if activity.classe not in student_classes:
+                return Response({'error': "Vous n'avez pas accès à cette activité."}, status=403)
+        else:
+            is_selected = ActivitySelection.objects.filter(
+                classe__in=student_classes, 
+                activity=activity, 
+                is_used=True
+            ).exists()
+            if not is_selected:
+                return Response({'error': "Vous n'avez pas accès à cette activité."}, status=403)
 
     # Le sérialiseur fait le travail de transformation en JSON
     serializer = QuizSerializer(activity)

@@ -71,12 +71,11 @@ class ClassTests(RevisetechTestCase):
         )
         self.assertNotIn(sequence, self.classe.sequences.all())
 
-    @expectedFailure
     def test_teacher_cannot_add_a_staff_account_as_student(self):
         """Rapport 2.5 : n'importe quel compte peut être ajouté à une classe par son identifiant."""
         self.login(self.teacher)
         self.client.post(
-            reverse("class_detail", args=[self.classe.id]),
+            reverse("class_students", args=[self.classe.id]),
             {"add_student": "1", "username": self.other_teacher.username},
         )
         self.assertNotIn(self.other_teacher, self.classe.students.all())

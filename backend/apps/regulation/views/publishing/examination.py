@@ -3,26 +3,36 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from apps.accounts.decorators import is_regulator
+from apps.accounts.decorators import is_regulator, is_teacher
 from apps.classroom.utils import compute_sequence_stats
 from apps.pedagogy.models import Sequence
 
 
 @login_required
+@is_teacher
 def sequence_stats(request, sequence_id):
     sequence = get_object_or_404(Sequence, id=sequence_id)
     
     # Sécurité : accessible aux Enseignants, Régulateurs et aux Administrateurs uniquement
     user = request.user
-    if not (user.groups.filter(name__in=['Enseignant', 'Régulateur', 'Administrateur']).exists()):
+    is_regulator = user.groups.filter(name__in=['Régulateur', 'Administrateur']).exists()
+    is_teacher = user.groups.filter(name='Enseignant').exists()
+
+    if not (is_regulator or is_teacher):
         return redirect('dashboard_home')
 
-    # Stats globales (toutes classes confondues)
+    # --- SÉCURITÉ 3.6 : Un enseignant ne voit que ses propres classes ---
+    if is_regulator:
+        classes = sequence.classes.all()
+    else:
+        classes = sequence.classes.filter(main_teacher=user)
+
+    # Stats globales (attention : si un prof, ce sera la globale de la séquence, on pourrait aussi la limiter à ses classes si on voulait)
     global_avg, global_min, global_max, global_count = compute_sequence_stats(sequence)
 
-    # Stats par classe
+    # Stats par classe (uniquement les classes autorisées)
     classes_stats = []
-    for classe in sequence.classes.all():
+    for classe in classes:
         avg, min_s, max_s, count = compute_sequence_stats(sequence, classe)
         classes_stats.append({
             'classe': classe,

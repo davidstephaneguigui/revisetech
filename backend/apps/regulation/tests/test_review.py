@@ -24,7 +24,7 @@ class RejectionTests(RevisetechTestCase):
         self.sequence.refresh_from_db()
         self.assertEqual(self.sequence.status, "DRAFT")
         action = ReviewAction.objects.get()
-        self.assertEqual(action.action_type, "REJECT_INTENT")
+        self.assertEqual(action.action_type, "REJECT_CONTENT")
         self.assertEqual(action.user, self.regulator2)
         self.assertEqual(action.sequence, self.sequence)
 

@@ -78,8 +78,10 @@ def student_results(request, student_id):
     User = get_user_model()
     student = get_object_or_404(User, id=student_id)
     
-    is_my_student = Classe.objects.filter(main_teacher=request.user, students=student).exists()
-    if not is_my_student:
+    # On cherche la classe spécifique de cet élève gérée par le prof connecté
+    classe = Classe.objects.filter(main_teacher=request.user, students=student).first()
+    
+    if not classe:
         messages.error(request, "Vous n'avez pas accès aux résultats de cet élève.")
         return redirect('teacher_dashboard')
 
@@ -100,7 +102,7 @@ def student_results(request, student_id):
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Mes Élèves', 'url': reverse('teacher_results')},
-        {'label': student.classe.name, 'url': reverse('class_results', args=[student.classe.id])}, # adapte selon ta relation
+        {'label': classe.name, 'url': reverse('class_results', args=[classe.id])},
         {'label': f'Résultats : {student.username}', 'url': None}
     ]
     

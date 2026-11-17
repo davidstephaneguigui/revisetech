@@ -38,6 +38,25 @@ def class_detail(request, class_id):
     """Page Hub de la classe"""
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
     
+    if request.method == 'POST':
+        if 'add_sequences' in request.POST:
+            sequence_ids = request.POST.getlist('sequences')
+            if sequence_ids:
+                from apps.pedagogy.models import Sequence
+                # On récupère uniquement les séquences publiées
+                sequences = Sequence.objects.filter(id__in=sequence_ids, status='PUBLISHED')
+                for seq in sequences:
+                    classe.sequences.add(seq)
+                messages.success(request, f"{sequences.count()} séquence(s) ajoutée(s) à la classe.")
+            else:
+                messages.error(request, "Aucune séquence sélectionnée.")
+        
+        return redirect('class_detail', class_id=classe.id)
+
+    # Préparation du formulaire (liste des séquences publiées non encore assignées)
+    from apps.pedagogy.models import Sequence
+    available_sequences = Sequence.objects.filter(status='PUBLISHED').exclude(id__in=classe.sequences.all())
+    
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Mes Classes', 'url': reverse('teacher_results')},
@@ -46,6 +65,7 @@ def class_detail(request, class_id):
     
     context = {
         'classe': classe,
+        'available_sequences': available_sequences,
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/class_hub.html', context)

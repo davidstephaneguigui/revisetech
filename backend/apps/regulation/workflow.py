@@ -6,20 +6,14 @@ from apps.regulation.models import ReviewAction
 # Dictionnaire des transitions autorisées
 # Format : "action": (statuts_de_depart, statut_d_arrivee, role_requis)
 TRANSITIONS = {
-    # Le concepteur soumet directement son contenu fini (plus besoin de valider l'intention)
     "submit_content": ({"DRAFT", "VALIDATED"}, "CONTENT_PENDING", "Concepteur"),
-    
-    # Le régulateur valide le contenu final
     "validate_content": ({"CONTENT_PENDING"}, "CONTENT_VALIDATED", "Régulateur"),
-    
-    # La publication
+    "reject_content": ({"CONTENT_PENDING", "PENDING"}, "DRAFT", "Régulateur"),
     "publish": ({"CONTENT_VALIDATED"}, "PUBLISHED", "Régulateur"),
-    
-    # La dépublication
     "unpublish": ({"PUBLISHED"}, "CONTENT_VALIDATED", "Régulateur"),
 }
 
-def apply(sequence, action, user, comment=""):
+def apply(sequence, action, user, comment="", reason="OTHER"):
     """
     Applique une transition de statut à une séquence.
     Vérifie les droits, le statut actuel, et met à jour la cascade (séances/activités).
@@ -30,11 +24,11 @@ def apply(sequence, action, user, comment=""):
 
     sources, target, required_role = TRANSITIONS[action]
 
-    # 1. Vérification du rôle
-    user_groups = list(user.groups.values_list('name', flat=True))
-    required_roles = [required_role]
-
-    if not any(role in user_groups for role in required_roles):
+    # 1. Vérification du rôle (en tenant compte de la hiérarchie)
+    from apps.accounts.decorators import get_user_roles
+    
+    user_roles = get_user_roles(user)
+    if required_role not in user_roles:
         raise PermissionDenied(_("Vous n'avez pas le rôle requis pour cette action."))
 
     # 2. Vérification du statut actuel
@@ -69,8 +63,9 @@ def apply(sequence, action, user, comment=""):
     ReviewAction.objects.create(
         sequence=sequence, 
         user=user, 
-        action_type=action, 
-        comment=comment
+        action_type=action.upper(), 
+        comment=comment,
+        reason=reason
     )
 
     return sequence

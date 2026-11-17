@@ -76,3 +76,10 @@ class AddSequenceToClassForm(forms.Form):
         label="Choisir les séquences",
         widget=forms.SelectMultiple(attrs={'class': 'form-select', 'size': '10'})
     )
+
+
+class ImportStudentsCSVForm(forms.Form):
+    csv_file = forms.FileField(
+        label="Fichier CSV",
+        help_text="Le fichier doit contenir une colonne 'username' (et optionnellement 'first_name', 'last_name')."
+    )

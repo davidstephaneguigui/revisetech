@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -8,9 +9,7 @@ from django.urls import reverse
 from apps.accounts.decorators import is_teacher
 from apps.learning.models import Result
 
-from ..forms import (
-    SuggestionForm,
-)
+from ..forms import SuggestionForm
 from ..models import Classe, Suggestion
 
 
@@ -97,12 +96,53 @@ def student_results(request, student_id):
             return redirect('student_results', student_id=student.id)
     else:
         form = SuggestionForm()
+
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Mes Élèves', 'url': reverse('teacher_results')},
+        {'label': student.classe.name, 'url': reverse('class_results', args=[student.classe.id])}, # adapte selon ta relation
+        {'label': f'Résultats : {student.username}', 'url': None}
+    ]
     
     context = {
         'student': student,
         'results': results,
-        'form': form
+        'form': form,
+        'breadcrumbs': breadcrumbs
     }
     
     return render(request, 'classroom/student_results.html', context)
+
+
+@login_required
+@is_teacher
+def student_directory(request):
+    query = request.GET.get('q', '')
+    
+    # On récupère tous les élèves qui sont dans au moins une classe de cet enseignant
+    User = get_user_model()
+    students = User.objects.filter(
+        student_classes__main_teacher=request.user
+    ).distinct().order_by('username')
+
+    # Filtre de recherche
+    if query:
+        students = students.filter(
+            Q(username__icontains=query) | 
+            Q(first_name__icontains=query) | 
+            Q(last_name__icontains=query)
+        )
+
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Mes Élèves', 'url': None}
+    ]
+
+    context = {
+        'students': students,
+        'query': query,
+        'breadcrumbs': breadcrumbs
+    }
+    return render(request, 'classroom/student_directory.html', context)
+
 

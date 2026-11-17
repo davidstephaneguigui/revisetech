@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.urls import reverse
 
 from apps.learning.models import Result
 from apps.pedagogy.models import Chapter, Sequence
@@ -74,8 +75,13 @@ def help_page(request):
     elif user.groups.filter(name='Élève').exists():
         role = "Élève"
 
+    breadcrumbs = [
+            {'label': 'Accueil', 'url': reverse('dashboard_home')},
+            {'label': "Centre d'aide", 'url': None}
+    ]
     context = {
         'role': role,
+        'breadcrumbs': breadcrumbs
     }
     return render(request, 'core/help.html', context)
 
@@ -107,11 +113,17 @@ def apprenticeship_stats(request):
     total_sequences = Sequence.objects.filter(status='PUBLISHED').count()
     total_chapters = Chapter.objects.count()
 
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Suivi des apprentissages', 'url': None}
+    ]
+
     context = {
         'total_results': total_results,
         'active_students': active_students,
         'global_average': round(global_average, 1),
         'total_sequences': total_sequences,
         'total_chapters': total_chapters,
+        'breadcrumbs': breadcrumbs
     }
     return render(request, 'core/apprenticeship_stats.html', context)

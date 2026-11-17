@@ -29,8 +29,7 @@ def teacher_dashboard(request):
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes préparations', 'url': None},
-        {'label': 'Mes Classes', 'url': None},
+        {'label': 'Espace Enseignant', 'url': None}
     ]
 
     context = {
@@ -47,8 +46,7 @@ def teacher_dashboard(request):
 def teacher_preparations(request):
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': None},
-        {'label': 'Mes préparations', 'url': None},
+        {'label': 'Mes préparations', 'url': None} # Dernier élément, non cliquable
     ]
     
     context = {

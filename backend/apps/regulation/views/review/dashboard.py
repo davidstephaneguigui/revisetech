@@ -9,8 +9,8 @@ from apps.pedagogy.models import Chapter, Sequence
 @login_required
 @is_regulator
 def regulator_dashboard(request):
-    # On récupère la section demandée (intentions par défaut)
-    open_section = request.GET.get('section', 'intentions')
+    # 1. Par défaut, on met une chaîne vide pour avoir la vue globale
+    open_section = request.GET.get('section', '')
     
     chapters = Chapter.objects.all().order_by('name')
     chapter_tabs = []
@@ -18,7 +18,7 @@ def regulator_dashboard(request):
     for chapter in chapters:
         seqs = Sequence.objects.filter(chapter=chapter)
         
-        # On prépare les listes (vides si ce n'est pas la section demandée)
+        # On prépare les listes
         pending_intentions = seqs.filter(status='PENDING').order_by('created_at') if open_section in ['', 'intentions'] else []
         pending_contents = seqs.filter(status='CONTENT_PENDING').order_by('created_at') if open_section in ['', 'contents'] else []
         second_reviews = seqs.filter(status='CONTENT_VALIDATED', needs_second_review=True).order_by('created_at') if open_section in ['', 'second_review'] else []
@@ -26,14 +26,16 @@ def regulator_dashboard(request):
         
         total_actions = len(pending_intentions) + len(pending_contents) + len(second_reviews)
         
-        # On n'affiche le chapitre que s'il y a quelque chose à voir dans cette section
-        if total_actions > 0 or len(published) > 0:
+        # 2. On affiche le chapitre si on est sur la vue globale (et qu'il y a des séquences)
+        # OU si on est sur une section spécifique (et qu'il y a des actions)
+        if (not open_section and seqs.exists()) or (open_section and (total_actions > 0 or len(published) > 0)):
             chapter_tabs.append({
                 'chapter': chapter,
                 'pending_intentions': pending_intentions,
                 'pending_contents': pending_contents,
                 'second_reviews': second_reviews,
                 'published': published,
+                'all_sequences': seqs, # <-- Ajout de toutes les séquences pour la vue globale
                 'total_actions': total_actions
             })
 
@@ -57,6 +59,7 @@ def regulator_dashboard(request):
             {'label': current_section_label, 'url': None}
         ]
     else:
+        # Le clic sur "Espace Régulateur" affichera maintenant la vue globale (sans url None sur Régulateur)
         breadcrumbs = [
             {'label': 'Accueil', 'url': reverse('dashboard_home')},
             {'label': 'Espace Régulateur', 'url': None}

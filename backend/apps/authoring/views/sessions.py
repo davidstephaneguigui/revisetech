@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer
@@ -59,10 +60,18 @@ def edit_session(request, session_id):
             return redirect('manage_sequence', sequence_id=session.sequence.id)
     else:
         form = SessionForm(instance=session)
-        
+
+    breadcrumbs = [
+            {'label': 'Mon Atelier', 'url': reverse('designer_dashboard')},
+            {'label': session.sequence.chapter.name, 'url': reverse('designer_chapter_detail', args=[session.sequence.chapter.id])},
+            {'label': session.sequence.name, 'url': reverse('manage_sequence', args=[session.sequence.id])},
+            {'label': f'Éditer : {session.name}', 'url': None}
+    ]
+    
     context = {
         'session': session,
         'form': form,
+        'breadcrumbs': breadcrumbs
     }
     
     return render(request, 'authoring/edit_session.html', context)

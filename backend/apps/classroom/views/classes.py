@@ -1,3 +1,5 @@
+import csv
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -5,10 +7,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from apps.accounts.decorators import is_teacher
-from apps.classroom.utils import compute_sequence_stats
 from apps.pedagogy.models import Sequence
 
-from ..forms import AddSequenceToClassForm, AddStudentForm
+from ..forms import AddStudentForm, ImportStudentsCSVForm
 from ..models import Classe, SessionCompletion
 from ..utils import get_student_global_score
 
@@ -16,13 +17,12 @@ from ..utils import get_student_global_score
 @login_required
 @is_teacher
 def teacher_results(request):
-    # Sécurité : On ne récupère que les classes de l'enseignant connecté
     classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
     
     # Préparation du fil d'Ariane
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Élèves', 'url': None}
+        {'label': 'Mes Classes', 'url': None} # Dernier élément, non cliquable
     ]
     
     context = {
@@ -35,76 +35,75 @@ def teacher_results(request):
 @login_required
 @is_teacher
 def class_detail(request, class_id):
-    """
-    Display the details of a specific class and handle adding sequences or students.
-    """
+    """Page Hub de la classe"""
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
-    students = classe.students.all()
     
-    sequence_form = AddSequenceToClassForm()
-    student_form = AddStudentForm()
-    
-    if request.method == 'POST':
-        # Check if the user is adding a student
-        if 'add_student' in request.POST:
-            student_form = AddStudentForm(request.POST)
-            if student_form.is_valid():
-                username = student_form.cleaned_data['username']
-                User = get_user_model()
-                try:
-                    student = User.objects.get(username=username)
-                    classe.students.add(student)
-                    messages.success(request, f"L'élève {username} a été ajouté à la classe.")
-                    return redirect('class_detail', class_id=classe.id)
-                except User.DoesNotExist:
-                    student_form.add_error('username', "Cet utilisateur n'existe pas.")
-        
-        # Check if the user is adding sequences
-        elif 'add_sequences' in request.POST:
-            sequence_form = AddSequenceToClassForm(request.POST)
-            sequence_form.fields['sequences'].queryset = Sequence.objects.filter(status='PUBLISHED')
-            if sequence_form.is_valid():
-                sequences = sequence_form.cleaned_data['sequences']
-                classe.sequences.add(*sequences)
-                messages.success(request, "Les séquences ont été ajoutées à la classe.")
-                return redirect('class_detail', class_id=classe.id)
-                
-    else:
-        # For GET requests, populate the sequence form
-        sequence_form.fields['sequences'].queryset = Sequence.objects.filter(status='PUBLISHED')
-    
-    # =========================================================
-    # NOUVEAU : Calcul des statistiques pour chaque séquence
-    # =========================================================
-    available_sequences = Sequence.objects.filter(status='PUBLISHED')
-    sequences_data = []
-    
-    for seq in available_sequences:
-        # On utilise le helper pour avoir la moyenne globale (toutes classes confondues)
-        avg, min_s, max_s, count = compute_sequence_stats(seq)
-        
-        # On convertit la moyenne sur 20 en pourcentage de réussite
-        if avg is not None:
-            success_rate = int((avg / 20) * 100)
-        else:
-            success_rate = None
-            
-        sequences_data.append({
-            'sequence': seq,
-            'rate': success_rate,
-            'count': count
-        })
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Mes Classes', 'url': reverse('teacher_results')},
+        {'label': classe.name, 'url': None}
+    ]
     
     context = {
         'classe': classe,
-        'students': students,
-        'sequence_form': sequence_form,
-        'student_form': student_form,
-        'class_sequences': classe.sequences.all(),
-        'sequences_data': sequences_data, # <-- On passe la liste au template
+        'breadcrumbs': breadcrumbs
     }
+    return render(request, 'classroom/class_hub.html', context)
+
+
+@login_required
+@is_teacher
+def class_students(request, class_id):
+    classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
+    students = classe.students.all().order_by('username')
     
-    return render(request, 'classroom/class_detail.html', context)
+    student_form = AddStudentForm()
+    
+    if request.method == 'POST' and 'add_student' in request.POST:
+        student_form = AddStudentForm(request.POST)
+        if student_form.is_valid():
+            username = student_form.cleaned_data['username'].strip()
+            User = get_user_model()
+            
+            existing_user = User.objects.filter(username=username).first()
+            
+            if existing_user:
+                # Sécurité : On vérifie que ce n'est pas un membre du personnel
+                if existing_user.is_staff or existing_user.is_superuser or existing_user.groups.filter(name__in=['Enseignant', 'Régulateur', 'Concepteur']).exists():
+                    messages.error(request, f"Erreur : '{username}' est un membre du personnel et ne peut pas être ajouté comme élève.")
+                elif classe.students.filter(id=existing_user.id).exists():
+                    messages.warning(request, f"L'élève {username} est déjà dans cette classe.")
+                else:
+                    classe.students.add(existing_user)
+                    messages.success(request, f"L'élève existant {username} a été ajouté à la classe.")
+            else:
+                # L'utilisateur n'existe pas, on le crée
+                new_student = User.objects.create_user(
+                    username=username,
+                    first_name=student_form.cleaned_data.get('first_name', ''),
+                    last_name=student_form.cleaned_data.get('last_name', '')
+                )
+                new_student.set_unusable_password()
+                new_student.save()
+                classe.students.add(new_student)
+                messages.success(request, f"L'élève {username} a été créé et ajouté à la classe.")
+                
+            return redirect('class_students', class_id=classe.id)
+                
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Mes Classes', 'url': reverse('teacher_results')},
+        {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])},
+        {'label': 'Élèves', 'url': None}
+    ]
+    
+    context = {
+        'classe': classe,
+        'students': students, # <-- Ruff sera content, la variable est utilisée ici
+        'student_form': student_form,
+        'breadcrumbs': breadcrumbs
+    }
+    return render(request, 'classroom/class_students.html', context)
 
 
 @login_required
@@ -163,10 +162,12 @@ def class_results(request, class_id):
             'color': color
         })
         
+
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Élèves', 'url': reverse('teacher_results')},
-        {'label': classe.name, 'url': None}
+        {'label': 'Mes Classes', 'url': reverse('teacher_results')},
+        {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])}, # <-- ICI
+        {'label': 'Résultats', 'url': None}
     ]
     
     context = {
@@ -175,3 +176,67 @@ def class_results(request, class_id):
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/class_results.html', context)
+
+
+@login_required
+@is_teacher
+def import_students_csv(request, class_id):
+    classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
+    
+    if request.method == 'POST':
+        form = ImportStudentsCSVForm(request.POST, request.FILES)
+        if form.is_valid():
+            csv_file = request.FILES['csv_file']
+            
+            try:
+                file_data = csv_file.read().decode("utf-8").splitlines()
+                reader = csv.DictReader(file_data)
+                
+                User = get_user_model()
+                added_count = 0
+                error_count = 0
+                errors = []
+                
+                for row_num, row in enumerate(reader, start=2): # Ligne 2 = première ligne de données
+                    username = row.get('username') or row.get('identifiant')
+                    if not username:
+                        continue
+                    username = username.strip()
+                    
+                    existing_user = User.objects.filter(username=username).first()
+                    
+                    if existing_user:
+                        # Sécurité : On bloque si c'est un membre du staff
+                        if existing_user.is_staff or existing_user.is_superuser:
+                            error_count += 1
+                            errors.append(f"Ligne {row_num} : '{username}' est un membre du personnel.")
+                            continue
+                        
+                        if not classe.students.filter(id=existing_user.id).exists():
+                            classe.students.add(existing_user)
+                            added_count += 1
+                    else:
+                        new_student = User.objects.create_user(
+                            username=username,
+                            first_name=row.get('first_name', ''),
+                            last_name=row.get('last_name', '')
+                        )
+                        new_student.set_unusable_password()
+                        new_student.save()
+                        classe.students.add(new_student)
+                        added_count += 1
+                
+                # Message de succès global
+                messages.success(request, f"{added_count} élèves ont été ajoutés à la classe.")
+                
+                # Message d'alerte s'il y a eu des erreurs bloquantes
+                if error_count > 0:
+                    messages.warning(request, f"{error_count} lignes ont été ignorées (identifiants réservés au personnel).")
+                    # Tu pourrais aussi afficher les détails dans une modale
+                    
+            except Exception as e:
+                messages.error(request, f"Erreur technique lors de l'import : {str(e)}")
+                
+            return redirect('class_detail', class_id=classe.id)
+    
+    return redirect('class_detail', class_id=classe.id)

@@ -30,100 +30,153 @@
             <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" 
                  id="content-{{ tab.chapter.id }}" role="tabpanel">
                 
-                <!-- 1. Intentions (Jaune) -->
-                {% if tab.pending_intentions %}
-                <div class="card shadow-sm border-start border-4 mb-4 border-intention">
-                    <div class="card-header bg-white border-0 pt-3 pb-0">
-                        <h5 class="fw-bold text-intention">Intentions à valider ({{ tab.pending_intentions|length }})</h5>
-                    </div>
-                    <div class="card-body p-0">
-                        <div class="list-group list-group-flush">
-                            {% for seq in tab.pending_intentions %}
-                                <div class="list-group-item d-flex justify-content-between align-items-center p-3">
-                                    <div>
-                                        <strong>{{ seq.name }}</strong><br>
-                                        <span class="text-muted small">Par {{ seq.creator.username }} le {{ seq.created_at|date:"d/m/Y" }}</span>
+                {% if open_section %}
+                    <!-- ========================================== -->
+                    <!-- VUE SPÉCIFIQUE (Une section est sélectionnée) -->
+                    <!-- ========================================== -->
+                    
+                    <!-- 1. Intentions (Jaune) -->
+                    {% if tab.pending_intentions %}
+                    <div class="card shadow-sm border-start border-4 mb-4 border-intention">
+                        <div class="card-header bg-white border-0 pt-3 pb-0">
+                            <h5 class="fw-bold text-intention">Intentions à valider ({{ tab.pending_intentions|length }})</h5>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="list-group list-group-flush">
+                                {% for seq in tab.pending_intentions %}
+                                    <div class="list-group-item d-flex justify-content-between align-items-center p-3">
+                                        <div>
+                                            <strong>{{ seq.name }}</strong><br>
+                                            <span class="text-muted small">Par {{ seq.creator.username }} le {{ seq.created_at|date:"d/m/Y" }}</span>
+                                        </div>
+                                        <a href="{% url 'regulator_sequence_exam' seq.id %}?type=intention" class="btn btn-sm btn-outline-danger rounded-pill px-3">Examiner</a>
                                     </div>
-                                    <a href="{% url 'regulator_sequence_exam' seq.id %}?type=intention" class="btn btn-sm btn-outline-danger rounded-pill px-3">Examiner</a>
-                                </div>
-                            {% endfor %}
+                                {% endfor %}
+                            </div>
                         </div>
                     </div>
-                </div>
-                {% endif %}
+                    {% endif %}
 
-                <!-- 2. Contenus (Orange) -->
-                {% if tab.pending_contents %}
-                <div class="card shadow-sm border-start border-4 mb-4 border-in-progress">
-                    <div class="card-header bg-white border-0 pt-3 pb-0">
-                        <h5 class="fw-bold text-in-progress">Contenus à valider ({{ tab.pending_contents|length }})</h5>
-                    </div>
-                    <div class="card-body p-0">
-                        <div class="list-group list-group-flush">
-                            {% for seq in tab.pending_contents %}
-                                <div class="list-group-item d-flex justify-content-between align-items-center p-3">
-                                    <div>
-                                        <strong>{{ seq.name }}</strong><br>
-                                        <span class="text-muted small">Par {{ seq.creator.username }} le {{ seq.created_at|date:"d/m/Y" }}</span>
+                    <!-- 2. Contenus (Orange) -->
+                    {% if tab.pending_contents %}
+                    <div class="card shadow-sm border-start border-4 mb-4 border-in-progress">
+                        <div class="card-header bg-white border-0 pt-3 pb-0">
+                            <h5 class="fw-bold text-in-progress">Contenus à valider ({{ tab.pending_contents|length }})</h5>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="list-group list-group-flush">
+                                {% for seq in tab.pending_contents %}
+                                    <div class="list-group-item d-flex justify-content-between align-items-center p-3">
+                                        <div>
+                                            <strong>{{ seq.name }}</strong><br>
+                                            <span class="text-muted small">Par {{ seq.creator.username }} le {{ seq.created_at|date:"d/m/Y" }}</span>
+                                        </div>
+                                        <a href="{% url 'regulator_sequence_exam' seq.id %}?type=content" class="btn btn-sm btn-outline-primary rounded-pill px-3">Examiner</a>
                                     </div>
-                                    <a href="{% url 'regulator_sequence_exam' seq.id %}?type=content" class="btn btn-sm btn-outline-primary rounded-pill px-3">Examiner</a>
-                                </div>
-                            {% endfor %}
+                                {% endfor %}
+                            </div>
                         </div>
                     </div>
-                </div>
-                {% endif %}
+                    {% endif %}
 
-                <!-- 3. Second Avis (Cyan) -->
-                {% if tab.second_reviews %}
-                <div class="card shadow-sm border-start border-4 mb-4 border-published">
-                    <div class="card-header bg-white border-0 pt-3 pb-0">
-                        <h5 class="fw-bold text-published">Demandes de second avis ({{ tab.second_reviews|length }})</h5>
-                    </div>
-                    <div class="card-body p-0">
-                        <div class="list-group list-group-flush">
-                            {% for seq in tab.second_reviews %}
-                                <div class="list-group-item d-flex justify-content-between align-items-center p-3">
-                                    <div>
-                                        <strong>{{ seq.name }}</strong><br>
-                                        <span class="text-muted small">Par {{ seq.creator.username }} le {{ seq.created_at|date:"d/m/Y" }}</span>
+                    <!-- 3. Second Avis (Cyan) -->
+                    {% if tab.second_reviews %}
+                    <div class="card shadow-sm border-start border-4 mb-4 border-published">
+                        <div class="card-header bg-white border-0 pt-3 pb-0">
+                            <h5 class="fw-bold text-published">Demandes de second avis ({{ tab.second_reviews|length }})</h5>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="list-group list-group-flush">
+                                {% for seq in tab.second_reviews %}
+                                    <div class="list-group-item d-flex justify-content-between align-items-center p-3">
+                                        <div>
+                                            <strong>{{ seq.name }}</strong><br>
+                                            <span class="text-muted small">Par {{ seq.creator.username }} le {{ seq.created_at|date:"d/m/Y" }}</span>
+                                        </div>
+                                        <a href="{% url 'regulator_sequence_exam' seq.id %}?type=second_review" class="btn btn-sm btn-outline-warning rounded-pill px-3">Examiner</a>
                                     </div>
-                                    <a href="{% url 'regulator_sequence_exam' seq.id %}?type=second_review" class="btn btn-sm btn-outline-warning rounded-pill px-3">Examiner</a>
-                                </div>
-                            {% endfor %}
+                                {% endfor %}
+                            </div>
                         </div>
                     </div>
-                </div>
-                {% endif %}
+                    {% endif %}
 
-                <!-- 4. Séquences publiées (Vert) -->
-                {% if tab.published %}
-                <div class="card shadow-sm border-start border-4 mb-4 border-validated">
-                    <div class="card-header bg-white border-0 pt-3 pb-0">
-                        <h5 class="fw-bold text-validated">Séquences publiées ({{ tab.published|length }})</h5>
-                    </div>
-                    <div class="card-body p-0">
-                        <div class="list-group list-group-flush">
-                            {% for seq in tab.published %}
-                                <div class="list-group-item d-flex justify-content-between align-items-center p-3 bg-light">
-                                    <div>
-                                        <strong>{{ seq.name }}</strong><br>
-                                        <span class="text-muted small">Par {{ seq.creator.username }}</span>
+                    <!-- 4. Séquences publiées (Vert) -->
+                    {% if tab.published %}
+                    <div class="card shadow-sm border-start border-4 mb-4 border-validated">
+                        <div class="card-header bg-white border-0 pt-3 pb-0">
+                            <h5 class="fw-bold text-validated">Séquences publiées ({{ tab.published|length }})</h5>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="list-group list-group-flush">
+                                {% for seq in tab.published %}
+                                    <div class="list-group-item d-flex justify-content-between align-items-center p-3 bg-light">
+                                        <div>
+                                            <strong>{{ seq.name }}</strong><br>
+                                            <span class="text-muted small">Par {{ seq.creator.username }}</span>
+                                        </div>
+                                        <a href="{% url 'regulator_sequence_exam' seq.id %}?type=published" class="btn btn-sm btn-outline-success rounded-pill px-3">Lire</a>
                                     </div>
-                                    <a href="{% url 'regulator_sequence_exam' seq.id %}?type=published" class="btn btn-sm btn-outline-success rounded-pill px-3">Lire</a>
-                                </div>
-                            {% endfor %}
+                                {% endfor %}
+                            </div>
                         </div>
                     </div>
-                </div>
-                {% endif %}
+                    {% endif %}
 
-                <!-- Si tout est vide pour cette section dans ce chapitre -->
-                {% if not tab.pending_intentions and not tab.pending_contents and not tab.second_reviews and not tab.published %}
-                <div class="alert alert-success">
-                    <i class="bi bi-check-circle-fill"></i> Tout est à jour dans ce chapitre pour cette section !
-                </div>
+                    <!-- Si tout est vide pour cette section dans ce chapitre -->
+                    {% if not tab.pending_intentions and not tab.pending_contents and not tab.second_reviews and not tab.published %}
+                    <div class="alert alert-success">
+                        <i class="bi bi-check-circle-fill"></i> Tout est à jour dans ce chapitre pour cette section !
+                    </div>
+                    {% endif %}
+
+                {% else %}
+                    <!-- ========================================== -->
+                    <!-- VUE GLOBALE (Aucune section sélectionnée)  -->
+                    <!-- ========================================== -->
+                    {% if tab.all_sequences %}
+                        <div class="card shadow-sm border-0 mb-4">
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th class="ps-4">Séquence</th>
+                                            <th>Statut</th>
+                                            <th class="text-end pe-4">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for seq in tab.all_sequences %}
+                                        <tr>
+                                            <td class="ps-4 fw-bold">{{ seq.name }}</td>
+                                            <td>
+                                                <!-- Code couleur des statuts -->
+                                                {% if seq.status == 'DRAFT' or seq.status == 'PENDING' %}
+                                                    <span class="badge bg-warning text-dark">{{ seq.get_status_display }}</span>
+                                                {% elif seq.status == 'CONTENT_PENDING' or seq.status == 'VALIDATED' %}
+                                                    <span class="badge bg-info text-dark">{{ seq.get_status_display }}</span>
+                                                {% elif seq.status == 'PUBLISHED' %}
+                                                    <span class="badge bg-primary">{{ seq.get_status_display }}</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">{{ seq.get_status_display }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="text-end pe-4">
+                                                <a href="{% url 'regulator_sequence_exam' seq.id %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">Gérer</a>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-light border text-center text-muted">
+                            Ce chapitre ne contient aucune séquence.
+                        </div>
+                    {% endif %}
                 {% endif %}
+                
             </div>
         {% endfor %}
     </div>

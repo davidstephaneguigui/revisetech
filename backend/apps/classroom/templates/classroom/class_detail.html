@@ -66,7 +66,33 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h4 class="mb-0">Élèves inscrits ({{ students|length }})</h4>
                 <button class="btn btn-sm btn-primary rounded-pill" data-bs-toggle="modal" data-bs-target="#addStudentModal">+ Ajouter un élève</button>
-            </div>
+                <!-- Bouton pour importer un fichier csv -->
+                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#importCsvModal">
+                    <i class="bi bi-file-earmark-spreadsheet"></i> Importer CSV
+                </button>
+
+                <!-- La Modale d'import CSV -->
+                <div class="modal fade" id="importCsvModal" tabindex="-1">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <form method="post" action="{% url 'import_students_csv' classe.id %}" enctype="multipart/form-data">
+                                {% csrf_token %}
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Importer des élèves (CSV)</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <p class="text-muted small">Le fichier doit contenir les entêtes : <code>username</code>, <code>first_name</code> (optionnel), <code>last_name</code> (optionnel).</p>
+                                    <input type="file" name="csv_file" class="form-control" accept=".csv" required>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="submit" class="btn btn-primary">Lancer l'import</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                </div>          
 
             <div class="card shadow-sm border-0" style="border-radius: 12px; overflow: hidden;">
                 <ul class="list-group list-group-flush">

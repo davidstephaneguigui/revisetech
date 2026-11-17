@@ -1,0 +1,27 @@
+{% extends 'base_dashboard.html' %}
+{% block content %}
+<h2>Mes Élèves</h2>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" class="d-flex">
+            <input type="text" name="q" value="{{ query }}" class="form-control me-2" placeholder="Rechercher un élève (nom, prénom, identifiant)...">
+            <button type="submit" class="btn btn-primary">Rechercher</button>
+        </form>
+    </div>
+</div>
+
+<div class="list-group shadow-sm">
+    {% for student in students %}
+        <a href="{% url 'student_profile' student.id %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center p-3">
+            <div>
+                <strong>{{ student.username }}</strong>
+                {% if student.first_name %}({{ student.first_name }} {{ student.last_name }}){% endif %}
+            </div>
+            <span class="badge bg-secondary rounded-pill">Profil</span>
+        </a>
+    {% empty %}
+        <div class="list-group-item text-muted">Aucun élève trouvé.</div>
+    {% endfor %}
+</div>
+{% endblock %}

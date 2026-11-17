@@ -11,7 +11,7 @@
     <div class="row g-4">
         {% for classe in classes %}
             <div class="col-12 col-md-6 col-lg-4">
-                <a href="{% url 'class_results' classe.id %}" class="text-decoration-none"> 
+                <a href="{% url 'class_detail' classe.id %}" class="text-decoration-none"> 
                     <div class="card shadow-sm border-0 h-100 text-center p-4" style="border-radius: 16px; transition: transform 0.2s;">
                         <div class="fs-1 mb-2">🏫</div>
                         <h5 class="fw-bold text-dark">{{ classe.name }}</h5>

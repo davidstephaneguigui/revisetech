@@ -2,20 +2,13 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.forms import inlineformset_factory
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer
-from apps.pedagogy.models import (
-    Activity,
-    Choice,
-    Question,
-)
+from apps.pedagogy.models import Activity, Choice, Question
 
-from ..forms import (
-    ActivityForm,
-    ChoiceForm,
-    QuestionForm,
-)
+from ..forms import ActivityForm, ChoiceForm, QuestionForm
 
 
 @login_required
@@ -34,10 +27,18 @@ def edit_activity(request, activity_id):
             return redirect('manage_session', session_id=activity.sessions.first().id)
     else:
         form = ActivityForm(instance=activity)
-        
+
+    breadcrumbs = [
+        {'label': 'Mon Atelier', 'url': reverse('designer_dashboard')},
+        {'label': activity.session.sequence.chapter.name, 'url': reverse('designer_chapter_detail', args=[activity.session.sequence.chapter.id])},
+        {'label': activity.session.sequence.name, 'url': reverse('manage_sequence', args=[activity.session.sequence.id])},
+        {'label': f'Éditer : {activity.title}', 'url': None}
+    ]
+    
     context = {
         'activity': activity,
         'form': form,
+        'breadcrumbs': breadcrumbs
     }
     
     return render(request, 'authoring/edit_activity.html', context)

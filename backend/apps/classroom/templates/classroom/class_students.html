@@ -1,0 +1,92 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Élèves - {{ classe.name }}{% endblock %}
+
+{% block content %}
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold" style="color: #6a1b9a;">Élèves de la classe {{ classe.name }}</h2>
+        <a href="{% url 'class_detail' classe.id %}" class="btn btn-outline-secondary rounded-pill">
+            ⬅ Retour à la classe
+        </a>
+    </div>
+
+    <div class="row">
+        <!-- Colonne de gauche : Ajout et Import -->
+        <div class="col-md-4 mb-4">
+            <!-- Formulaire d'ajout manuel -->
+            <div class="card shadow-sm border-0 mb-3">
+                <div class="card-header bg-white fw-bold">Ajouter un élève</div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            {{ student_form.as_p }}
+                        </div>
+                        <button type="submit" name="add_student" class="btn btn-primary w-100" style="background-color: #6a1b9a; border-color: #6a1b9a;">Ajouter</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Bouton pour ouvrir la modale d'import CSV -->
+            <button type="button" class="btn btn-success w-100 shadow-sm" data-bs-toggle="modal" data-bs-target="#importCsvModal">
+                📄 Importer un fichier CSV
+            </button>
+        </div>
+
+        <!-- Colonne de droite : Liste des élèves -->
+        <div class="col-md-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white fw-bold">Liste des élèves ({{ students|length }})</div>
+                <div class="list-group list-group-flush">
+                    {% for student in students %}
+                        <div class="list-group-item d-flex justify-content-between align-items-center p-3">
+                            <span class="fw-bold">{{ student.username }}</span>
+                            <a href="{% url 'student_profile' student.id %}" class="btn btn-sm btn-outline-info rounded-pill">Voir le profil</a>
+                        </div>
+                    {% empty %}
+                        <div class="list-group-item text-muted text-center py-4">Aucun élève dans cette classe pour le moment.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- LA MODALE (invisible par défaut)           -->
+    <!-- ========================================== -->
+    <div class="modal fade" id="importCsvModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="post" action="{% url 'import_students_csv' classe.id %}" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h5 class="modal-title">Importer des élèves (CSV)</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    
+                    <!-- C'EST ICI QUE VA LE CODE DE L'ÉTAPE 4 -->
+                    <div class="modal-body">
+                        <p>Le fichier doit être au format <strong>.csv</strong> et contenir les colonnes suivantes :</p>
+                        <ul class="small text-muted mb-3">
+                            <li><code>username</code> (Obligatoire - identifiant unique)</li>
+                            <li><code>first_name</code> (Optionnel)</li>
+                            <li><code>last_name</code> (Optionnel)</li>
+                        </ul>
+                        <div class="bg-light p-2 rounded mb-3 font-monospace small" style="font-size: 0.85rem;">
+                            username,first_name,last_name<br>
+                            jean.dupont,Jean,Dupont<br>
+                            marie.curie,Marie,Curie
+                        </div>
+                        <input type="file" name="csv_file" class="form-control" accept=".csv" required>
+                    </div>
+                    
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" class="btn btn-success">Lancer l'import</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+{% endblock %}

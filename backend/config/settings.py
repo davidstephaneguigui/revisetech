@@ -160,10 +160,9 @@ MAILERS = {
 AUTH_USER_MODEL = 'accounts.User'
 
 # Authentication settings
-LOGIN_REDIRECT_URL = 'dashboard_home'
-LOGOUT_REDIRECT_URL = 'login'
-LOGIN_URL = 'login'
-
+LOGIN_REDIRECT_URL = '/eleve/'  # On redirige direct vers la SPA React
+LOGOUT_REDIRECT_URL = '/login/' # À vérifier selon ton urls.py (souvent /accounts/login/ ou /login/)
+LOGIN_URL = '/login/'           # À vérifier également
 
 # Configuration de django-vite
 DJANGO_VITE = {
@@ -174,6 +173,7 @@ DJANGO_VITE = {
 }
 
 # Indiquer à Django où chercher les fichiers statiques de React
+# (J'ai supprimé le premier STATICFILES_DIRS pour ne garder que celui-ci)
 STATICFILES_DIRS = [
     BASE_DIR / "static",
     BASE_DIR.parent / "frontend" / "dist",

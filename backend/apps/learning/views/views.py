@@ -10,9 +10,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.classroom.forms import JoinClassForm
-from apps.classroom.models import ActivitySelection, Classe, Suggestion
+from apps.classroom.models import ActivitySelection, Classe
 from apps.learning.serializers import QuizSerializer
-from apps.pedagogy.models import Activity, Choice, Matiere, Sequence
+from apps.pedagogy.models import Activity, Choice, Sequence
 from apps.pedagogy.views.activities import can_view_unpublished
 
 from ..models import Badge, Result
@@ -20,27 +20,8 @@ from ..models import Badge, Result
 
 @login_required
 def student_home(request):
-    """
-    Display the main dashboard for students, showing only subjects 
-    associated with their classes and unread suggestions.
-    """
-    student_classes = request.user.student_classes.all()
-    
-    # Find all sequences assigned to these classes AND that are published
-    assigned_sequences = Sequence.objects.filter(classes__in=student_classes, status='PUBLISHED').distinct()
-    
-    # Find the subjects that contain these sequences
-    subjects = Matiere.objects.filter(chapters__sequences__in=assigned_sequences).distinct()
-    
-    # Fetch unread suggestions for the student
-    suggestions = Suggestion.objects.filter(student=request.user, is_read=False).order_by('-created_at')
-    
-    context = {
-        'subjects': subjects,
-        'suggestions': suggestions
-    }
-    
-    return render(request, 'learning/student_home.html', context)
+    # On rend directement le nouveau template Arena
+    return render(request, 'learning/arena.html')
 
 
 @login_required

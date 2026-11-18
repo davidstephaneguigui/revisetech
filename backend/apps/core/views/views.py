@@ -75,9 +75,15 @@ def help_page(request):
     elif user.groups.filter(name='Élève').exists():
         role = "Élève"
 
+    # On choisit la destination du lien "Accueil" selon le rôle
+    if role == "Élève":
+        home_url = '/eleve/' # Ou reverse('student_home') si tu as le nom d'URL exact
+    else:
+        home_url = reverse('dashboard_home')
+
     breadcrumbs = [
-            {'label': 'Accueil', 'url': reverse('dashboard_home')},
-            {'label': "Centre d'aide", 'url': None}
+        {'label': 'Accueil', 'url': home_url},
+        {'label': "Centre d'aide", 'url': None}
     ]
     context = {
         'role': role,

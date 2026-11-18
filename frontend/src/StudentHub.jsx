@@ -18,39 +18,46 @@ export default function StudentHub() {
       title: "Mon classeur",
       icon: "📚",
       color: "linear-gradient(135deg, #7b1fa2, #4a148c)", // Violet
-      url: "/classeur" // Lien interne React Router
+      url: "/classeur"
     },
     {
       title: "Mes défis",
       icon: "🎯",
       color: "linear-gradient(135deg, #d32f2f, #b71c1c)", // Rouge
-      url: "#" // En attente
+      url: "#"
     },
     {
       title: "Mes outils",
       icon: "🛠️",
       color: "linear-gradient(135deg, #00897b, #004d40)", // Sarcelle
-      url: "#" // En attente
+      url: "#"
     },
     {
       title: "Ma progression",
       icon: "📊",
       color: "linear-gradient(135deg, #1976d2, #0d47a1)", // Bleu
-      url: "#" // En attente
+      url: "#"
     }
   ];
 
   return (
     <div className="container py-3 px-2">
       
-      {/* En-tête de bienvenue avec phrase d'accroche */}
+      {/* En-tête de bienvenue */}
       <div className="text-center mb-4">
-        <h4 className="fw-bold mb-2">Bonjour {userData.firstName} !</h4>
-        <p className="text-muted mb-2">Prêt pour tes révisions ?</p>
+        <h4 className="fw-bold mb-2" style={{ fontSize: 'clamp(1.2rem, 3vw, 2rem)' }}>
+          Bonjour {userData.firstName} !
+        </h4>
+        <p className="text-muted small mb-0" style={{ fontSize: 'clamp(0.85rem, 1.5vw, 1.1rem)' }}>
+          Prêt à apprendre quelque chose de nouveau aujourd'hui ?
+        </p>
       </div>
 
-      {/* La grille 2x2 - Espacement réduit (g-2) */}
-      <div className="row g-2 justify-content-center">
+      {/* LA GRILLE : Limitation de la largeur max à 600px pour les grands écrans */}
+      <div 
+        className="row g-2 g-md-3 justify-content-center mx-auto" 
+        style={{ maxWidth: '600px' }}
+      >
         {cards.map((card, index) => (
           <div className="col-6" key={index}>
             <Link 
@@ -71,11 +78,20 @@ export default function StudentHub() {
                   aspectRatio: '1 / 1'
                 }}
               >
-                {/* Icône réduite */}
-                <div className="fs-3 mb-1">{card.icon}</div>
+                {/* Icône : Taille fluide */}
+                <div className="mb-2" style={{ fontSize: 'clamp(1.5rem, 4vw, 3rem)' }}>
+                  {card.icon}
+                </div>
                 
-                {/* Titre plus petit et sans gras */}
-                <h6 className="fw-normal mb-0" style={{ fontSize: '0.9rem', letterSpacing: '-0.3px' }}>
+                {/* Titre : Taille fluide et en GRAS */}
+                <h6 
+                  className="fw-bold mb-0 px-2" 
+                  style={{ 
+                    fontSize: 'clamp(0.9rem, 2vw, 1.3rem)', 
+                    letterSpacing: '-0.3px',
+                    lineHeight: '1.1'
+                  }}
+                >
                   {card.title}
                 </h6>
               </div>
@@ -86,7 +102,7 @@ export default function StudentHub() {
 
       {/* Phrase de motivation en bas */}
       <div className="text-center mt-5 mb-3">
-        <p className="fst-italic text-muted" style={{ fontSize: '0.85rem' }}>
+        <p className="fst-italic text-muted" style={{ fontSize: 'clamp(0.8rem, 1.5vw, 1rem)' }}>
           "Chaque petit pas compte. <br/> Mais à ton rythme !"
         </p>
       </div>

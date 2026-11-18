@@ -1,0 +1,19 @@
+{% extends 'base_dashboard.html' %}
+{% load django_vite %}
+
+{% block title %}Mon Espace - Revisetech{% endblock %}
+
+<!-- On masque la navbar globale de Django pour cet espace -->
+{% block navbar %}{% endblock %}
+
+{% block content %}
+    <!-- Le conteneur unique de l'application React -->
+    <div id="arena-root"></div>
+
+    <!-- Injection des données utilisateur pour le Hub -->
+    <script id="student-hub-data" type="application/json">
+    {
+      "firstName": "{{ request.user.first_name|default:request.user.username }}"
+    }
+    </script>
+{% endblock %}

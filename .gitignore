@@ -43,3 +43,6 @@ db.sqlite3
 # Journaux de développement
 logs/
 misc/
+
+# Scripts shell
+servers.sh

@@ -5,11 +5,22 @@ export default function StudentProfileModal({ dialogRef, onClose, student, name,
     <dialog
       ref={dialogRef}
       onClose={onClose}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.currentTarget.close();
+        }
+      }}
       aria-labelledby="student-profile-title"
       className="border-0 rounded-4 shadow p-0"
-      style={{ width: 'min(420px, calc(100% - 2rem))' }}
+      style={{
+        position: 'fixed',
+        left: 'auto',
+        bottom: 'auto',
+        margin: 0,
+        width: 'min(420px, calc(100% - 2rem))',
+      }}
     >
-      <div className="modal-header">
+      <div className="modal-header px-3 py-3">
         <h2 id="student-profile-title" className="modal-title fs-5">Mon profil</h2>
         <button
           type="button"
@@ -42,7 +53,7 @@ export default function StudentProfileModal({ dialogRef, onClose, student, name,
         </dl>
       </div>
 
-      <form method="dialog" className="modal-footer">
+      <form method="dialog" className="modal-footer px-3 py-3">
         <button type="submit" className="btn btn-outline-secondary">Fermer</button>
       </form>
     </dialog>

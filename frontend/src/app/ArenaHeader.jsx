@@ -71,9 +71,20 @@ export default function ArenaHeader({ student = {} }) {
           aria-haspopup="dialog"
           className="btn rounded-circle text-white fw-bold p-0"
           style={{ width: '40px', height: '40px', backgroundColor: '#6a1b9a' }}
-          onClick={() => {
+          onClick={(event) => {
             closeMenu();
-            profileDialog.current.showModal();
+
+            const button = event.currentTarget.getBoundingClientRect();
+            const dialog = profileDialog.current;
+            if (dialog.open) {
+              dialog.close();
+              return;
+            }
+            const top = button.bottom + 8;
+            dialog.style.top = `${top}px`;
+            dialog.style.right = 'max(1rem, calc((100% - 420px) / 2))';
+            dialog.style.maxHeight = `calc(100dvh - ${top + 16}px)`;
+            dialog.show();
           }}
         >
           {initials}

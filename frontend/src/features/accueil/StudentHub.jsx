@@ -30,13 +30,13 @@ export default function StudentHub() {
       title: "Mes outils",
       icon: "🛠️",
       color: "linear-gradient(135deg, #00897b, #004d40)", // Sarcelle
-      url: "#"
+      url: "/outils"
     },
     {
       title: "Ma progression",
       icon: "📊",
       color: "linear-gradient(135deg, #1976d2, #0d47a1)", // Bleu
-      url: "#"
+      url: "/progression"
     }
   ];
 

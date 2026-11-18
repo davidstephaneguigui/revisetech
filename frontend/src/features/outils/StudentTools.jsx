@@ -12,7 +12,7 @@ export default function StudentTools() {
           {[
               { title: 'Calculatrice', icon: '🧮', color: '#FF9B85', url: '/outils/calculatrice' },
               { title: 'Convertisseur', icon: '🔢', color: '#77E5BE', url: '/outils/convertisseur' },
-              { title: 'Électricité', icon: '⚡', color: '#FFD84D', url: '/outils/électricité' },
+              { title: 'Électricité', icon: '⚡', color: '#FFD84D', url: '/outils/electricite' },
               { title: 'Logique', icon: '🧩', color: '#C9A3FF', url: '/outils/logique' },
             ].map(({ title, icon, color, url }) => {
             const Tile = url ? Link : 'div';

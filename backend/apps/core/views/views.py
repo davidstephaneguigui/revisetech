@@ -48,7 +48,7 @@ def dashboard_home(request):
 
     # 4. Élève
     elif user.groups.filter(name='Élève').exists():
-        context['role'] = 'Élève'
+        return redirect('student_home')
 
     # 5. Admin / Autres
     else:

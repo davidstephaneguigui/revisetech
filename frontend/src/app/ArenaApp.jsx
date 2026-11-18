@@ -5,6 +5,14 @@ import StudentChallenges, { ChallengeQuiz } from '../features/defis/StudentChall
 import StudentNotebook from '../features/classeur/StudentNotebook';
 import ChapterDetail from '../features/classeur/ChapterDetail';
 import ActivityPlayer from '../features/classeur/ActivityPlayer';
+import StudentTools from '../features/outils/StudentTools';
+import SimpleCalculator from '../features/outils/calculatrice/SimpleCalculator';
+import ScientificCalculator from '../features/outils/calculatrice/ScientificCalculator';
+import BaseConverter from '../features/outils/convertisseur/BaseConverter';
+import ElectricityTools from '../features/outils/electricite/ElectricityTools';
+import LogicTools from '../features/outils/logique/LogicTools';
+import StudentProgression from '../features/progression/StudentProgression';
+
 
 export default function ArenaApp() {
   const dataScript = document.getElementById('student-hub-data');
@@ -22,6 +30,13 @@ export default function ArenaApp() {
         <Route path="/classeur" element={<StudentNotebook />} />
         <Route path="/classeur/chapitre/:chapterId" element={<ChapterDetail />} />
         <Route path="/classeur/chapitre/:chapterId/activite/:activityId" element={<ActivityPlayer />} />
+        <Route path="/outils" element={<StudentTools />} />
+        <Route path="/outils/calculatrice" element={<SimpleCalculator />} />
+        <Route path="/outils/calculatrice/scientifique" element={<ScientificCalculator />} />
+        <Route path="/outils/convertisseur" element={<BaseConverter />} />
+        <Route path="/outils/electricite" element={<ElectricityTools />} />
+        <Route path="/outils/logique" element={<LogicTools />} />
+        <Route path="/progression" element={<StudentProgression />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

@@ -45,4 +45,9 @@
 
         </div>
     </div>
+    <!-- Le conteneur où React va s'afficher -->
+    <div id="react-slide-root" data-activity-id="{{ activity.id }}"></div>
+
+    <!-- Les données pour le SlideViewer -->
+    {{ slide_data|json_script:"slide-data" }}
 {% endblock %}

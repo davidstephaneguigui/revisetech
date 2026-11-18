@@ -1,14 +1,30 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import ArenaApp from './ArenaApp';
 import QuizPlayer from './QuizPlayer';
+import SlideViewer from './SlideViewer';
 
-// On cherche le conteneur spécifique au quiz
+// --- 1. L'ARÈNE (SPA) : Gère le Hub, le Classeur, etc. ---
+const arenaRoot = document.getElementById('arena-root');
+if (arenaRoot) {
+  ReactDOM.createRoot(arenaRoot).render(
+    <React.StrictMode>
+      <ArenaApp />
+    </React.StrictMode>
+  );
+}
+
+// --- 2. Les Îlots indépendants (pour l'instant) ---
 const quizRoot = document.getElementById('react-quiz-root');
-
 if (quizRoot) {
   ReactDOM.createRoot(quizRoot).render(
-    <React.StrictMode>
-      <QuizPlayer />
-    </React.StrictMode>
+    <React.StrictMode><QuizPlayer /></React.StrictMode>
+  );
+}
+
+const slideRoot = document.getElementById('react-slide-root');
+if (slideRoot) {
+  ReactDOM.createRoot(slideRoot).render(
+    <React.StrictMode><SlideViewer /></React.StrictMode>
   );
 }

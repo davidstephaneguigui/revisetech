@@ -1,49 +1,26 @@
 {% extends 'base_dashboard.html' %}
 
+{% block navbar %}
+    <!-- On ne met rien ici pour masquer la navbar globale de Django -->
+{% endblock %}
+
 {% block title %}Accueil - Revisetech{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-12 col-md-8 col-lg-6 text-center">
-        
-        <p class="text-muted mt-2 mb-4">Choisis une matière pour commencer</p>
+    <!-- Le conteneur où React va s'afficher -->
+    <div id="arena-root"></div>
 
-        <!-- Affichage des suggestions de l'enseignant -->
-        {% if suggestions %}
-            <div class="mb-5 text-start">
-                <h5 class="fw-bold mb-3" style="color: #6a1b9a;">Suggestions de révision</h5>
-                {% for suggestion in suggestions %}
-                    <div class="alert alert-info shadow-sm border-0 mb-2" style="border-radius: 12px;">
-                        <div class="d-flex justify-content-between align-items-start">
-                            <div>
-                                <strong>{{ suggestion.teacher.username }}</strong> te suggère de revoir :<br>
-                                <a href="{% url 'mark_suggestion_read' suggestion.id %}" class="alert-link">{{ suggestion.activity.title }}</a>
-                                {% if suggestion.message %}
-                                    <p class="mb-0 mt-1 small fst-italic">"{{ suggestion.message }}"</p>
-                                {% endif %}
-                            </div>
-                            <!-- Bouton pour marquer comme lu (nous le ferons plus tard) -->
-                            <span class="badge bg-primary rounded-pill">Nouveau</span>
-                        </div>
-                    </div>
-                {% endfor %}
-            </div>
-        {% endif %}
-
-        <div class="d-grid gap-2">
-            {% for subject in subjects %}
-                <a href="{% url 'subject_detail' subject.id %}" class="text-decoration-none">
-                    <div class="card text-white py-3 px-3" 
-                         style="background-color: {{ subject.color_hex }}; border-radius: 16px; border: none; box-shadow: 0 4px 8px rgba(0,0,0,0.1); transition: transform 0.1s;">
-                        {{ subject.name }}
-                    </div>
-                </a>
-            {% empty %}
-                <div class="alert alert-info" role="alert">
-                    Aucune matière disponible pour le moment.
-                </div>
-            {% endfor %}
-        </div>    
-    </div>
-</div>
+    <!-- Les données (Mock pour l'instant, tu les brancheras sur Django plus tard) -->
+    <script id="student-hub-data" type="application/json">
+    {
+    "firstName": "{{ request.user.first_name|default:request.user.username }}",
+    "level": "{{ request.user.student_classes.first.level|default:'Première' }}",
+    "specialty": "{{ request.user.student_classes.first.specialty|default:'STI2D' }}",
+    
+    "urlClasseur": "{% url 'student_home' %}#classeur",
+    "urlDefis": "{% url 'student_home' %}#defis",
+    "urlOutils": "{% url 'student_home' %}#outils",
+    "urlProgression": "{% url 'student_home' %}#progression"
+    }
+    </script>
 {% endblock %}

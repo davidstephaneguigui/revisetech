@@ -1,32 +1,38 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 
-export default function QuizPlayer() {
+export default function QuizPlayer({ questions: propsQuestions, activityId: propsActivityId, onComplete }) {
   const [questions, setQuestions] = useState([]);
+  const [activityId, setActivityId] = useState(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [isFinished, setIsFinished] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState({ score: 0, max_score: 0 });
-  const [activityId, setActivityId] = useState(null);
 
   useEffect(() => {
-    // On récupère les données JSON passées par Django
-    const dataScript = document.getElementById('quiz-data');
-    if (dataScript) {
-      setQuestions(JSON.parse(dataScript.textContent));
+    if (propsQuestions) {
+      setQuestions(propsQuestions);
+    } else {
+      const dataScript = document.getElementById('quiz-data');
+      if (dataScript) {
+        setQuestions(JSON.parse(dataScript.textContent));
+      }
     }
-    
-    const rootElement = document.getElementById('react-quiz-root');
-    if (rootElement) {
-      setActivityId(rootElement.dataset.activityId);
+
+    if (propsActivityId) {
+      setActivityId(propsActivityId);
+    } else {
+      const rootElement = document.getElementById('react-quiz-root');
+      if (rootElement) {
+        setActivityId(rootElement.dataset.activityId);
+      }
     }
-  }, []);
+  }, [propsQuestions, propsActivityId]);
 
   const handleChoiceSelect = (questionId, choiceId) => {
     setAnswers(prev => ({ ...prev, [questionId]: choiceId }));
   };
 
-  // Fonction pour récupérer le token CSRF de Django
   const getCookie = (name) => {
     let cookieValue = null;
     if (document.cookie && document.cookie !== '') {
@@ -49,10 +55,7 @@ export default function QuizPlayer() {
     try {
       const response = await fetch(`/eleve/api/quiz/${activityId}/submit/`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRFToken': csrfToken
-        },
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
         body: JSON.stringify({ answers })
       });
       
@@ -84,11 +87,16 @@ export default function QuizPlayer() {
         <div className={`display-1 fw-bold ${scoreColor} mb-3`}>
           {result.score} / {result.max_score}
         </div>
-        <p className="text-muted mb-4">Votre score a bien été enregistré.</p>
+        <p className="text-muted mb-4">Ton score a bien été enregistré.</p>
+        
         <div className="d-flex justify-content-center gap-3">
-           <a href="javascript:history.back()" className="btn btn-outline-secondary rounded-pill px-4">
-             Retour
-           </a>
+           <button 
+             onClick={onComplete} // <-- Utilisation de la prop onComplete
+             className="btn btn-primary rounded-pill px-4"
+             style={{ backgroundColor: '#6a1b9a', borderColor: '#6a1b9a' }}
+           >
+             Retour au chapitre
+           </button>
         </div>
       </div>
     );
@@ -134,6 +142,7 @@ export default function QuizPlayer() {
             className="btn btn-primary rounded-pill px-4" 
             onClick={() => setCurrentQuestionIndex(currentQuestionIndex + 1)}
             disabled={!answers[currentQuestion.id] || isSubmitting}
+            style={{ backgroundColor: '#6a1b9a', borderColor: '#6a1b9a' }}
           >
             Suivant
           </button>

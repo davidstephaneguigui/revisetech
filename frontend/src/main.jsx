@@ -1,8 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import ArenaApp from './ArenaApp';
-import QuizPlayer from './QuizPlayer';
-import SlideViewer from './SlideViewer';
+import ArenaApp from './app/ArenaApp';
+import QuizPlayer from './shared/players/QuizPlayer';
+import SlideViewer from './shared/players/SlideViewer';
 
 // --- 1. L'ARÈNE (SPA) : Gère le Hub, le Classeur, etc. ---
 const arenaRoot = document.getElementById('arena-root');

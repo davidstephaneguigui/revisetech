@@ -24,7 +24,7 @@ export default function StudentHub() {
       title: "Mes défis",
       icon: "🎯",
       color: "linear-gradient(135deg, #d32f2f, #b71c1c)", // Rouge
-      url: "#"
+      url: "/defis"
     },
     {
       title: "Mes outils",
@@ -40,24 +40,22 @@ export default function StudentHub() {
     }
   ];
 
-  return (
-    <div className="container py-3 px-2">
-      
-      {/* En-tête de bienvenue */}
-      <div className="text-center mb-4">
-        <h4 className="fw-bold mb-2" style={{ fontSize: 'clamp(1.2rem, 3vw, 2rem)' }}>
-          Bonjour {userData.firstName} !
-        </h4>
-        <p className="text-muted small mb-0" style={{ fontSize: 'clamp(0.85rem, 1.5vw, 1.1rem)' }}>
-          Prêt à apprendre quelque chose de nouveau aujourd'hui ?
-        </p>
-      </div>
+  const lastSequenceTitle = userData.lastSequenceTitle?.trim();
 
-      {/* LA GRILLE : Limitation de la largeur max à 600px pour les grands écrans */}
-      <div 
-        className="row g-2 g-md-3 justify-content-center mx-auto" 
-        style={{ maxWidth: '600px' }}
-      >
+  return (
+    <main className="container mx-auto py-3 py-md-4 px-3" style={{ maxWidth: '540px' }}>
+      <header className="text-center mb-4">
+        <h1 className="h4 fw-bold mb-2">Bonjour {userData.firstName} !</h1>
+        <p className="text-muted mb-0 mx-auto" style={{ maxWidth: '36ch', fontSize: '0.95rem' }}>
+          {lastSequenceTitle ? (
+            <>Dernière séquence travaillée : <strong>{lastSequenceTitle}</strong>.</>
+          ) : (
+            'Prêt pour tes révisions ? Choisis une rubrique pour commencer.'
+          )}
+        </p>
+      </header>
+
+      <div className="row g-3 justify-content-center">
         {cards.map((card, index) => (
           <div className="col-6" key={index}>
             <Link 
@@ -87,7 +85,7 @@ export default function StudentHub() {
                 <h6 
                   className="fw-bold mb-0 px-2" 
                   style={{ 
-                    fontSize: 'clamp(0.9rem, 2vw, 1.3rem)', 
+                    fontSize: 'clamp(1.125rem, 2vw, 1.3rem)', 
                     letterSpacing: '-0.3px',
                     lineHeight: '1.1'
                   }}
@@ -100,13 +98,9 @@ export default function StudentHub() {
         ))}
       </div>
 
-      {/* Phrase de motivation en bas */}
-      <div className="text-center mt-5 mb-3">
-        <p className="fst-italic text-muted" style={{ fontSize: 'clamp(0.8rem, 1.5vw, 1rem)' }}>
-          "Chaque petit pas compte. <br/> Mais à ton rythme !"
-        </p>
-      </div>
-
-    </div>
+      <p className="text-center fst-italic text-muted small mt-4 mb-0">
+        Chaque petit pas compte. À ton rythme !
+      </p>
+    </main>
   );
 }

@@ -1,6 +1,6 @@
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import SlideViewer from './SlideViewer';
-import QuizPlayer from './QuizPlayer';
+import SlideViewer from '../../shared/players/SlideViewer';
+import QuizPlayer from '../../shared/players/QuizPlayer';
 
 export default function ActivityPlayer() {
   const { chapterId, id } = useParams();

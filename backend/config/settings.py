@@ -160,7 +160,7 @@ MAILERS = {
 AUTH_USER_MODEL = 'accounts.User'
 
 # Authentication settings
-LOGIN_REDIRECT_URL = '/eleve/'  # On redirige direct vers la SPA React
+LOGIN_REDIRECT_URL = 'dashboard_redirect'  # On redirige direct vers la SPA React
 LOGOUT_REDIRECT_URL = '/login/' # À vérifier selon ton urls.py (souvent /accounts/login/ ou /login/)
 LOGIN_URL = '/login/'           # À vérifier également
 

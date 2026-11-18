@@ -124,9 +124,10 @@ The admin panel is available at `http://127.0.0.1:8000/admin/`.
 
 
 🗺️ Roadmap (Next Steps)
-☑ Secure the API and workflow (Audit fixes).
-☑ Install Django REST Framework (DRF) for the Arena API.
-□ Migrate the student interface to React (LessonRunner).
+☑  Secure the API and workflow (Audit fixes).
+☑  Install Django REST Framework (DRF) for the Arena API.
+☑  Migrate the student interface to React (LessonRunner).
+☑  Organize the project in two programs (backend and frontend).
 □ Integrate AI (LLM) for course skeleton generation.
 □ PWA integration (Service Worker & Offline mode).
 

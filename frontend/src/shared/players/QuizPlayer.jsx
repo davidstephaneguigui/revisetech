@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-export default function QuizPlayer({ questions: propsQuestions, activityId: propsActivityId, onComplete }) {
+export default function QuizPlayer({ questions: propsQuestions, activityId: propsActivityId, scoreAnswers, onComplete }) {
   const [questions, setQuestions] = useState([]);
   const [activityId, setActivityId] = useState(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -49,8 +49,20 @@ export default function QuizPlayer({ questions: propsQuestions, activityId: prop
   };
 
   const handleSubmit = async () => {
-    setIsSubmitting(true);
+  if (typeof scoreAnswers === 'function') {
+    setResult(scoreAnswers(answers));
+    setIsFinished(true);
+    return;
+  }
+
+  setIsSubmitting(true);
     const csrfToken = getCookie('csrftoken');
+
+    if (scoreAnswers) {
+      setResult(scoreAnswers(answers));
+      setIsFinished(true);
+      return;
+    }
     
     try {
       const response = await fetch(`/eleve/api/quiz/${activityId}/submit/`, {

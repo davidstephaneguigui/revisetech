@@ -20,8 +20,19 @@ from ..models import Badge, Result
 
 @login_required
 def student_home(request):
-    # On rend directement le nouveau template Arena
-    return render(request, 'learning/arena.html')
+    user = request.user
+    if user.groups.filter(
+        name__in=('Enseignant', 'Concepteur', 'Régulateur', 'Administrateur')
+    ).exists():
+        return redirect('dashboard_redirect')
+    
+    student_data = {
+        'firstName': user.first_name,
+        'lastName': user.last_name,
+        'username': user.get_username(),
+        'classes': list(user.student_classes.order_by('name').values_list('name', flat=True)),
+    }
+    return render(request, 'learning/arena.html', {'student_data': student_data})
 
 
 @login_required

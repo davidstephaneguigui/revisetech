@@ -8,6 +8,9 @@ def dashboard_redirect(request):
     Redirects users to their specific dashboard based on their group.
     """
     user = request.user
+
+    if user.is_superuser:
+        return redirect('admin:index')
     
     if user.groups.filter(name='Enseignant').exists():
         return redirect('teacher_dashboard')

@@ -1,73 +1,159 @@
-import { useParams, Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 
+/** Display the student's assigned sequences for the selected chapter. */
 export default function ChapterDetail() {
-  // On récupère l'ID du chapitre depuis l'URL
   const { chapterId } = useParams();
+  const [openSequenceId, setOpenSequenceId] = useState(null);
+  const [sequences, setSequences] = useState(null);
+  const [error, setError] = useState('');
 
-  // DONNÉES FICTIVES (Mock)
-  const mockData = {
-    chapterName: "Systèmes et conversions",
-    activities: [
-      { id: 101, type: 'cours', title: "Introduction aux systèmes", isDone: true },
-      { id: 102, type: 'cours', title: "Les unités de mesure", isDone: false },
-      { id: 103, type: 'quiz', title: "Quiz : Les bases", isDone: false },
-      { id: 104, type: 'tp', title: "TP : Mesure de tension", isDone: false }
-    ]
-  };
+  useEffect(() => {
+    const controller = new AbortController();
 
-  const getIcon = (type) => {
-    switch(type) {
-      case 'cours': return '📖';
-      case 'quiz': return '🎯';
-      case 'tp': return '🛠️';
-      default: return '📄';
-    }
-  };
+    fetch('/eleve/api/sequences/', {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        return response.json();
+      })
+      .then(setSequences)
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setError('Impossible de charger les séquences.');
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  const chapterSequences = sequences?.filter(
+    (sequence) => String(sequence.chapter_id) === chapterId
+  );
 
   return (
     <div className="container py-3 px-2">
-      
-      {/* Fil d'Ariane */}
-      <div className="text-muted small fw-bold mb-3">
-        Première &gt; Cours &gt; {mockData.chapterName}
-      </div>
+      <Link to="/classeur" className="btn btn-outline-secondary btn-sm rounded-pill px-3 mb-4">
+        ← Retour
+      </Link>
 
-      {/* Bouton Retour vers le Classeur */}
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <Link to="/classeur" className="btn btn-outline-secondary btn-sm rounded-pill px-3">
-          ← Retour
-        </Link>
-      </div>
+      {error ? (
+        <p role="alert" className="text-danger">{error}</p>
+      ) : chapterSequences === undefined ? (
+        <p role="status" className="text-muted">Chargement des séquences…</p>
+      ) : chapterSequences.length === 0 ? (
+        <p className="text-muted">Aucune séquence disponible pour ce chapitre.</p>
+      ) : (
+        <>
+          <h4 className="fw-bold mb-4">{chapterSequences[0].chapter_name}</h4>
+          <ul className="list-group">
+            {chapterSequences.map((sequence) => (
+              <li key={sequence.id} className="list-group-item">
+                <button
+                  type="button"
+                  className="btn btn-link p-0"
+                  aria-expanded={openSequenceId === sequence.id}
+                  onClick={() => setOpenSequenceId(
+                    openSequenceId === sequence.id ? null : sequence.id
+                  )}
+                >
+                  {sequence.name}
+                </button>
 
-      {/* Titre du chapitre */}
-      <h4 className="fw-bold mb-4">{mockData.chapterName}</h4>
+                {openSequenceId === sequence.id && (
+                  <SequenceActivities sequenceId={sequence.id} />
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
 
-      {/* Liste des activités */}
-      <div className="d-flex flex-column gap-3">
-        {mockData.activities.map((activity) => (
-          <div key={activity.id} className="card border-0 shadow-sm p-3 d-flex flex-row align-items-center justify-content-between"
-            style={{ borderRadius: '12px' }}>
-            
-            {/* Partie gauche : Icône et Texte */}
-            <div className="d-flex align-items-center gap-3">
-              <span className="fs-3">{getIcon(activity.type)}</span>
-              <div>
-                <h6 className="fw-bold mb-0">{activity.title}</h6>
-                <small className="text-muted text-capitalize">{activity.type}</small>
-              </div>
-            </div>
-            
-            {/* Partie droite : Le bouton d'action avec l'URL exacte attendue */}
-            <Link 
-              to={`/classeur/chapitre/${chapterId}/activite/${activity.id}`} 
-              className="btn btn-sm btn-light rounded-pill px-3"
-            >
-              {activity.isDone ? '✅ Revoir' : '▶️ Ouvrir'}
-            </Link>
-            
-          </div>
-        ))}
-      </div>
+/** Load the activities for a sequence and display them grouped by session.*/
+function SequenceActivities({ sequenceId }) {
+  const { chapterId } = useParams();
+  const [activities, setActivities] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch(`/eleve/api/sequences/${sequenceId}/activities/`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        return response.json();
+      })
+      .then(setActivities)
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setError('Impossible de charger les activités.');
+        }
+      });
+
+    return () => controller.abort();
+  }, [sequenceId]);
+
+  if (error) {
+    return <p role="alert" className="text-danger mt-2">{error}</p>;
+  }
+
+  if (activities === null) {
+    return <p role="status" className="text-muted mt-2">Chargement des activités…</p>;
+  }
+
+  if (activities.length === 0) {
+    return <p className="text-muted mt-2">Aucune activité disponible.</p>;
+  }
+
+  const sessionsById = new Map();
+
+  for (const activity of activities) {
+    if (!sessionsById.has(activity.session_id)) {
+      sessionsById.set(activity.session_id, {
+        id: activity.session_id,
+        name: activity.session_name,
+        activities: [],
+      });
+    }
+
+    sessionsById.get(activity.session_id).activities.push(activity);
+  }
+
+  const sessions = Array.from(sessionsById.values());
+
+  return (
+    <div className="mt-3">
+      {sessions.map((session) => (
+        <section key={session.id} className="mb-3">
+          <h5 className="fs-6 fw-semibold mb-1">{session.name}</h5>
+          <ul className="mb-0">
+            {session.activities.map((activity) => (
+              <li key={activity.id}>
+                {activity.activity_type === 'QUIZ' ? (
+                  <Link to={`/classeur/chapitre/${chapterId}/activite/${activity.id}`}>
+                    {activity.title}
+                  </Link>
+                ) : (
+                  activity.title
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

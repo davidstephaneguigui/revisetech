@@ -2,16 +2,19 @@ import json
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import F, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts.decorators import get_user_roles
 from apps.classroom.forms import JoinClassForm
 from apps.classroom.models import ActivitySelection, Classe
-from apps.learning.serializers import QuizSerializer
+from apps.learning.serializers import QuizSerializer, StudentSequenceSerializer
 from apps.pedagogy.models import Activity, Choice, Sequence
 from apps.pedagogy.views.activities import can_view_unpublished
 
@@ -21,7 +24,7 @@ from ..models import Badge, Result
 @login_required
 def student_home(request):
     user = request.user
-    if user.groups.filter(
+    if user.is_superuser or user.groups.filter(
         name__in=('Enseignant', 'Concepteur', 'Régulateur', 'Administrateur')
     ).exists():
         return redirect('dashboard_redirect')
@@ -33,6 +36,108 @@ def student_home(request):
         'classes': list(user.student_classes.order_by('name').values_list('name', flat=True)),
     }
     return render(request, 'learning/arena.html', {'student_data': student_data})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def api_student_sequences(request):
+    """Return published sequences assigned to the student's classes."""
+    if 'Enseignant' in get_user_roles(request.user):
+        raise PermissionDenied()
+
+    sequences = (
+        Sequence.objects
+        .filter(classes__students=request.user, status='PUBLISHED')
+        .select_related('chapter__matiere')
+        .distinct()
+        .order_by('chapter__matiere__name', 'chapter__name', 'name', 'pk')
+    )
+    serializer = StudentSequenceSerializer(sequences, many=True)
+    return Response(serializer.data)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def api_student_sequence_activities(request, sequence_id):
+    """List the published activities available to the student in a sequence."""
+    if 'Enseignant' in get_user_roles(request.user):
+        raise PermissionDenied()
+
+    visible_sequences = Sequence.objects.filter(
+        classes__students=request.user,
+        status='PUBLISHED',
+    ).distinct()
+    sequence = get_object_or_404(visible_sequences, pk=sequence_id)
+    student_classes = sequence.classes.filter(students=request.user)
+
+    activities = (
+        Activity.objects.filter(
+            sessions__sequence=sequence,
+            sessions__status='PUBLISHED',
+            status='PUBLISHED',
+        )
+        .filter(
+            Q(is_local=True, classe__in=student_classes)
+            | Q(
+                is_local=False,
+                selections__classe__in=student_classes,
+                selections__is_used=True,
+            )
+        )
+        .values(
+            'id',
+            'title',
+            'activity_type',
+            session_id=F('sessions__pk'),
+            session_name=F('sessions__name'),
+            session_order=F('sessions__order'),
+        )
+        .order_by('session_order', 'session_id', 'title', 'pk')
+        .distinct()
+    )
+    return Response(list(activities))
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def api_student_progression(request):
+    """Summarize the student's latest scored attempt for each quiz."""
+    if 'Enseignant' in get_user_roles(request.user):
+        raise PermissionDenied()
+
+    attempts = (
+        Result.objects
+        .filter(student=request.user, activity__activity_type='QUIZ', max_score__gt=0)
+        .order_by('activity_id', '-date_attempt', '-pk')
+        .values_list('activity_id', 'score', 'max_score')
+    )
+
+    grades_by_quiz = {}
+    for activity_id, score, max_score in attempts:
+        grades_by_quiz.setdefault(activity_id, 20 * score / max_score)
+
+    quizzes_done = len(grades_by_quiz)
+    average_score = None
+    if quizzes_done:
+        average_score = round(sum(grades_by_quiz.values()) / quizzes_done, 1)
+
+        visible_sequences = Sequence.objects.filter(
+        classes__students=request.user,
+        status='PUBLISHED',
+    ).distinct()
+    badges = Badge.objects.filter(student=request.user)
+
+    return Response({
+        'quizzes_done': quizzes_done,
+        'average_score': average_score,
+        'completed_sequences': badges.filter(sequence__in=visible_sequences).count(),
+        'total_sequences': visible_sequences.count(),
+        'badges': list(
+            badges.order_by('-date_obtained').values(
+                'id', 'sequence__name', 'date_obtained'
+            )
+        ),
+    })
 
 
 @login_required

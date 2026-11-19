@@ -1,53 +1,63 @@
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import SlideViewer from '../../shared/players/SlideViewer';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import QuizPlayer from '../../shared/players/QuizPlayer';
 
+/** Load the quiz for the current activity and display its questions. */
 export default function ActivityPlayer() {
-  const { chapterId, id } = useParams();
+  const { chapterId, activityId } = useParams();
   const navigate = useNavigate();
+  const [result, setResult] = useState(null);
 
-  // Fonction de redirection infaillible vers le chapitre
-  const handleActivityComplete = () => {
-    navigate(`/classeur/chapitre/${chapterId}`);
-  };
+  const chapterPath = `/classeur/chapitre/${chapterId}`;
+  const currentResult = result?.activityId === activityId ? result : null;
 
-  // DONNÉES FICTIVES (Mock)
-  const mockActivity = {
-    id: id,
-    title: id === '103' ? "Quiz : Les bases" : "Introduction aux systèmes",
-    type: id === '103' ? 'quiz' : 'cours', 
-    slides: [
-      { title: "Bienvenue", content: "<p>Voici le contenu de ta leçon.</p>", image_url: null },
-      { title: "Étape 2", content: "<p>Tu peux naviguer librement avec les barres en haut.</p>", image_url: null }
-    ],
-    questions: [
-      { id: 1, text: "Quelle est la formule de la loi d'Ohm ?", choices: [{id: 1, text: "U = R x I"}, {id: 2, text: "E = mc²"}] }
-    ]
-  };
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch(`/eleve/api/quiz/${activityId}/`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        return response.json();
+      })
+      .then((quiz) => setResult({ activityId, quiz }))
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setResult({ activityId, error: 'Impossible de charger ce quiz.' });
+        }
+      });
+
+    return () => controller.abort();
+  }, [activityId]);
 
   return (
     <div className="container py-3 px-2">
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <Link to={`/classeur/chapitre/${chapterId}`} className="btn btn-outline-secondary btn-sm rounded-pill px-3">
-          ← Retour
-        </Link>
-        <span className="badge bg-secondary">{mockActivity.title}</span>
-      </div>
+      <Link to={chapterPath} className="btn btn-outline-secondary btn-sm rounded-pill px-3 mb-3">
+        ← Retour
+      </Link>
 
-      <div className="mt-3">
-        {mockActivity.type === 'quiz' ? (
-          <QuizPlayer 
-            questions={mockActivity.questions} 
-            activityId={mockActivity.id} 
-            onComplete={handleActivityComplete} // <-- On passe la fonction
+      {currentResult === null ? (
+        <p role="status">Chargement du quiz…</p>
+      ) : currentResult.error ? (
+        <p role="alert" className="text-danger">{currentResult.error}</p>
+      ) : currentResult.quiz.questions.length === 0 ? (
+        <p>Ce quiz ne contient aucune question.</p>
+      ) : (
+        <>
+          <h4 className="fw-bold mb-3">{currentResult.quiz.title}</h4>
+          <QuizPlayer
+            key={activityId}
+            activityId={currentResult.quiz.id}
+            questions={currentResult.quiz.questions}
+            onComplete={() => navigate(chapterPath)}
           />
-        ) : (
-          <SlideViewer 
-            slides={mockActivity.slides} 
-            onComplete={handleActivityComplete} // <-- On passe la fonction
-          />
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

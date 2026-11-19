@@ -1,17 +1,45 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 
 export default function StudentNotebook() {
   const [activeTab, setActiveTab] = useState('cours');
   
-  // DONNÉES FICTIVES EN DUR (Pour tester le design en attendant l'API)
-  const [data, setData] = useState({ 
-    level: 'Première', 
-    chapters: [
-      { id: 1, name: "Numération" },
-      { id: 2, name: "Logique combinatoire" },
-    ] 
-  });
+  const [chapters, setChapters] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch('/eleve/api/sequences/', {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        return response.json();
+      })
+      .then((sequences) => {
+        const chaptersById = new Map();
+
+        for (const sequence of sequences) {
+          chaptersById.set(sequence.chapter_id, {
+            id: sequence.chapter_id,
+            name: sequence.chapter_name,
+          });
+        }
+
+        setChapters([...chaptersById.values()]);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setError('Impossible de charger les chapitres.');
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
 
   const isCours = activeTab === 'cours';
   const themeColor = isCours ? '#6a1b9a' : '#1565c0';
@@ -25,7 +53,7 @@ export default function StudentNotebook() {
       
       {/* 1. Fil d'Ariane tout en haut */}
       <div className="text-muted small fw-bold mb-3">
-        {data.level} &gt; {isCours ? 'Cours' : 'Exercices'}
+        Classeur &gt; {isCours ? 'Cours' : 'Exercices'}
       </div>
 
       {/* 2. Ligne de navigation : Retour (Gauche) et Bascule (Droite) */}
@@ -49,10 +77,14 @@ export default function StudentNotebook() {
 
       {/* 3. Liste des chapitres */}
       <div className="d-flex flex-column gap-3 mt-4">
-        {data.chapters.length === 0 ? (
+        {error ? (
+          <div role="alert" className="text-danger">{error}</div>
+        ) : chapters === null ? (
+          <div role="status" className="text-muted">Chargement des chapitres…</div>
+        ) : chapters.length === 0 ? (
           <div className="text-center text-muted mt-5">Aucun chapitre disponible.</div>
         ) : (
-          data.chapters.map((chapter) => {
+          chapters.map((chapter) => {
             return (
               <Link 
                 key={chapter.id} 

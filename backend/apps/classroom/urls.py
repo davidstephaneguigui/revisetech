@@ -5,6 +5,7 @@ from . import views
 urlpatterns = [
     path('teacher/', views.teacher_dashboard, name='teacher_dashboard'),
     path('teacher/classe/<int:class_id>/', views.class_detail, name='class_detail'),
+    path('teacher/classe/<int:class_id>/sequences/', views.class_detail, {'manage_sequences': True}, name='class_sequences'),
     path('teacher/student/<int:student_id>/results/', views.student_results, name='student_results'),
     path('suggestions/', views.suggestion_list, name='suggestion_list'),
     path('teacher/results', views.teacher_results, name='teacher_results'),
@@ -14,6 +15,7 @@ urlpatterns = [
     path('teacher/classe/<int:class_id>/students/', views.class_students, name='class_students'),
     path('class/<int:class_id>/import-csv/', views.import_students_csv, name='import_students_csv'),
     path('class/<int:class_id>/session/<int:session_id>/toggle/', views.toggle_session_completion, name='toggle_session_completion'),
+    path('class/<int:class_id>/session/<int:session_id>/inclusion/', views.set_session_inclusion, name='set_session_inclusion'),
     path('class/<int:class_id>/session/<int:session_id>/add-local/', views.create_local_activity, name='create_local_activity'),
     path('class/<int:class_id>/sequence/<int:sequence_id>/', views.class_sequence_detail, name='class_sequence_detail'),
     path('class/<int:class_id>/session/<int:session_id>/prepare/', views.prepare_session, name='prepare_session'),

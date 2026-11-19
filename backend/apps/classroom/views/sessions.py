@@ -63,6 +63,31 @@ def prepare_session(request, class_id, session_id):
 @require_POST
 @login_required
 @is_teacher
+def set_session_inclusion(request, class_id, session_id):
+    """Save whether the session is included in this class's learning path."""
+    classe = get_object_or_404(Classe, pk=class_id, main_teacher=request.user)
+    session = get_object_or_404(
+        Session,
+        pk=session_id,
+        sequence__in=classe.sequences.all(),
+    )
+
+    SessionCompletion.objects.update_or_create(
+        classe=classe,
+        session=session,
+        defaults={'is_included': request.POST.get('is_included') == '1'},
+    )
+
+    return redirect(
+        'class_sequence_detail',
+        class_id=classe.pk,
+        sequence_id=session.sequence_id,
+    )
+
+
+@require_POST
+@login_required
+@is_teacher
 def toggle_session_completion(request, class_id, session_id):
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
     

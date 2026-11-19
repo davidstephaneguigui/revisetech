@@ -62,11 +62,30 @@
                                         </form>
                                     </div>
 
-                                    <!-- Bouton Fait/Non fait -->
-                                    <button class="btn btn-sm {% if session in classe.completed_sessions.all %}btn-success{% else %}btn-outline-secondary{% endif %} toggle-session-btn" 
-                                            data-class="{{ classe.id }}" 
-                                            data-session="{{ session.id }}">
-                                        {% if session in classe.completed_sessions.all %}
+                                    <!-- Formulaire pour inclure ou non la séance -->
+                                    <form method="post"
+                                        action="{% url 'set_session_inclusion' classe.id session.id %}"
+                                        class="form-check d-flex align-items-center gap-2 mb-0">
+                                        {% csrf_token %}
+                                        <input type="checkbox"
+                                            class="form-check-input"
+                                            id="include-session-{{ session.id }}"
+                                            name="is_included"
+                                            value="1"
+                                            {% if session.class_completion.is_included %}checked{% endif %}
+                                            onchange="this.form.requestSubmit()">
+                                        <label class="form-check-label" for="include-session-{{ session.id }}">
+                                            Inclure
+                                        </label>
+                                        <noscript><button type="submit" class="btn btn-sm btn-outline-primary">Enregistrer</button></noscript>
+                                    </form>
+
+                                    <!-- Session completion button -->
+                                    <button class="btn btn-sm {% if session.class_completion.is_completed %}btn-success{% else %}btn-outline-secondary{% endif %} toggle-session-btn"
+                                            data-class="{{ classe.id }}"
+                                            data-session="{{ session.id }}"
+                                            {% if not session.class_completion.is_included %}disabled{% endif %}>
+                                        {% if session.class_completion.is_completed %}
                                             <i class="bi bi-check-circle-fill"></i> Réalisée
                                         {% else %}
                                             <i class="bi bi-circle"></i> À faire

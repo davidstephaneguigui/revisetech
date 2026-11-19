@@ -129,28 +129,60 @@ class BadgeTests(QuizApiMixin, RevisetechTestCase):
 
 
 class StudentHomeTests(RevisetechTestCase):
-    def test_home_lists_subjects_of_sequences_assigned_to_the_class(self):
-        self.make_published_quiz()
-        self.login(self.student)
-        response = self.client.get(reverse("student_home"))
-        self.assertEqual(list(response.context["subjects"]), [self.subject])
+    def test_sequences_api_lists_assigned_published_sequences(self):
+        """Return published sequences assigned to the student's class."""
+        sequence, _, _ = self.make_published_quiz()
+        self.client.force_login(self.student)
 
-    def test_home_hides_subjects_when_nothing_is_assigned(self):
-        self.make_published_quiz(assign=False)
-        self.login(self.student)
-        response = self.client.get(reverse("student_home"))
-        self.assertEqual(list(response.context["subjects"]), [])
+        response = self.client.get(reverse("api_student_sequences"))
 
-    def test_home_hides_assigned_but_unpublished_sequences(self):
-        self.classe.sequences.add(self.make_sequence(status="CONTENT_VALIDATED"))
-        self.login(self.student)
-        response = self.client.get(reverse("student_home"))
-        self.assertEqual(list(response.context["subjects"]), [])
-
-    def test_progression_counts_the_sequences_of_the_class(self):
-        self.make_published_quiz()
-        self.login(self.student)
-        response = self.client.get(reverse("student_progression"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["total_sequences"], 1)
+        self.assertEqual([item["id"] for item in response.json()], [sequence.id])
+
+    def test_sequences_api_hides_unassigned_sequences(self):
+        """Exclude published sequences that are not assigned to the student."""
+        self.make_published_quiz(assign=False)
+        self.client.force_login(self.student)
+
+        response = self.client.get(reverse("api_student_sequences"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [])
+
+    def test_sequences_api_hides_unpublished_assigned_sequences(self):
+        """Exclude unpublished sequences even when assigned to the student's class."""
+        sequence = self.make_sequence(status="DRAFT")
+        self.classe.sequences.add(sequence)
+        self.client.force_login(self.student)
+
+        response = self.client.get(reverse("api_student_sequences"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [])
+
+    def test_progression_page_loads_react_with_or_without_trailing_slash(self):
+        """Serve the React app when the student opens or refreshes the progress page."""
+        self.client.force_login(self.student)
+        url = reverse("student_progression")
+
+        for path in (url, url.rstrip("/")):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "learning/arena.html")
+
+    def test_progression_api_uses_the_latest_attempt_per_quiz(self):
+        """Count repeated attempts once and use the latest score."""
+        _, _, quiz = self.make_published_quiz()
+        self.client.force_login(self.student)
+        Result.objects.create(student=self.student, activity=quiz, score=1, max_score=1)
+        Result.objects.create(student=self.student, activity=quiz, score=0, max_score=1)
+
+        response = self.client.get(reverse("api_student_progression"))
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["quizzes_done"], 1)
+        self.assertEqual(data["average_score"], 0.0)
+        self.assertEqual(data["total_sequences"], 1)
 

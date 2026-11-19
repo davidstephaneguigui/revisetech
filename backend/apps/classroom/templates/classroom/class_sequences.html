@@ -1,0 +1,89 @@
+{% extends 'base_dashboard.html' %}
+
+{% block content %}
+    <div class="col-12 col-lg-12 mx-auto py-2">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+            <h2 class="h3 fw-bold mb-0">Séquences de {{ classe.name }}</h2>
+            <button type="button" class="btn btn-primary rounded-pill px-3"
+                    data-bs-toggle="modal" data-bs-target="#addSequencesModal">
+                <span aria-hidden="true">+</span> Ajouter des séquences
+            </button>
+        </div>
+
+        {% regroup assigned_sequences by chapter as assigned_chapters %}
+
+        {% for chapter in assigned_chapters %}
+            <section class="card border-0 rounded-4 shadow-sm overflow-hidden mb-3">
+                <div class="px-4 py-3" style="background-color: #f4edf9;">
+                    <h3 class="h6 fw-bold mb-0" style="color: #5e167d;">
+                        {{ chapter.grouper.name }}
+                    </h3>
+                </div>
+
+                <ul class="list-group list-group-flush">
+                    {% for sequence in chapter.list %}
+                        <li class="list-group-item p-0">
+                            <a href="{% url 'class_sequence_detail' classe.id sequence.id %}"
+                               class="list-group-item-action d-flex align-items-center justify-content-between gap-3 px-4 py-3 fw-semibold text-decoration-none"
+                               style="color: #5e167d;">
+                                <span>{{ sequence.name }}</span>
+                                <span class="fs-5 lh-1" aria-hidden="true">›</span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% empty %}
+            <p class="bg-white rounded-4 shadow-sm text-muted p-4 mb-0">
+                Aucune séquence n’est affectée à cette classe.
+            </p>
+        {% endfor %}
+    </div>
+
+
+    <div class="modal fade" id="addSequencesModal" tabindex="-1"
+         aria-labelledby="addSequencesTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-scrollable">
+            <form method="post" class="modal-content">
+                {% csrf_token %}
+
+                <div class="modal-header">
+                    <h3 class="modal-title h5" id="addSequencesTitle">Ajouter des séquences</h3>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                            aria-label="Fermer"></button>
+                </div>
+
+                <div class="modal-body">
+                    {% if available_sequences %}
+                        <fieldset>
+                            <legend class="fs-6">Séquences disponibles</legend>
+                            {% for sequence in available_sequences %}
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input"
+                                           name="sequences" value="{{ sequence.id }}"
+                                           id="sequence-{{ sequence.id }}">
+                                    <label class="form-check-label" for="sequence-{{ sequence.id }}">
+                                        {{ sequence.name }}
+                                    </label>
+                                </div>
+                            {% endfor %}
+                        </fieldset>
+                    {% else %}
+                        <p class="text-muted mb-0">Aucune séquence disponible à affecter.</p>
+                    {% endif %}
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        Fermer
+                    </button>
+                    {% if available_sequences %}
+                        <button type="submit" name="add_sequences" value="1" class="btn btn-primary">
+                            Affecter à la classe
+                        </button>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}

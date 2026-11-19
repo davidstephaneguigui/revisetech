@@ -1,19 +1,33 @@
 {% extends 'base_dashboard.html' %}
+
 {% block content %}
     <h2 class="fw-bold mb-4">{{ classe.name }}</h2>
+
     <div class="row g-4">
-        <div class="col-md-6">
-            <a href="{% url 'class_students' classe.id %}" class="card shadow-sm text-decoration-none text-center p-4">
-                <div class="fs-1">🎒</div>
-                <h4 class="mt-2">Gérer les élèves</h4>
-                <p class="text-muted">Voir la liste, ajouter ou importer des élèves.</p>
+        <div class="col-12 col-md-4">
+            <a href="{% url 'class_sequences' classe.id %}"
+               class="card h-100 shadow-sm text-decoration-none text-center p-4">
+                <div class="fs-1" aria-hidden="true">📚</div>
+                <h3 class="h4 mt-2">Gérer les séquences</h3>
+                <p class="text-muted mb-0">Voir les chapitres et affecter des séquences.</p>
             </a>
         </div>
-        <div class="col-md-6">
-            <a href="{% url 'class_results' classe.id %}" class="card shadow-sm text-decoration-none text-center p-4">
-                <div class="fs-1">📊</div>
-                <h4 class="mt-2">Voir les résultats</h4>
-                <p class="text-muted">Suivi global et scores de la classe.</p>
+
+        <div class="col-12 col-md-4">
+            <a href="{% url 'class_students' classe.id %}"
+               class="card h-100 shadow-sm text-decoration-none text-center p-4">
+                <div class="fs-1" aria-hidden="true">🎒</div>
+                <h3 class="h4 mt-2">Gérer les élèves</h3>
+                <p class="text-muted mb-0">Voir la liste, ajouter ou importer des élèves.</p>
+            </a>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <a href="{% url 'class_results' classe.id %}"
+               class="card h-100 shadow-sm text-decoration-none text-center p-4">
+                <div class="fs-1" aria-hidden="true">📊</div>
+                <h3 class="h4 mt-2">Voir les résultats</h3>
+                <p class="text-muted mb-0">Suivi global et scores de la classe.</p>
             </a>
         </div>
     </div>

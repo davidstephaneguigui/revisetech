@@ -47,6 +47,7 @@ class Classe(models.Model):
 class SessionCompletion(models.Model):
     classe = models.ForeignKey('Classe', on_delete=models.CASCADE, related_name='completed_sessions')
     session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='completions')
+    is_included = models.BooleanField(default=True, verbose_name="Séance incluse")
     is_completed = models.BooleanField(default=False, verbose_name="Séance réalisée")
     updated_at = models.DateTimeField(auto_now=True)
     order =  models.PositiveIntegerField(default=0, verbose_name="Ordre personnalisé")

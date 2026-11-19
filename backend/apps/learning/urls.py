@@ -9,7 +9,7 @@ urlpatterns = [
     path('api/sequences/', views.api_student_sequences, name='api_student_sequences'),
     path('api/sequences/<int:sequence_id>/activities/', views.api_student_sequence_activities, name='api_student_sequence_activities'),
     path('api/progression/', views.api_student_progression, name='api_student_progression'),
-    path('progression', views.student_home),
-    path('progression/', views.student_home, name='student_progression'),path('api/quiz/<int:activity_id>/submit/', views.api_submit_quiz, name='api_submit_quiz'),
+    path('progression/', views.student_progression, name='student_progression'),
+    path('api/quiz/<int:activity_id>/submit/', views.api_submit_quiz, name='api_submit_quiz'),
     path('api/quiz/<int:activity_id>/', views.api_get_quiz, name='api_get_quiz'),
 ]

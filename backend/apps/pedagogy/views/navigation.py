@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 
-from apps.classroom.models import ActivitySelection, SessionCompletion
+from apps.classroom.models import ActivitySelection
 from apps.learning.models import Badge, Result
 
 from ..models import Activity, Chapter, Choice, Matiere, Sequence, Session
@@ -96,23 +96,19 @@ def session_detail(request, session_id):
     if can_view_unpublished(request.user):
         activities = session.activities.all()
     else:
-        excluded_class_ids = SessionCompletion.objects.filter(
-            session=session,
-            is_included=False,
-        ).values_list('classe_id', flat=True)
-
-        eligible_classes = request.user.student_classes.filter(
-            sequences=session.sequence,
-        ).exclude(pk__in=excluded_class_ids)
-
+        # --- NOUVELLE LOGIQUE POUR LES ÉLÈVES ---
+        student_classes = request.user.student_classes.all()
+        
+        # 1. Récupérer les IDs des activités globales validées par les profs
         selected_global_ids = ActivitySelection.objects.filter(
-            classe__in=eligible_classes,
-            is_used=True,
+            classe__in=student_classes, 
+            is_used=True
         ).values_list('activity_id', flat=True)
-
+        
+        # 2. Filtrer les activités de la séance
         activities = session.activities.filter(
-            Q(is_local=True, classe__in=eligible_classes)
-            | Q(is_local=False, id__in=selected_global_ids, status='PUBLISHED')
+            Q(is_local=True, classe__in=student_classes) | 
+            Q(is_local=False, id__in=selected_global_ids, status='PUBLISHED')
         ).distinct()
         
     context = {

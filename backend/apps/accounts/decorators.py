@@ -36,6 +36,14 @@ def get_user_roles(user):
     return all_roles
 
 
+def can_enroll_as_student(user):
+    """Return whether the account can be enrolled in a class as a student."""
+    return (
+        user.is_authenticated
+        and not user.is_staff
+        and 'Enseignant' not in get_user_roles(user)
+    )
+
 def role_required(allowed_roles):
     """
     Decorator for views that checks whether a user has a specific role,

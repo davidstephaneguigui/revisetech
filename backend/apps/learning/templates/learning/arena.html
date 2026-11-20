@@ -11,9 +11,5 @@
     <div id="arena-root"></div>
 
     <!-- Injection des données utilisateur pour le Hub -->
-    <script id="student-hub-data" type="application/json">
-    {
-      "firstName": "{{ request.user.first_name|default:request.user.username }}"
-    }
-    </script>
+    {{ student_data|json_script:"student-hub-data" }}
 {% endblock %}

@@ -3,7 +3,7 @@ import json
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Q
-from django.http import JsonResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from rest_framework.decorators import api_view, permission_classes
@@ -11,7 +11,8 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.decorators import get_user_roles
+from apps.accounts.decorators import can_enroll_as_student, get_user_roles
+from apps.classroom.enrollment import enroll_student
 from apps.classroom.forms import JoinClassForm
 from apps.classroom.models import ActivitySelection, Classe
 from apps.learning.serializers import QuizSerializer, StudentSequenceSerializer
@@ -22,7 +23,7 @@ from ..models import Badge, Result
 
 
 @login_required
-def student_home(request):
+def student_home(request: HttpRequest) -> HttpResponse:
     user = request.user
     if user.is_superuser or user.groups.filter(
         name__in=('Enseignant', 'Concepteur', 'Régulateur', 'Administrateur')
@@ -30,7 +31,7 @@ def student_home(request):
         return redirect('dashboard_redirect')
     
     student_data = {
-        'firstName': user.first_name,
+        'firstName': user.first_name or user.get_username(),
         'lastName': user.last_name,
         'username': user.get_username(),
         'classes': list(user.student_classes.order_by('name').values_list('name', flat=True)),
@@ -280,22 +281,24 @@ def join_class(request):
     """
     Allow a student to join a class using an invitation code.
     """
+    if not can_enroll_as_student(request.user):
+        return HttpResponseForbidden("Ce formulaire est réservé aux élèves.")
+
     form = JoinClassForm()
-    
+
     if request.method == 'POST':
         form = JoinClassForm(request.POST)
         if form.is_valid():
             code = form.cleaned_data['code_invitation'].upper()
             try:
                 classe = Classe.objects.get(code_invitation=code)
-                classe.students.add(request.user)
+                enroll_student(classe, request.user)
                 messages.success(request, f"Tu as rejoint la classe {classe.name} !")
                 return redirect('student_home')
             except Classe.DoesNotExist:
                 form.add_error('code_invitation', "Ce code d'invitation n'est pas valide.")
-    
+
     context = {
-        'form': form
+        'form': form,
     }
-    
     return render(request, 'learning/join_class.html', context)

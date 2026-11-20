@@ -3,12 +3,32 @@
 
 {% block title %}Profil de {{ student.username }} - Revisetech{% endblock %}
 
-{% block content %} 
+{% block content %}
+    {% if student.is_active and not student.has_usable_password %}
+        <form method="post"
+            action="{% url 'generate_student_activation' student.pk %}"
+            class="mb-3 text-end">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary">
+                Générer un code de première connexion
+            </button>
+        </form>
+    {% endif %}
+
     <div class="d-flex align-items-center mb-4">
         <div class="bg-primary text-white rounded-circle d-flex justify-content-center align-items-center me-3" style="width: 60px; height: 60px; font-size: 24px; font-weight: bold;">
             {{ student.username|first|upper }}
         </div>
-        <h3 class="mb-0 fw-bold text-muted">Profil de {{ student.username }}</h3>
+        {% with full_name=student.get_full_name %}
+            <div>
+                <h3 class="mb-0 fw-bold text-muted">
+                    Profil de {{ full_name|title|default:student.username }}
+                </h3>
+                {% if full_name %}
+                    <span class="small text-muted">Identifiant · {{ student.username }}</span>
+                {% endif %}
+            </div>
+        {% endwith %}
     </div>
 
     <div class="row g-4">

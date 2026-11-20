@@ -1,8 +1,13 @@
 """Espace enseignant : classes, préparation des séances, suivi des élèves."""
 
+from io import BytesIO
 from unittest import expectedFailure
+from unittest.mock import patch
 
+from django.contrib.messages import get_messages
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from openpyxl import Workbook
 
 from apps.classroom.models import (
     ActivitySelection,
@@ -53,6 +58,14 @@ class ClassTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.outsider.student_classes.count(), 0)
 
+    def test_teacher_cannot_access_the_class_invitation_form(self):
+        """Verify that teachers cannot access or submit the invitation form."""
+        self.login(self.teacher)
+        url = reverse("join_class")
+
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url).status_code, 403)
+
     def test_teacher_assigns_a_published_sequence_to_the_class(self):
         sequence = self.make_sequence(status="PUBLISHED")
         self.login(self.teacher)
@@ -61,6 +74,28 @@ class ClassTests(RevisetechTestCase):
             {"add_sequences": "1", "sequences": [sequence.id]},
         )
         self.assertIn(sequence, self.classe.sequences.all())
+
+    def test_sequence_assigned_from_class_management_appears_in_student_api(self):
+        """Verify that teachers can assign a sequence from the class page for students."""
+        sequence = self.make_sequence(status="PUBLISHED")
+        hub_url = reverse("class_detail", args=[self.classe.id])
+        sequences_url = reverse("class_sequences", args=[self.classe.id])
+        self.login(self.teacher)
+
+        self.assertContains(self.client.get(hub_url), f'href="{sequences_url}"')
+        response = self.client.get(sequences_url)
+        self.assertContains(response, 'name="add_sequences"')
+        self.assertContains(response, f'name="sequences" value="{sequence.id}"')
+
+        response = self.client.post(
+            sequences_url, {"add_sequences": "1", "sequences": [sequence.id]}
+        )
+        self.assertRedirects(response, sequences_url)
+
+        self.login(self.student)
+        response = self.client.get(reverse("api_student_sequences"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([entry["id"] for entry in response.json()], [sequence.id])
 
     def test_teacher_cannot_assign_an_unpublished_sequence(self):
         sequence = self.make_sequence(status="DRAFT")
@@ -79,6 +114,114 @@ class ClassTests(RevisetechTestCase):
             {"add_student": "1", "username": self.other_teacher.username},
         )
         self.assertNotIn(self.other_teacher, self.classe.students.all())
+
+    def test_csv_import_skips_an_account_rejected_by_the_enrollment_rule(self):
+        """Verify that CSV imports respect the shared enrollment rule."""
+        self.login(self.teacher)
+        csv_file = SimpleUploadedFile(
+            "eleves.csv",
+            f"username\n{self.outsider.username}\n".encode("utf-8"),
+            content_type="text/csv",
+        )
+        url = reverse("import_students_csv", args=[self.classe.id])
+
+        with patch(
+            "apps.classroom.views.classes.can_enroll_as_student",
+            return_value=False,
+        ) as can_enroll:
+            self.client.post(url, {"csv_file": csv_file})
+
+        can_enroll.assert_called_once_with(self.outsider)
+        self.assertFalse(self.classe.students.filter(pk=self.outsider.pk).exists())
+
+    def test_csv_import_accepts_utf8_file_with_bom(self):
+        """Verify that a UTF-8 BOM does not hide the username column."""
+        self.login(self.teacher)
+        csv_file = SimpleUploadedFile(
+            "eleves.csv",
+            f"username\n{self.outsider.username}\n".encode("utf-8-sig"),
+            content_type="text/csv",
+        )
+        url = reverse("import_students_csv", args=[self.classe.id])
+
+        self.client.post(url, {"csv_file": csv_file})
+
+        self.assertTrue(self.classe.students.filter(pk=self.outsider.pk).exists())
+
+    def test_csv_import_accepts_semicolon_separator(self):
+        """Verify that CSV imports accept semicolon-separated columns."""
+        self.login(self.teacher)
+        csv_file = SimpleUploadedFile(
+            "eleves.csv",
+            f"username;first_name\n{self.outsider.username};Camille\n".encode("utf-8"),
+            content_type="text/csv",
+        )
+        url = reverse("import_students_csv", args=[self.classe.id])
+
+        self.client.post(url, {"csv_file": csv_file})
+
+        self.assertTrue(self.classe.students.filter(pk=self.outsider.pk).exists())
+
+    def test_csv_import_reports_a_missing_username_column(self):
+        """Verify that CSV imports explain when the username column is missing."""
+        self.login(self.teacher)
+        csv_file = SimpleUploadedFile(
+            "eleves.csv",
+            f"pseudo\n{self.outsider.username}\n".encode("utf-8"),
+            content_type="text/csv",
+        )
+        url = reverse("import_students_csv", args=[self.classe.id])
+
+        response = self.client.post(url, {"csv_file": csv_file})
+
+        messages = [str(message) for message in get_messages(response.wsgi_request)]
+        self.assertIn(
+            "Le fichier CSV doit contenir une colonne « username » ou « identifiant ».",
+            messages,
+        )
+        self.assertFalse(self.classe.students.filter(pk=self.outsider.pk).exists())
+
+    def test_xlsx_import_preserves_leading_zeros_in_username(self):
+        """Verify that an Excel upload preserves student identifiers and names."""
+        self.login(self.teacher)
+        workbook = Workbook()
+        workbook.active.append(["Identifiant", "Prénom", "Nom"])
+        workbook.active.append(["00123", "Camille", "Martin"])
+
+        with BytesIO() as buffer:
+            workbook.save(buffer)
+            uploaded_file = SimpleUploadedFile(
+                "eleves.xlsx",
+                buffer.getvalue(),
+                content_type=(
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                ),
+            )
+
+        url = reverse("import_students_csv", args=[self.classe.id])
+        self.client.post(url, {"csv_file": uploaded_file})
+
+        student = self.classe.students.get(username="00123")
+        self.assertEqual(student.first_name, "Camille")
+        self.assertEqual(student.last_name, "Martin")
+
+    def test_xlsx_import_generates_username_from_names(self):
+        """Verify that an Excel row without a username creates a student."""
+        self.login(self.teacher)
+        workbook = Workbook()
+        workbook.active.append(["Identifiant", "Prénom", "Nom"])
+        workbook.active.append([None, "Élodie", "Noël"])
+
+        with BytesIO() as buffer:
+            workbook.save(buffer)
+            uploaded_file = SimpleUploadedFile("eleves.xlsx", buffer.getvalue())
+
+        url = reverse("import_students_csv", args=[self.classe.id])
+        self.client.post(url, {"csv_file": uploaded_file})
+
+        student = self.classe.students.get(username="elodienoel")
+        self.assertEqual(student.first_name, "Élodie")
+        self.assertEqual(student.last_name, "Noël")
 
 
 class SessionPreparationTests(RevisetechTestCase):

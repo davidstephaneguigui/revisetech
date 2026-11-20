@@ -1,0 +1,97 @@
+{% extends 'base_dashboard.html' %}
+{% load static %}
+
+{% block title %}Ajouter des élèves - Revisetech{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        {% if selected_class %}
+            <h2 class="mb-0">Ajouter des élèves à la classe {{ selected_class.name }}</h2>
+        {% else %}
+            <h2 class="mb-0">Ajouter des élèves</h2>
+        {% endif %}
+    </div>
+    <a href="{{ return_url }}" class="btn btn-outline-secondary">Retour</a>
+</div>
+
+{% if show_class_selector %}
+    {% if class_choices %}
+        <form method="get" class="mb-4">
+            <label for="destination-class" class="form-label">Classe de destination</label>
+            <div class="d-flex flex-wrap gap-2">
+                <select id="destination-class" name="class_id" class="form-select w-auto" required>
+                    <option value="">Choisir une classe</option>
+                    {% for choice in class_choices %}
+                        <option value="{{ choice.pk }}"{% if choice.pk == selected_class.pk %} selected{% endif %}>
+                            {{ choice.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-outline-primary">Choisir</button>
+            </div>
+        </form>
+    {% else %}
+        <p class="text-muted">Tu dois créer une classe avant d’y ajouter des élèves.</p>
+    {% endif %}
+{% endif %}
+
+{% if selected_class %}
+    <div class="row g-4">
+        <section class="col-lg-6">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <h3 class="h5 mb-3">Ajouter un élève</h3>
+                    <form method="post" action="{% url 'class_students' selected_class.pk %}">
+                        {% csrf_token %}
+                        {{ student_form.as_p }}
+                        <button type="submit" name="add_student" value="1" class="btn btn-primary">
+                            Ajouter l’élève
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <section class="col-lg-6">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <h3 class="h5 mb-3">Importer plusieurs élèves</h3>
+                    <div class="rounded border bg-light p-3 mb-4">
+                        <h4 class="h6 fw-bold mb-2">Un prénom et un nom suffisent</h4>
+                        <ol class="ps-3 mb-3">
+                            <li>Téléchargez le modèle Excel.</li>
+                            <li>Renseignez le prénom et le nom de chaque élève, à raison d’un élève par ligne.</li>
+                            <li>Enregistrez le fichier, puis importez-le ci-dessous.</li>
+                        </ol>
+                        <p class="mb-3">
+                            Laissez la colonne <strong>Identifiant</strong> vide.
+                            Revisetech crée les identifiants lors de l’import dans
+                            <strong>{{ selected_class.name }}</strong>.
+                        </p>
+                        <a href="{% static 'classroom/modele_import_eleves.xlsx' %}"
+                        class="btn btn-outline-primary btn-sm" download>
+                            Télécharger le modèle Excel
+                        </a>
+                    </div>
+
+                    <form method="post"
+                        action="{% url 'import_students_csv' selected_class.pk %}"
+                        enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <label for="student-import-file" class="form-label">Fichier à importer</label>
+                        <input type="file" id="student-import-file" name="csv_file"
+                            class="form-control mb-2" accept=".xlsx,.csv"
+                            aria-describedby="student-import-help" required>
+                        <p id="student-import-help" class="form-text mb-3">
+                            Formats acceptés : Excel (.xlsx) ou CSV (.csv).
+                            Pour un CSV, renseignez la colonne <code>username</code> ou <code>identifiant</code>.
+                        </p>
+                        <button type="submit" class="btn btn-primary">Importer les élèves</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </div>
+{% endif %}
+{% endblock %}

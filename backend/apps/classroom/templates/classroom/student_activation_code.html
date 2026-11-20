@@ -1,0 +1,23 @@
+{% extends "base_dashboard.html" %}
+
+{% block content %}
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h1 class="h4 mb-3">Code de première connexion</h1>
+
+        <dl class="mb-3">
+            <dt>Identifiant de l’élève</dt>
+            <dd>{{ student.username }}</dd>
+
+            <dt>Code provisoire</dt>
+            <dd><code>{{ activation_code }}</code></dd>
+        </dl>
+
+        <p>Remettez ces informations uniquement à l’élève concerné. Le code est valable sept jours.</p>
+
+        <a href="{% url 'student_profile' student.pk %}" class="btn btn-outline-secondary">
+            Retour à la fiche élève
+        </a>
+    </div>
+</div>
+{% endblock %}

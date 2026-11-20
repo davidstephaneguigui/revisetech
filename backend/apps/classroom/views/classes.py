@@ -1,16 +1,22 @@
 import csv
+from itertools import count
+from unicodedata import normalize
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.hashers import make_password
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from apps.accounts.decorators import is_teacher
+from apps.accounts.decorators import can_enroll_as_student, is_teacher
 from apps.pedagogy.models import Sequence
 
+from ..enrollment import enroll_student
 from ..forms import AddStudentForm, ImportStudentsCSVForm
 from ..models import Classe, SessionCompletion
+from ..student_import import read_student_workbook
 from ..utils import get_student_global_score
 
 
@@ -88,6 +94,35 @@ def class_detail(request, class_id, *, manage_sequences=False):
 
 @login_required
 @is_teacher
+def student_enrollment(request, class_id=None):
+    """Show the student enrollment page for a class owned by the teacher."""
+    classes = Classe.objects.filter(main_teacher=request.user).order_by('name', 'pk')
+    show_class_selector = class_id is None
+
+    if show_class_selector:
+        class_choices = list(classes)
+        requested_id = request.GET.get('class_id')
+        selected_class = next(
+            (classe for classe in class_choices if str(classe.pk) == requested_id),
+            None,
+        )
+        return_url = reverse('student_directory')
+    else:
+        class_choices = []
+        selected_class = get_object_or_404(classes, pk=class_id)
+        return_url = reverse('class_students', args=[selected_class.pk])
+
+    return render(request, 'classroom/student_enrollment.html', {
+        'selected_class': selected_class,
+        'class_choices': class_choices,
+        'show_class_selector': show_class_selector,
+        'student_form': AddStudentForm(),
+        'return_url': return_url,
+    })
+
+
+@login_required
+@is_teacher
 def class_students(request, class_id):
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
     students = classe.students.all().order_by('username')
@@ -104,12 +139,12 @@ def class_students(request, class_id):
             
             if existing_user:
                 # Sécurité : On vérifie que ce n'est pas un membre du personnel
-                if existing_user.is_staff or existing_user.is_superuser or existing_user.groups.filter(name__in=['Enseignant', 'Régulateur', 'Concepteur']).exists():
+                if not can_enroll_as_student(existing_user):
                     messages.error(request, f"Erreur : '{username}' est un membre du personnel et ne peut pas être ajouté comme élève.")
                 elif classe.students.filter(id=existing_user.id).exists():
                     messages.warning(request, f"L'élève {username} est déjà dans cette classe.")
                 else:
-                    classe.students.add(existing_user)
+                    enroll_student(classe, existing_user)
                     messages.success(request, f"L'élève existant {username} a été ajouté à la classe.")
             else:
                 # L'utilisateur n'existe pas, on le crée
@@ -120,7 +155,7 @@ def class_students(request, class_id):
                 )
                 new_student.set_unusable_password()
                 new_student.save()
-                classe.students.add(new_student)
+                enroll_student(classe, new_student)
                 messages.success(request, f"L'élève {username} a été créé et ajouté à la classe.")
                 
             return redirect('class_students', class_id=classe.id)
@@ -230,31 +265,97 @@ def import_students_csv(request, class_id):
             csv_file = request.FILES['csv_file']
             
             try:
-                file_data = csv_file.read().decode("utf-8").splitlines()
-                reader = csv.DictReader(file_data)
-                
+                is_excel = csv_file.name.lower().endswith(".xlsx")
+                if is_excel:
+                    reader = read_student_workbook(csv_file)
+                else:
+                    file_data = csv_file.read().decode("utf-8-sig").splitlines()
+                    username_headers = {"username", "identifiant"}
+                    headers = next(csv.reader(file_data), [])
+                    delimiter = "," if username_headers.intersection(headers) else ";"
+                    reader = csv.DictReader(file_data, delimiter=delimiter)
+
+                    if not username_headers.intersection(reader.fieldnames or []):
+                        messages.error(
+                            request,
+                            "Le fichier CSV doit contenir une colonne « username » ou « identifiant ».",
+                        )
+                        return redirect('class_detail', class_id=classe.id)
+
                 User = get_user_model()
                 added_count = 0
                 error_count = 0
                 errors = []
                 
                 for row_num, row in enumerate(reader, start=2): # Ligne 2 = première ligne de données
-                    username = row.get('username') or row.get('identifiant')
+                    username = (row.get('username') or row.get('identifiant') or '').strip()
+
+                    if not username and is_excel:
+                        first_name = (row.get('first_name') or '').strip()
+                        last_name = (row.get('last_name') or '').strip()
+                        if not first_name or not last_name:
+                            messages.warning(
+                                request,
+                                "Une ligne Excel sans identifiant doit contenir un prénom et un nom.",
+                            )
+                            continue
+
+                        name = (first_name + last_name).lower()
+                        name = name.replace('œ', 'oe').replace('æ', 'ae')
+                        base = ''.join(
+                            char for char in normalize('NFKD', name)
+                            if char.isascii() and char.isalnum()
+                        )
+                        if not base:
+                            messages.warning(request, "Impossible de générer un identifiant pour une ligne Excel.")
+                            continue
+
+                        if classe.students.filter(first_name=first_name, last_name=last_name).exists():
+                            messages.warning(
+                                request,
+                                f"{first_name} {last_name} figure déjà dans cette classe. "
+                                "Pour inscrire un homonyme, renseignez son identifiant.",
+                            )
+                            continue
+
+                        with transaction.atomic():
+                            for index in count(1):
+                                suffix = '' if index == 1 else str(index)
+                                candidate = base[:150 - len(suffix)] + suffix
+                                student, created = User.objects.get_or_create(
+                                    username=candidate,
+                                    defaults={
+                                        'first_name': first_name,
+                                        'last_name': last_name,
+                                        'password': make_password(None),
+                                    },
+                                )
+                                if created:
+                                    enroll_student(classe, student)
+                                    added_count += 1
+                                    break
+                                if (
+                                    student.first_name == first_name
+                                    and student.last_name == last_name
+                                    and classe.students.filter(pk=student.pk).exists()
+                                ):
+                                    break
+                        continue
+
                     if not username:
                         continue
-                    username = username.strip()
                     
                     existing_user = User.objects.filter(username=username).first()
                     
                     if existing_user:
                         # Sécurité : On bloque si c'est un membre du staff
-                        if existing_user.is_staff or existing_user.is_superuser:
+                        if not can_enroll_as_student(existing_user):
                             error_count += 1
                             errors.append(f"Ligne {row_num} : '{username}' est un membre du personnel.")
                             continue
                         
                         if not classe.students.filter(id=existing_user.id).exists():
-                            classe.students.add(existing_user)
+                            enroll_student(classe, existing_user)
                             added_count += 1
                     else:
                         new_student = User.objects.create_user(
@@ -264,7 +365,7 @@ def import_students_csv(request, class_id):
                         )
                         new_student.set_unusable_password()
                         new_student.save()
-                        classe.students.add(new_student)
+                        enroll_student(classe, new_student)
                         added_count += 1
                 
                 # Message de succès global

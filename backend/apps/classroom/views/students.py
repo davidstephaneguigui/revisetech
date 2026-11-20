@@ -5,12 +5,31 @@ from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
 
+from apps.accounts.activation import issue_student_activation
 from apps.accounts.decorators import is_teacher
 from apps.learning.models import Result
 
 from ..forms import SuggestionForm
 from ..models import Classe, Suggestion
+
+
+@never_cache
+@login_required
+@is_teacher
+@require_POST
+def generate_student_activation(request, student_id):
+    """Generate and display a temporary activation code for a student."""
+    student = get_object_or_404(get_user_model(), pk=student_id)
+    code = issue_student_activation(request.user, student.pk)
+
+    return render(
+        request,
+        "classroom/student_activation_code.html",
+        {"student": student, "activation_code": code},
+    )
 
 
 @login_required

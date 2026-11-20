@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser
+from django.db import models
 
 
 class User(AbstractUser):
@@ -13,3 +14,15 @@ class User(AbstractUser):
     
     def __str__(self):
         return self.username
+
+
+class StudentActivation(models.Model):
+    """Store the current one-time activation code for a student account."""
+
+    student = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="student_activation",
+    )
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()

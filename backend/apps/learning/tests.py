@@ -129,6 +129,20 @@ class BadgeTests(QuizApiMixin, RevisetechTestCase):
 
 
 class StudentHomeTests(RevisetechTestCase):
+    def test_arena_sends_first_name_with_apostrophe_as_valid_json(self):
+        """Verify that React receives the student's first name unchanged."""
+        self.student.first_name = "N'Diaye"
+        self.student.save(update_fields=["first_name"])
+        self.login(self.student)
+
+        response = self.client.get(reverse("student_home"))
+
+        script_tag = '<script id="student-hub-data" type="application/json">'
+        self.assertContains(response, script_tag)
+        script_content = response.content.decode().split(script_tag, 1)[1]
+        student_data = json.loads(script_content.split("</script>", 1)[0])
+        self.assertEqual(student_data["firstName"], "N'Diaye")   
+    
     def test_sequences_api_lists_assigned_published_sequences(self):
         """Return published sequences assigned to the student's class."""
         sequence, _, _ = self.make_published_quiz()

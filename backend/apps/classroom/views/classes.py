@@ -34,41 +34,56 @@ def teacher_results(request):
 
 @login_required
 @is_teacher
-def class_detail(request, class_id):
-    """Page Hub de la classe"""
+def class_detail(request, class_id, *, manage_sequences=False):
+    """Show the class dashboard or its sequence management page."""
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
-    
+    page_name = 'class_sequences' if manage_sequences else 'class_detail'
+
     if request.method == 'POST':
         if 'add_sequences' in request.POST:
             sequence_ids = request.POST.getlist('sequences')
             if sequence_ids:
-                from apps.pedagogy.models import Sequence
-                # On récupère uniquement les séquences publiées
-                sequences = Sequence.objects.filter(id__in=sequence_ids, status='PUBLISHED')
-                for seq in sequences:
-                    classe.sequences.add(seq)
-                messages.success(request, f"{sequences.count()} séquence(s) ajoutée(s) à la classe.")
+                sequences = Sequence.objects.filter(
+                    id__in=sequence_ids,
+                    status='PUBLISHED',
+                )
+                for sequence in sequences:
+                    classe.sequences.add(sequence)
+                messages.success(
+                    request,
+                    f"{sequences.count()} séquence(s) ajoutée(s) à la classe.",
+                )
             else:
                 messages.error(request, "Aucune séquence sélectionnée.")
-        
-        return redirect('class_detail', class_id=classe.id)
 
-    # Préparation du formulaire (liste des séquences publiées non encore assignées)
-    from apps.pedagogy.models import Sequence
-    available_sequences = Sequence.objects.filter(status='PUBLISHED').exclude(id__in=classe.sequences.all())
-    
+        return redirect(page_name, class_id=classe.id)
+
+    assigned_sequences = classe.sequences.select_related('chapter').order_by(
+        'chapter__name', 'chapter_id', 'name', 'id'
+    )
+    available_sequences = Sequence.objects.filter(status='PUBLISHED').exclude(
+        id__in=classe.sequences.all()
+    )
+
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Mes Classes', 'url': reverse('teacher_results')},
-        {'label': classe.name, 'url': None}
+        {'label': classe.name, 'url': None},
     ]
-    
+
+    template_name = 'classroom/class_hub.html'
+    if manage_sequences:
+        template_name = 'classroom/class_sequences.html'
+        breadcrumbs[-1]['url'] = reverse('class_detail', args=[classe.id])
+        breadcrumbs.append({'label': 'Séquences', 'url': None})
+
     context = {
         'classe': classe,
+        'assigned_sequences': assigned_sequences,
         'available_sequences': available_sequences,
-        'breadcrumbs': breadcrumbs
+        'breadcrumbs': breadcrumbs,
     }
-    return render(request, 'classroom/class_hub.html', context)
+    return render(request, template_name, context)
 
 
 @login_required
@@ -140,12 +155,18 @@ def class_sequence_detail(request, class_id, sequence_id):
         SessionCompletion.objects.get_or_create(classe=classe, session=sess)
 
     # On récupère les séances triées
-    completions = SessionCompletion.objects.filter(
-        classe=classe, 
-        session__in=sequence.sessions.all()
-    ).order_by('order', 'id')
-    
-    sessions = [c.session for c in completions]
+    completions = (
+        SessionCompletion.objects
+        .filter(classe=classe, session__in=sequence.sessions.all())
+        .select_related('session')
+        .order_by('order', 'id')
+    )
+
+    sessions = []
+    for completion in completions:
+        session = completion.session
+        session.class_completion = completion
+        sessions.append(session)
     
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},

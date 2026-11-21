@@ -10,8 +10,10 @@
             
             <!-- Bouton retour -->
             <div class="mb-4 mt-2">
-                <a href="{% url 'designer_dashboard' %}{% if request.GET.from_status %}?status={{ request.GET.from_status }}{% endif %}" class="btn btn-outline-secondary rounded-pill">
-                    <i class="bi bi-arrow-left"></i> Retour aux séquences
+                <a href="{% url 'designer_dashboard' %}{% if request.GET.from_status %}?status={{ request.GET.from_status|urlencode }}{% endif %}"
+                class="btn btn-outline-secondary rounded-pill">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                    Retour à Mon Atelier
                 </a>
             </div>
 
@@ -46,11 +48,6 @@
                             <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">Supprimer</button>
                         </form>
                     {% endif %}
-
-                    <!-- Bouton Retour -->
-                    <a href="{% url 'designer_dashboard' %}{% if request.GET.from_status %}?status={{ request.GET.from_status }}{% endif %}" class="btn btn-outline-secondary rounded-pill btn-sm">
-                        <i class="bi bi-arrow-left"></i> Retour
-                    </a>
                 </div>
             </div>
 

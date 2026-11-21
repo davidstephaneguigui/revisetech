@@ -30,6 +30,24 @@
                 
                 <button type="submit" class="btn btn-primary w-100 py-2 rounded-pill fw-bold">Se connecter</button>
             </form>
+
+            <div class="mt-4 p-3 text-center rounded-3"
+                style="background-color: #faf6fd; border: 1px solid #e6d5f1;">
+                <a href="{% url 'student_first_login' %}"
+                class="btn rounded-pill px-4 fw-semibold"
+                style="--bs-btn-color: #551879;
+                        --bs-btn-bg: #efdef8;
+                        --bs-btn-border-color: #dbc0ec;
+                        --bs-btn-hover-color: #461166;
+                        --bs-btn-hover-bg: #e4caf2;
+                        --bs-btn-hover-border-color: #c9a1e2;
+                        --bs-btn-focus-shadow-rgb: 106, 27, 154;">
+                    Première connexion
+                </a>
+                <p class="small text-muted mt-2 mb-0">
+                    Demande ton identifiant et ton code provisoire à ton enseignant.
+                </p>
+            </div>
         </div>
     </div>
 </div>

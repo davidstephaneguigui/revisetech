@@ -1,9 +1,14 @@
+from django.contrib.auth.decorators import login_required
 from django.urls import path
+from django.views.generic import TemplateView
+
+from apps.accounts.decorators import is_designer
 
 from . import views
 
 urlpatterns = [
     path('', views.designer_dashboard, name='designer_dashboard'),
+    path("schemas-et-prompts/", login_required( is_designer(TemplateView.as_view(template_name="authoring/construction_guide.html"))), name="construction_guide"),
     path('sequence/<int:sequence_id>/', views.manage_sequence, name='manage_sequence'),
     path('session/<int:session_id>/', views.manage_session, name='manage_session'),
     path('session/<int:session_id>/delete/', views.delete_session, name='delete_session'),

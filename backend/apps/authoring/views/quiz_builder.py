@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.forms import inlineformset_factory
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -14,34 +15,51 @@ from ..forms import ActivityForm, ChoiceForm, QuestionForm
 @login_required
 @is_designer
 def edit_activity(request, activity_id):
-    """
-    Display and handle the editing of an existing activity.
-    """
-    activity = get_object_or_404(Activity, id=activity_id, sessions__sequence__creator=request.user)
-    
-    if request.method == 'POST':
+    """Display and save edits to an activity linked to the designer's sequence."""
+    activity = get_object_or_404(Activity, pk=activity_id)
+    session = (
+        activity.sessions.filter(sequence__creator=request.user)
+        .select_related("sequence__chapter")
+        .order_by("pk")
+        .first()
+    )
+    if session is None:
+        raise Http404("Cette activité est introuvable.")
+
+    sequence = session.sequence
+    chapter = sequence.chapter
+
+    if request.method == "POST":
         form = ActivityForm(request.POST, request.FILES, instance=activity)
         if form.is_valid():
             form.save()
-            messages.success(request, "L'activité a été modifiée avec succès.")
-            return redirect('manage_session', session_id=activity.sessions.first().id)
+            messages.success(request, "L’activité a été modifiée avec succès.")
+            return redirect("manage_session", session_id=session.pk)
     else:
         form = ActivityForm(instance=activity)
 
     breadcrumbs = [
-        {'label': 'Mon Atelier', 'url': reverse('designer_dashboard')},
-        {'label': activity.session.sequence.chapter.name, 'url': reverse('designer_chapter_detail', args=[activity.session.sequence.chapter.id])},
-        {'label': activity.session.sequence.name, 'url': reverse('manage_sequence', args=[activity.session.sequence.id])},
-        {'label': f'Éditer : {activity.title}', 'url': None}
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {
+            "label": chapter.name,
+            "url": reverse("designer_chapter_detail", args=[chapter.pk]),
+        },
+        {
+            "label": sequence.name,
+            "url": reverse("manage_sequence", args=[sequence.pk]),
+        },
+        {
+            "label": session.name,
+            "url": reverse("manage_session", args=[session.pk]),
+        },
+        {"label": activity.title, "url": None},
     ]
-    
-    context = {
-        'activity': activity,
-        'form': form,
-        'breadcrumbs': breadcrumbs
-    }
-    
-    return render(request, 'authoring/edit_activity.html', context)
+
+    return render(
+        request,
+        "authoring/edit_activity.html",
+        {"activity": activity, "form": form, "breadcrumbs": breadcrumbs},
+    )
 
 
 @require_POST

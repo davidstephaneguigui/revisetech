@@ -1,6 +1,18 @@
-from django import forms
+import json
+from pathlib import Path
 
-from apps.pedagogy.models import Activity, Choice, PlannedSession, Question, Sequence, Session
+from django import forms
+from jsonschema import Draft202012Validator
+
+from apps.pedagogy.models import (
+    Activity,
+    Chapter,
+    Choice,
+    PlannedSession,
+    Question,
+    Sequence,
+    Session,
+)
 
 
 class SequenceIntentionForm(forms.ModelForm):
@@ -40,6 +52,121 @@ class SequenceForm(forms.ModelForm):
         }
 
 
+class ImportJSONField(forms.JSONField):
+    """Render an empty JSON input without displaying null."""
+
+    def prepare_value(self, value):
+        if value is None:
+            return ""
+        return super().prepare_value(value)
+
+
+class SequenceImportForm(forms.Form):
+    """Validate pasted sequence JSON and its destination chapter."""
+
+    chapter = forms.ModelChoiceField(
+        label="Chapitre de destination",
+        queryset=Chapter.objects.order_by("name", "pk"),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    sequence_json = forms.JSONField(
+        label="JSON de la séquence",
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control font-monospace",
+                "rows": 10,
+                "placeholder": "Collez ici le code généré par votre IA.",
+            }
+        ),
+        error_messages={
+            "invalid": "Collez un JSON valide, sans les balises Markdown ```."
+        },
+    )
+
+    def clean_sequence_json(self):
+        """Check the parsed JSON against the published sequence schema."""
+        data = self.cleaned_data["sequence_json"]
+        schema_path = Path(__file__).with_name("schemas") / "sequence.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+
+        error = next(Draft202012Validator(schema).iter_errors(data), None)
+        if error is not None:
+            raise forms.ValidationError(
+                "Le JSON ne respecte pas le schéma à l’emplacement %(path)s. %(detail)s",
+                params={"path": error.json_path, "detail": error.message},
+            )
+
+        return data
+
+
+class SessionImportForm(forms.Form):
+    """Validate pasted JSON for sessions in the current sequence."""
+
+    sessions_json = ImportJSONField(
+        label="JSON des séances",
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control font-monospace",
+                "rows": 10,
+                "placeholder": "Collez ici le code généré par votre IA.",
+            }
+        ),
+        error_messages={
+            "invalid": "Collez un JSON valide, sans les balises Markdown ```."
+        },
+    )
+
+    def clean_sessions_json(self):
+        """Check the parsed JSON against the session import schema."""
+        data = self.cleaned_data["sessions_json"]
+        schema_path = Path(__file__).with_name("schemas") / "session.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+
+        error = next(Draft202012Validator(schema).iter_errors(data), None)
+        if error is not None:
+            raise forms.ValidationError(
+                "Le JSON ne respecte pas le schéma à l’emplacement %(path)s. %(detail)s",
+                params={"path": error.json_path, "detail": error.message},
+            )
+
+        return data
+
+
+class SessionDetailImportForm(forms.Form):
+    """Validate a session outline and its optional draft activities."""
+
+    session_detail_json = ImportJSONField(
+        label="JSON du déroulé de la séance",
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control font-monospace",
+                "rows": 10,
+                "placeholder": "Collez ici votre contenu généré par l’IA.",
+            }
+        ),
+        error_messages={
+            "invalid": "Collez un JSON valide, sans les balises Markdown ```."
+        },
+    )
+
+    def clean_session_detail_json(self):
+        """Check the parsed outline against the session detail schema."""
+        data = self.cleaned_data["session_detail_json"]
+        schema_path = (
+            Path(__file__).with_name("schemas") / "session-detail.schema.json"
+        )
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+
+        error = next(Draft202012Validator(schema).iter_errors(data), None)
+        if error is not None:
+            raise forms.ValidationError(
+                "Le JSON ne respecte pas le schéma à l’emplacement %(path)s. %(detail)s",
+                params={"path": error.json_path, "detail": error.message},
+            )
+
+        return data
+
+
 class PlannedSessionForm(forms.ModelForm):
     class Meta:
         model = PlannedSession
@@ -67,6 +194,18 @@ class SessionForm(forms.ModelForm):
             'objective': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Objectif pédagogique de la séance...'}),
         }
 
+
+class SessionCreationForm(SessionForm):
+    """Add an optional insertion position when creating a session."""
+
+    position = forms.IntegerField(
+        label="Rang dans la liste",
+        min_value=1,
+        required=False,
+        help_text="Laissez vide pour ajouter la séance à la fin.",
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+    
 
 class ActivityForm(forms.ModelForm):
     class Meta:

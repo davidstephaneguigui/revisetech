@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Revisetech — Déroulé d’une séance",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "phases"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "phases": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Temps de travail dans l’ordre de la séance.",
+      "items": {"$ref": "#/$defs/phase"}
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "instructions"],
+      "properties": {
+        "name": {"$ref": "#/$defs/text", "maxLength": 200},
+        "duration_minutes": {"type": "integer", "minimum": 1},
+        "objective": {"$ref": "#/$defs/text"},
+        "instructions": {
+          "$ref": "#/$defs/text",
+          "description": "Ce que font l’enseignant et les élèves pendant ce temps."
+        },
+        "activity": {"$ref": "#/$defs/activity"}
+      }
+    },
+    "activity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "title"],
+      "properties": {
+        "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ"]},
+        "title": {"$ref": "#/$defs/text", "maxLength": 200},
+        "content": {
+          "$ref": "#/$defs/text",
+          "description": "Texte du cours, énoncé ou protocole directement utilisable."
+        },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/question"}
+        }
+      },
+      "if": {"properties": {"type": {"const": "QUIZ"}}},
+      "then": {"required": ["questions"]},
+      "else": {
+        "required": ["content"],
+        "properties": {"questions": false}
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "choices"],
+      "properties": {
+        "text": {"$ref": "#/$defs/text"},
+        "choices": {
+          "type": "array",
+          "minItems": 2,
+          "items": {"$ref": "#/$defs/choice"},
+          "contains": {"properties": {"is_correct": {"const": true}}},
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    "choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "is_correct"],
+      "properties": {
+        "text": {"$ref": "#/$defs/text", "maxLength": 255},
+        "is_correct": {"type": "boolean"}
+      }
+    }
+  }
+}

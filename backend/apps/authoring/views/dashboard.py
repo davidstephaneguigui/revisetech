@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
-from apps.accounts.decorators import is_designer
+from apps.accounts.decorators import get_user_roles, is_designer
 from apps.pedagogy.models import Chapter, Sequence
 
 from ..forms import SequenceForm
@@ -28,28 +28,56 @@ def designer_dashboard(request):
         form = SequenceForm()
         form.fields['chapter'].queryset = Chapter.objects.all()
 
-    chapters = Chapter.objects.all().order_by('name')
-    user_sequences = Sequence.objects.filter(creator=request.user).order_by('name')
+    chapters = Chapter.objects.order_by("name")
+    is_regulator = "Régulateur" in get_user_roles(request.user)
 
-    # Application du filtre métier
-    if open_status == 'INTENTIONS':
-        user_sequences = user_sequences.filter(status__in=['DRAFT', 'PENDING'])
-    elif open_status == 'IN_PROGRESS':
-        user_sequences = user_sequences.filter(status__in=['VALIDATED', 'CONTENT_PENDING'])
-    elif open_status == 'VALIDATED':
-        user_sequences = user_sequences.filter(status='CONTENT_VALIDATED')
-    elif open_status == 'PUBLISHED':
-        user_sequences = user_sequences.filter(status='PUBLISHED')
+    sequences = Sequence.objects.select_related("creator").order_by("name", "pk")
+
+    status_filters = {
+        "INTENTIONS": ("DRAFT", "PENDING"),
+        "IN_PROGRESS": ("VALIDATED", "CONTENT_PENDING"),
+        "VALIDATED": ("CONTENT_VALIDATED",),
+        "PUBLISHED": ("PUBLISHED",),
+    }
+    selected_statuses = status_filters.get(open_status)
+    if selected_statuses:
+        sequences = sequences.filter(status__in=selected_statuses)
 
     chapter_tabs = []
     for chapter in chapters:
-        seqs = user_sequences.filter(chapter=chapter)
-        if seqs.exists() or not open_status:
-            chapter_tabs.append({
-                'chapter': chapter,
-                'sequences': seqs,
-                'is_empty': seqs.count() == 0
-            })
+        chapter_sequences = list(sequences.filter(chapter=chapter))
+        if open_status and not chapter_sequences:
+            continue
+
+        if is_regulator:
+            sections = [
+                {
+                    "key": "all",
+                    "title": "Toutes les séquences",
+                    "sequences": chapter_sequences,
+                },
+            ]
+        else:
+            sections = [
+                {
+                    "key": "mine",
+                    "title": "Mes séquences",
+                    "sequences": [
+                        seq for seq in chapter_sequences
+                        if seq.creator_id == request.user.pk
+                    ],
+                },
+                {
+                    "key": "others",
+                    "title": "Séquences des autres concepteurs",
+                    "sequences": [
+                        seq for seq in chapter_sequences
+                        if seq.creator_id != request.user.pk
+                    ],
+                },
+            ]
+
+        chapter_tabs.append({"chapter": chapter, "sections": sections})
 
     # Construction du fil d'Ariane dynamique selon le statut
     status_labels = {
@@ -61,18 +89,26 @@ def designer_dashboard(request):
     
     current_status_label = status_labels.get(open_status, 'Mon Atelier')
     
-    if open_status:
-        breadcrumbs = [
-            {'label': 'Mon Atelier', 'url': reverse('designer_dashboard')},
-            {'label': current_status_label, 'url': None}
-        ]
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+    ]
+
+    if len(chapter_tabs) == 1:
+        breadcrumbs.extend([
+            {"label": "Mon Atelier", "url": reverse("designer_dashboard")},
+            {"label": chapter_tabs[0]["chapter"].name, "url": None},
+        ])
+    elif open_status:
+        breadcrumbs.extend([
+            {"label": "Mon Atelier", "url": reverse("designer_dashboard")},
+            {"label": current_status_label, "url": None},
+        ])
     else:
-        breadcrumbs = [
-            {'label': 'Mon Atelier', 'url': None}
-        ]
+        breadcrumbs.append({"label": "Mon Atelier", "url": None})
 
     context = {
         'chapter_tabs': chapter_tabs,
+        'is_regulator': is_regulator,
         'form': form,
         'chapters': Chapter.objects.all(),
         'pending_proposals_count': ActivityProposal.objects.filter(status='PENDING').count(),

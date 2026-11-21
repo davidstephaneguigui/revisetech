@@ -7,16 +7,18 @@
 
 {% block content %}
     <div class="row justify-content-center mt-2">
-        <div class="col-12 col-lg-10">
-            
-            <!-- Bouton retour -->
-            <div class="mb-4 mt-2">
-                <a href="{% url 'manage_session' activity.sessions.first.id %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
-                    &larr; Retour à la séance
-                </a>
-            </div>
+        <div class="col-12 col-lg-12">
 
-            <h2 class="mb-4">Modifier l'activité</h2>
+            <header class="d-flex flex-wrap align-items-center gap-2 mb-4">
+                <h2 class="mb-0">Modifier l’activité</h2>
+
+                <a
+                    href="{% url 'manage_session' activity.sessions.first.id %}"
+                    class="btn btn-outline-secondary rounded-pill px-3 ms-auto"
+                >
+                    Retour à la séance
+                </a>
+            </header>
 
             <div class="card shadow-sm border-0" style="border-radius: 12px;">
                 <div class="card-body p-4">

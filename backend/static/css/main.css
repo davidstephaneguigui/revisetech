@@ -178,3 +178,9 @@ body {
 .bg-published { background-color: #0dcaf0 !important; color: #000 !important; }
 .text-published { color: #0dcaf0 !important; }
 .border-published { border-color: #0dcaf0 !important; }
+
+/*buttons for folding and unfolding the content of a sequence*/
+button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-chevron-down {
+    display: inline-block;
+    transform: rotate(-90deg);
+}

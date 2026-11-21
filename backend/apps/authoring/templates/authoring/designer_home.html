@@ -10,95 +10,142 @@
 {% endblock %}
 
 {% block content %}
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div class="d-flex gap-2 ms-auto">
-            <!-- Les boutons existants -->
-            <a href="{% url 'designer_proposals' %}" class="btn btn-warning rounded-pill px-4 shadow-sm">
-                <i class="bi bi-inbox"></i> Propositions
-                {% if pending_proposals_count > 0 %}
-                    <span class="badge bg-danger ms-2">{{ pending_proposals_count }}</span>
-                {% endif %}
-            </a>
+    <div class="d-flex flex-wrap align-items-center gap-4 mb-3">
+        <h1 class="h3 mb-0">Récapitulatif des séquences</h1>
+        <div class="d-flex flex-wrap justify-content-end gap-2 ms-auto">
+            
             <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#addSequenceModal">
                 + Nouvelle séquence
             </button>
+            <a href="{% url 'dashboard_home' %}" class="btn btn-outline-secondary rounded-pill px-3">
+                Retour à l’accueil
+            </a>
         </div>
     </div>
 
     <!-- Les Onglets des Chapitres -->
-    <ul class="nav nav-tabs mb-4" id="chaptersTab" role="tablist">
-        {% for tab in chapter_tabs %}
-            <li class="nav-item" role="presentation">
-                <button class="nav-link {% if forloop.first %}active{% endif %} fw-bold" 
-                        id="tab-{{ tab.chapter.id }}" 
-                        data-bs-toggle="tab" 
-                        data-bs-target="#content-{{ tab.chapter.id }}" 
-                        type="button" role="tab">
-                    📘 {{ tab.chapter.name }}
-                </button>
-            </li>
-        {% empty %}
-            <li class="nav-item"><span class="nav-link disabled">Aucun chapitre disponible</span></li>
-        {% endfor %}
-    </ul>
-
+    {% if chapter_tabs|length != 1 %}
+        <ul class="nav nav-tabs mb-4" id="chaptersTab" role="tablist">
+            {% for tab in chapter_tabs %}
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if forloop.first %}active{% endif %} fw-bold" 
+                            id="tab-{{ tab.chapter.id }}" 
+                            data-bs-toggle="tab" 
+                            data-bs-target="#content-{{ tab.chapter.id }}" 
+                            type="button" role="tab">
+                        📘 {{ tab.chapter.name }}
+                    </button>
+                </li>
+            {% empty %}
+                <li class="nav-item"><span class="nav-link disabled">Aucun chapitre disponible</span></li>
+            {% endfor %}
+        </ul>
+    {% endif %}
     <!-- Le Contenu des Onglets -->
     <div class="tab-content" id="chaptersTabContent">
         {% for tab in chapter_tabs %}
-            <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" 
-                 id="content-{{ tab.chapter.id }}" role="tabpanel">
-                
-                <div class="card shadow-sm border-0" style="border-radius: 12px;">
-                    <div class="card-body p-0">
-                        {% if tab.is_empty %}
-                            <div class="p-5 text-center text-muted">
-                                <h5>Aucune séquence dans cette catégorie pour ce chapitre</h5>
-                            </div>
-                        {% else %}
-                            <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th class="ps-4">Séquence</th>
-                                            <th class="text-center">Statut</th>
-                                            <th class="text-end pe-4">Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for seq in tab.sequences %}
-                                            <tr>
-                                                <td class="ps-4">
-                                                    <strong>{{ seq.name }}</strong>
-                                                </td>
-                                                <td class="text-center">
-                                                    {% if seq.status == 'DRAFT' %}
-                                                        <span class="badge bg-intention">Brouillon</span>
-                                                    {% elif seq.status == 'PENDING' %}
-                                                        <span class="badge bg-intention">Intention en attente</span>
-                                                    {% elif seq.status == 'VALIDATED' %}
-                                                        <span class="badge bg-in-progress">En cours</span>
-                                                    {% elif seq.status == 'CONTENT_PENDING' %}
-                                                        <span class="badge bg-in-progress">Contenu en attente</span>
-                                                    {% elif seq.status == 'CONTENT_VALIDATED' %}
-                                                        <span class="badge bg-validated">Validée</span>
-                                                    {% elif seq.status == 'PUBLISHED' %}
-                                                        <span class="badge bg-published">Publiée</span>
-                                                    {% else %}
-                                                        <span class="badge bg-secondary">{{ seq.get_status_display }}</span>
-                                                    {% endif %}
-                                                </td>
-                                                <td class="text-end pe-4">
-                                                    <a href="{% url 'manage_sequence' seq.id %}?from_status={{ open_status }}" class="btn btn-sm btn-outline-primary rounded-pill px-3">Gérer</a>
-                                                </td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        {% endif %}
-                    </div>
+            <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" id="content-{{ tab.chapter.pk }}"
+                "{% if chapter_tabs|length > 1 %}"
+                    role="tabpanel"
+                    aria-labelledby="tab-{{ tab.chapter.pk }}"
+                {% endif %}
+            >
+                <div
+                    class="accordion d-flex flex-column gap-2"
+                    style="--bs-accordion-active-bg: #f5edf9; --bs-accordion-active-color: #6a1b9a;"
+                >
+                    {% for section in tab.sections %}
+                        {% with chapter_id=tab.chapter.pk section_key=section.key %}
+                            <section class="accordion-item border rounded overflow-hidden">
+                                <h2 class="accordion-header">
+                                    <button
+                                        type="button"
+                                        class="accordion-button{% if not forloop.first %} collapsed{% endif %}"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#sequences-{{ chapter_id }}-{{ section_key }}"
+                                        aria-controls="sequences-{{ chapter_id }}-{{ section_key }}"
+                                        aria-expanded="{{ forloop.first|yesno:'true,false' }}"
+                                    >
+                                        {{ section.title }}
+                                    </button>
+                                </h2>
+
+                                <div
+                                    id="sequences-{{ chapter_id }}-{{ section_key }}"
+                                    class="accordion-collapse collapse{% if forloop.first %} show{% endif %}"
+                                >
+                                    <div class="accordion-body p-0">
+                                        <div class="table-responsive">
+                                            <table class="table table-hover align-middle mb-0" style="table-layout: fixed; min-width: 34rem;">
+                                                <colgroup>
+                                                    <col>
+                                                    <col style="width: 12rem;">
+                                                    <col style="width: 11rem;">
+                                                </colgroup>
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th scope="col" class="ps-4">Séquence</th>
+                                                        <th scope="col" class="text-end text-nowrap pe-3" style="width: 1%;">Nom de l’auteur</th>
+                                                        <th scope="col" class="text-end pe-4">Statut</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% for seq in section.sequences %}
+                                                        <tr>
+                                                            {% if is_regulator %}
+                                                                <td class="p-0">
+                                                                    <a
+                                                                        href="{% url 'regulator_sequence_exam' seq.pk %}?type=content"
+                                                                        class="d-block px-4 py-3 text-body text-decoration-none"
+                                                                    >
+                                                                        {{ seq.name }}
+                                                                    </a>
+                                                                </td>
+                                                            {% elif section_key == "mine" %}
+                                                                <td class="p-0">
+                                                                    <a
+                                                                        href="{% url 'manage_sequence' seq.pk %}{% if open_status %}?from_status={{ open_status|urlencode }}{% endif %}"
+                                                                        class="d-block px-4 py-3 text-body text-decoration-none"
+                                                                    >
+                                                                        {{ seq.name }}
+                                                                    </a>
+                                                                </td>
+                                                            {% else %}
+                                                                <td class="p-0">
+                                                                    <span class="d-block px-4 py-3">
+                                                                        {{ seq.name }}
+                                                                    </span>
+                                                                </td>
+                                                            {% endif %}
+                                                            <td class="text-end pe-3">
+                                                                {% if seq.creator %}
+                                                                    {{ seq.creator.get_full_name|default:seq.creator.username }}
+                                                                {% else %}
+                                                                    —
+                                                                {% endif %}
+                                                            </td>
+                                                            <td class="text-end pe-4">
+                                                                <span class="badge {% if seq.status == 'DRAFT' or seq.status == 'PENDING' %}bg-intention{% elif seq.status == 'VALIDATED' or seq.status == 'CONTENT_PENDING' %}bg-in-progress{% elif seq.status == 'CONTENT_VALIDATED' %}bg-validated{% elif seq.status == 'PUBLISHED' %}bg-published{% else %}bg-secondary{% endif %}">
+                                                                    {{ seq.get_status_display }}
+                                                                </span>
+                                                            </td>
+                                                        </tr>
+                                                    {% empty %}
+                                                        <tr>
+                                                            <td colspan="3" class="text-center text-muted py-3">
+                                                                Aucune séquence à afficher.
+                                                            </td>
+                                                        </tr>
+                                                    {% endfor %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+                        {% endwith %}
+                    {% endfor %}
                 </div>
-                
             </div>
         {% endfor %}
     </div>
@@ -126,6 +173,19 @@
                                 {% endfor %}
                             </select>
                         </div>
+                        <div class="mt-4 rounded border bg-light p-3">
+                            <p class="mb-2">
+                                Tu peux aussi créer une séquence à partir d’un support de cours
+                                en utilisant un prompt et le schéma JSON fourni.
+                            </p>
+                            <a
+                                href="{% url 'construction_guide' %}"
+                                class="btn btn-outline-primary rounded-pill"
+                            >
+                                Schéma et prompt
+                            </a>
+                        </div>
+
                     </div>
                     <div class="modal-footer border-0">
                         <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Annuler</button>

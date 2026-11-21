@@ -13,11 +13,18 @@ TRANSITIONS = {
     "unpublish": ({"PUBLISHED"}, "CONTENT_VALIDATED", "Régulateur"),
 }
 
+
+def has_content_in_every_session(sequence):
+    """Check that the sequence has at least one session and no empty sessions."""
+    sessions = sequence.sessions.all()
+    return sessions.exists() and not sessions.filter(activities__isnull=True).exists()
+
+
 def apply(sequence, action, user, comment="", reason="OTHER"):
     """
-    Applique une transition de statut à une séquence.
-    Vérifie les droits, le statut actuel, et met à jour la cascade (séances/activités).
-    Enregistre également l'action dans l'historique (ReviewAction).
+    Apply a transition to a sequence.
+    Verifies permissions, current status, and updates the cascade (sessions/activities).
+    Also records the action in the history (ReviewAction).
     """
     if action not in TRANSITIONS:
         raise ValueError(f"Action inconnue : {action}")
@@ -29,11 +36,20 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
     
     user_roles = get_user_roles(user)
     if required_role not in user_roles:
-        raise PermissionDenied(_("Vous n'avez pas le rôle requis pour cette action."))
+        raise PermissionDenied(_("You do not have the required role for this action."))
 
     # 2. Vérification du statut actuel
     if sequence.status not in sources:
-        raise ValueError(_(f"Transition impossible depuis le statut {sequence.status}."))
+        raise ValueError(_(f"Impossible transition from the status {sequence.status}."))
+
+    if (
+        action == "submit_content"
+        and sequence.status == "DRAFT"
+        and not has_content_in_every_session(sequence)
+    ):
+        raise ValueError(
+            _("Ajoutez au moins une séance et une activité dans chaque séance avant de soumettre la séquence.")
+        )
 
     # 3. Mise à jour du statut de la séquence
     sequence.status = target

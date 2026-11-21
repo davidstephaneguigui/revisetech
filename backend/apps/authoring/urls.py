@@ -1,16 +1,17 @@
-from django.contrib.auth.decorators import login_required
 from django.urls import path
-from django.views.generic import TemplateView
-
-from apps.accounts.decorators import is_designer
 
 from . import views
+from .views.sequences import session_construction_guide
+from .views.sessions import session_detail_construction_guide
 
 urlpatterns = [
     path('', views.designer_dashboard, name='designer_dashboard'),
-    path("schemas-et-prompts/", login_required( is_designer(TemplateView.as_view(template_name="authoring/construction_guide.html"))), name="construction_guide"),
+    path('schemas-et-prompts/', views.construction_guide, name="construction_guide"),
     path('sequence/<int:sequence_id>/', views.manage_sequence, name='manage_sequence'),
-    path('session/<int:session_id>/', views.manage_session, name='manage_session'),
+    path("sequence/<int:sequence_id>/schemas-et-prompts/", session_construction_guide, name="session_construction_guide"),
+    path("sequence/<int:sequence_id>/session/<int:session_id>/",views.manage_session, name="manage_session"),
+    path("session/<int:session_id>/", views.manage_session, name="manage_session"),
+    path("session/<int:session_id>/schemas-et-prompts/", session_detail_construction_guide, name="session_detail_construction_guide"),
     path('session/<int:session_id>/delete/', views.delete_session, name='delete_session'),
     path('activity/<int:activity_id>/questions/', views.manage_quiz_questions, name='manage_quiz_questions'),
     path('question/<int:question_id>/choices/', views.manage_question_choices, name='manage_question_choices'),

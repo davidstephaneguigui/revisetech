@@ -162,6 +162,40 @@ class Activity(models.Model):
         return f"{self.title} ({self.get_activity_type_display()})"
 
 
+class SessionPhase(models.Model):
+    """Store an ordered teaching phase and its optional activity."""
+
+    session = models.ForeignKey(
+        Session,
+        on_delete=models.CASCADE,
+        related_name="phases",
+    )
+    order = models.PositiveIntegerField()
+    name = models.CharField(max_length=200)
+    duration_minutes = models.PositiveIntegerField(null=True, blank=True)
+    objective = models.TextField(blank=True)
+    instructions = models.TextField()
+    activity = models.ForeignKey(
+        Activity,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="session_phases",
+    )
+
+    class Meta:
+        ordering = ["order"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session", "order"],
+                name="unique_session_phase_order",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.session} — {self.order}. {self.name}"
+
+
 class Question(models.Model):
     activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name="questions", limit_choices_to={'activity_type': 'QUIZ'}, verbose_name="Activité (Quiz)")
     text = models.TextField(verbose_name="Question")

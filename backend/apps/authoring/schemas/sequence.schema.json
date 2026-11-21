@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Revisetech — Cadre et organisation d’une séquence",
+  "description": "Structure commune pour produire le plan d’une séquence à partir d’un support de cours existant. Le chapitre de destination est choisi dans Revisetech.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "name", "planned_sessions"],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Version du format d’import."
+    },
+    "name": {
+      "$ref": "#/$defs/title",
+      "description": "Titre général de la séquence."
+    },
+    "objectives": {
+      "type": "string",
+      "description": "Objectifs pédagogiques de la séquence, repris du support ou résumés à partir de son contenu."
+    },
+    "modalities": {
+      "type": "string",
+      "description": "Logique d’enchaînement des séances, niveau, prérequis et conditions de mise en œuvre lorsqu’ils sont connus."
+    },
+    "tags": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "Mots-clés séparés par des virgules."
+    },
+    "planned_sessions": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Liste des séances dans l’ordre pédagogique. La position dans la liste détermine le numéro de chaque séance. Le nombre de séances est la longueur de cette liste.",
+      "items": {
+        "$ref": "#/$defs/planned_session"
+      }
+    }
+  },
+  "$defs": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "planned_session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/title",
+          "description": "Titre de la séance."
+        },
+        "objective": {
+          "type": "string",
+          "description": "Objectif principal de la séance."
+        },
+        "session_type": {
+          "type": "string",
+          "enum": ["COURSE", "TD", "TP", "EVAL", "PROJECT"],
+          "description": "Type de séance dans Revisetech. COURSE pour un cours, TD pour des travaux dirigés, TP pour des travaux pratiques, EVAL pour une évaluation, PROJECT pour un projet."
+        }
+      }
+    }
+  }
+}

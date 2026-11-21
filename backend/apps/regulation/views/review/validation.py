@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer, is_regulator
-from apps.pedagogy.models import Sequence, Session
+from apps.pedagogy.models import Sequence
 from apps.regulation import workflow
 from apps.regulation.forms import DevalidationForm
 
@@ -15,37 +15,24 @@ from apps.regulation.forms import DevalidationForm
 @login_required
 @is_regulator
 def validate_sequence(request, sequence_id):
-    """
-    Allows a regulator to validate a sequence and generates the session skeleton.
-    """
+    """Approve a sequence's intention while preserving its existing sessions."""
     sequence = get_object_or_404(Sequence, id=sequence_id)
-    
-    if sequence.status == 'PENDING':
-        # Get the comment from the form
-        comment = request.POST.get('regulator_comment', '')
+
+    if sequence.status == "PENDING":
+        comment = request.POST.get("regulator_comment", "")
         if comment:
             sequence.regulator_comment = comment
-            
-        sequence.status = 'VALIDATED'
-        sequence.needs_second_review = False # Reset the flag
+
+        sequence.status = "VALIDATED"
+        sequence.needs_second_review = False
         sequence.save()
-        
-        # Generate or update real Sessions from PlannedSessions
-        planned_sessions = sequence.planned_sessions.all().order_by('order')
-        for planned in planned_sessions:
-            Session.objects.update_or_create(
-                sequence=sequence,
-                order=planned.order,
-                defaults={
-                    'name': planned.name,
-                    'objective': planned.objective,
-                    'session_type': planned.session_type,
-                }
-            )
-        
-        messages.success(request, f"L'intention de la séquence '{sequence.name}' a été validée. Le squelette des séances a été généré.")
-    
-    return redirect(reverse('regulator_dashboard') + '?section=intentions')
+
+        messages.success(
+            request,
+            f"L’intention de la séquence « {sequence.name} » a été validée.",
+        )
+
+    return redirect(reverse("regulator_dashboard") + "?section=intentions")
 
 
 @require_POST

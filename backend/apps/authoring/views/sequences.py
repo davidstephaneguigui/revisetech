@@ -1,15 +1,26 @@
+from pathlib import Path
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.forms import inlineformset_factory
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer
-from apps.pedagogy.models import Chapter, PlannedSession, Sequence
+from apps.pedagogy.models import Chapter, PlannedSession, Sequence, Session
+from apps.regulation import workflow
 
-from ..forms import PlannedSessionForm, SequenceIntentionForm, SessionForm
+from ..forms import (
+    PlannedSessionForm,
+    SequenceImportForm,
+    SequenceIntentionForm,
+    SessionCreationForm,
+    SessionImportForm,
+)
 from ..models import ActivityProposal
 
 
@@ -63,6 +74,168 @@ def create_sequence(request):
 
 @login_required
 @is_designer
+def construction_guide(request):
+    """Display the guide and import a sequence with its ordered sessions."""
+
+    if request.method == "GET" and request.GET.get("download") == "schema":
+        schema_path = (
+            Path(__file__).resolve().parents[1]
+            / "schemas"
+            / "sequence.schema.json"
+        )
+        return FileResponse(
+            schema_path.open("rb"),
+            as_attachment=True,
+            filename=schema_path.name,
+            content_type="application/json",
+        )
+    
+    form = SequenceImportForm(
+        request.POST if request.method == "POST" else None
+    )
+
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data["sequence_json"]
+
+        with transaction.atomic():
+            sequence = Sequence.objects.create(
+                chapter=form.cleaned_data["chapter"],
+                creator=request.user,
+                name=data["name"].strip(),
+                tags=data.get("tags", ""),
+                objectives=data.get("objectives", ""),
+                modalities=data.get("modalities", ""),
+                status="DRAFT",
+            )
+            Session.objects.bulk_create(
+                [
+                    Session(
+                        sequence=sequence,
+                        order=order,
+                        name=session["name"].strip(),
+                        objective=session.get("objective", ""),
+                        session_type=session.get("session_type", "COURSE"),
+                        status="DRAFT",
+                    )
+                    for order, session in enumerate(data["planned_sessions"], start=1)
+                ]
+            )
+
+        messages.success(request, "La séquence a été importée en brouillon.")
+        return redirect("manage_sequence", sequence_id=sequence.pk)
+
+    return render(
+        request,
+        "authoring/construction_guide.html",
+        {
+            "page_title": "Schéma et prompt de séquence",
+            "import_form": form,
+            "import_button": "Créer le brouillon",
+            "schema_filename": "sequence.schema.json",
+            "import_prompt": (
+                "À partir du support pédagogique joint ou collé, produis le plan "
+                "d’une séquence Revisetech conforme au schéma JSON fourni.\n\n"
+                "Donne un titre à la séquence. Reprends les objectifs, les modalités "
+                "et les mots-clés lorsque le support permet de les déterminer.\n\n"
+                "Dans planned_sessions, organise les séances dans l’ordre du support. "
+                "Donne un titre à chaque séance. Indique son objectif et son type "
+                "si le support permet de les établir. Si le support ne découpe pas "
+                "le cours en séances, propose un découpage cohérent.\n\n"
+                "Utilise schema_version avec la valeur 1. Renvoie uniquement "
+                "l’objet JSON conforme au schéma, sans balises Markdown."
+            ),
+        },
+    )
+
+
+@login_required
+@is_designer
+def session_construction_guide(request, sequence_id):
+    """Display the session guide and append imported sessions to the sequence."""
+    editable_sequences = Sequence.objects.filter(
+        creator=request.user,
+        status__in=["DRAFT", "VALIDATED"],
+    )
+    sequence = get_object_or_404(editable_sequences, pk=sequence_id)
+
+    if request.method == "GET" and request.GET.get("download") == "schema":
+        schema_path = Path(__file__).resolve().parents[1] / "schemas" / "session.schema.json"
+        return FileResponse(
+            schema_path.open("rb"),
+            as_attachment=True,
+            filename=schema_path.name,
+            content_type="application/json",
+        )
+
+    form = SessionImportForm(request.POST if request.method == "POST" else None)
+
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            sequence = get_object_or_404(
+                editable_sequences.select_for_update(),
+                pk=sequence_id,
+            )
+            last_order = (
+                sequence.sessions.order_by("-order")
+                .values_list("order", flat=True)
+                .first()
+            )
+            Session.objects.bulk_create(
+                [
+                    Session(
+                        sequence=sequence,
+                        order=order,
+                        name=item["name"].strip(),
+                        objective=item.get("objective", ""),
+                        session_type=item.get("session_type", "COURSE"),
+                        status="DRAFT",
+                    )
+                    for order, item in enumerate(
+                        form.cleaned_data["sessions_json"]["sessions"],
+                        start=(last_order or 0) + 1,
+                    )
+                ]
+            )
+            sequence.has_unreviewed_changes = True
+            sequence.save(update_fields=["has_unreviewed_changes"])
+
+        messages.success(request, "Les séances ont été ajoutées à la séquence.")
+        return redirect("manage_sequence", sequence_id=sequence.pk)
+
+    return render(
+        request,
+        "authoring/construction_guide.html",
+        {
+            "page_title": "Schéma et prompt de séance",
+            "import_form": form,
+            "import_button": "Ajouter les séances",
+            "schema_filename": "session.schema.json",
+            "import_back_url": reverse("manage_sequence", args=[sequence.pk]),
+            "import_back_label": "Retour à la séquence",
+            "import_prompt": (
+                "Transforme le support pédagogique joint en un plan de séquence "
+                "Revisetech. Appuie-toi sur les notions, les exemples et les "
+                "objectifs du support.\n\n"
+                "Dans name, donne un titre précis. Dans objectives, indique "
+                "ce que les élèves sauront faire à la fin de la séquence. "
+                "Dans modalities, explique brièvement comment les séances "
+                "s’enchaînent et précise le niveau ou les prérequis s’ils sont "
+                "connus. Dans tags, propose des mots-clés séparés par des virgules.\n\n"
+                "Dans planned_sessions, liste les séances dans l’ordre prévu. "
+                "Respecte le découpage du support lorsqu’il existe. Pour chaque "
+                "séance, donne un titre, formule un objectif propre à cette séance "
+                "et choisis le type le plus pertinent parmi les valeurs du schéma. "
+                "Reste au niveau du plan général : le déroulé et les activités "
+                "seront détaillés dans un deuxième temps.\n\n"
+                "Utilise schema_version avec la valeur 1. Renvoie uniquement "
+                "un objet JSON conforme au schéma joint, sans balises Markdown."
+            ),
+        },
+    )
+
+
+@login_required
+@is_designer
 def manage_sequence(request, sequence_id):
     """
     Display the sequence details and handle intention submission or session creation.
@@ -80,15 +253,60 @@ def manage_sequence(request, sequence_id):
     
     intention_form = SequenceIntentionForm(instance=sequence)
     planned_sessions_formset = PlannedSessionFormSet(instance=sequence)
-    session_form = SessionForm()
+    session_form = SessionCreationForm()
+
+    if request.method == "POST" and "delete_selected_sessions" in request.POST:
+        selected_ids = set(request.POST.getlist("session_ids"))
+
+        if not selected_ids:
+            messages.error(request, "Cochez au moins une séance à supprimer.")
+            return redirect("manage_sequence", sequence_id=sequence.pk)
+
+        with transaction.atomic():
+            sequence = Sequence.objects.select_for_update().get(pk=sequence.pk)
+            ordered_sessions = list(
+                sequence.sessions.select_for_update().order_by("order")
+            )
+            deletable_ids = {
+                str(session.pk)
+                for session in ordered_sessions
+                if session.status == "DRAFT"
+            }
+
+            if (
+                sequence.status not in {"DRAFT", "VALIDATED"}
+                or not selected_ids.issubset(deletable_ids)
+            ):
+                messages.error(
+                    request,
+                    "Seules les séances en brouillon de cette séquence peuvent être supprimées.",
+                )
+                return redirect("manage_sequence", sequence_id=sequence.pk)
+
+            remaining_sessions = []
+            for session in ordered_sessions:
+                if str(session.pk) in selected_ids:
+                    session.delete()
+                else:
+                    remaining_sessions.append(session)
+
+            for order, session in enumerate(remaining_sessions, start=1):
+                if session.order != order:
+                    session.order = order
+                    session.save(update_fields=["order"])
+
+            sequence.has_unreviewed_changes = True
+            sequence.save(update_fields=["has_unreviewed_changes"])
+
+        messages.success(request, "Les séances cochées ont été supprimées.")
+        return redirect("manage_sequence", sequence_id=sequence.pk)
     
     if request.method == 'POST':
         # 1. Handle intention submission
         if 'save_intention' in request.POST or 'submit_intention' in request.POST:
             intention_form = SequenceIntentionForm(request.POST, instance=sequence)
-            planned_sessions_formset = PlannedSessionFormSet(request.POST, instance=sequence)
             
-        if intention_form.is_valid() and planned_sessions_formset.is_valid():
+        if intention_form.is_valid():
                 seq = intention_form.save(commit=False)
                 if 'submit_intention' in request.POST:
                     # --- SÉCURITÉ 3.3 : Empêcher de soumettre une séquence publiée ---
@@ -99,30 +317,93 @@ def manage_sequence(request, sequence_id):
                         messages.success(request, _("La séquence a été soumise pour validation."))
                 else:
                     messages.success(request, _("Les caractéristiques ont été enregistrées."))
-                seq.save()
-                return redirect('manage_sequence', sequence_id=sequence.id)
                 
+                with transaction.atomic():
+                    seq.save()
+                return redirect('manage_sequence', sequence_id=sequence.id)
+        elif "submit_sequence" in request.POST:
+            with transaction.atomic():
+                sequence = get_object_or_404(
+                    Sequence.objects.select_for_update(),
+                    pk=sequence_id,
+                    creator=request.user,
+                )
+                intention_form = SequenceIntentionForm(
+                    request.POST,
+                    instance=sequence,
+                )
+
+                if intention_form.is_valid():
+                    if sequence.status != "DRAFT":
+                        intention_form.add_error(
+                            None, "Cette séquence n’est plus en brouillon."
+                        )
+                    else:
+                        try:
+                            workflow.apply(sequence, "submit_content", request.user)
+                        except ValueError as error:
+                            intention_form.add_error(None, str(error))
+                        else:
+                            messages.success(
+                                request,
+                                "La séquence a été soumise au régulateur pour validation.",
+                            )
+                            return redirect("manage_sequence", sequence_id=sequence.pk)
+        
         # 2. Handle adding a new session after intention validation
-        elif 'add_session' in request.POST:
-            session_form = SessionForm(request.POST)
+        elif "add_session" in request.POST:
+            session_form = SessionCreationForm(request.POST)
+
             if session_form.is_valid():
-                session = session_form.save(commit=False)
-                session.sequence = sequence
-                
-                # Auto-increment the order
-                last_session = sequence.sessions.order_by('-order').first()
-                session.order = (last_session.order + 1) if last_session else 1
-                session.save()
-                
-                # Flag the sequence as having changes that need review, without blocking the designer
-                sequence.has_unreviewed_changes = True
-                sequence.save()             
-                
-                messages.warning(request, "La séance a été ajoutée. Le régulateur sera notifié de cette modification lors de sa prochaine lecture.")
-                return redirect('manage_sequence', sequence_id=sequence.id)
+                with transaction.atomic():
+                    sequence = Sequence.objects.select_for_update().get(pk=sequence.pk)
+                    ordered_sessions = list(sequence.sessions.order_by("order"))
+                    last_position = len(ordered_sessions) + 1
+                    position = session_form.cleaned_data["position"] or last_position
+
+                    if position > last_position:
+                        session_form.add_error(
+                            "position",
+                            f"Choisissez un rang entre 1 et {last_position}.",
+                        )
+                    else:
+                        session = session_form.save(commit=False)
+                        session.sequence = sequence
+
+                        if position == last_position:
+                            session.order = (
+                                ordered_sessions[-1].order + 1 if ordered_sessions else 1
+                            )
+                        else:
+                            following_sessions = ordered_sessions[position - 1:]
+                            session.order = following_sessions[0].order
+
+                            for following_session in reversed(following_sessions):
+                                following_session.order += 1
+                                following_session.save(update_fields=["order"])
+
+                        session.save()
+                        sequence.has_unreviewed_changes = True
+                        sequence.save(update_fields=["has_unreviewed_changes"])
+
+                        messages.success(request, "La séance a été ajoutée.")
+                        return redirect("manage_sequence", sequence_id=sequence.id)
 
     review_actions = sequence.review_actions.all()    
-    
+
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Mon Atelier", "url": reverse("designer_dashboard")},
+        {
+            "label": sequence.chapter.name,
+            "url": reverse(
+                "designer_chapter_detail",
+                kwargs={"chapter_id": sequence.chapter_id},
+            ),
+        },
+        {"label": sequence.name, "url": None},
+    ]
+
     context = {
         'sequence': sequence,
         'sessions': sessions,
@@ -130,6 +411,7 @@ def manage_sequence(request, sequence_id):
         'planned_sessions_formset': planned_sessions_formset,
         'session_form': session_form,
         'review_actions' : review_actions,
+        'breadcrumbs': breadcrumbs,
     }
     
     return render(request, 'authoring/manage_sequence.html', context)

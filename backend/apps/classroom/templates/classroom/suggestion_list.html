@@ -4,16 +4,18 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-12 col-md-8 col-lg-6">
+    <div class="col-12 col-lg-12">
         
-        <!-- Bouton retour -->
-        <div class="mb-4 mt-2">
-            <a href="{% url 'dashboard_home' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
-                &larr; Retour à l'accueil
-            </a>
-        </div>
+        <header class="d-flex flex-wrap align-items-center gap-2 mb-4 mt-2">
+            <h2 class="mb-0">Mes Suggestions</h2>
 
-        <h2 class="mb-4">Mes Suggestions</h2>
+            <a
+                href="{% url 'dashboard_home' %}"
+                class="btn btn-outline-secondary rounded-pill px-3 ms-auto"
+            >
+                Retour à l’accueil
+            </a>
+        </header>
 
         <div class="d-grid gap-3">
             {% for suggestion in suggestions %}

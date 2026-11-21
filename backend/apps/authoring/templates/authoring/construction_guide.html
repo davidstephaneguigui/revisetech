@@ -1,241 +1,148 @@
 {% extends "base_dashboard.html" %}
 
-{% block title %}Schémas et prompts - Revisetech{% endblock %}
-
-{% block top_menu %}
-    <li class="nav-item">
-        <a class="nav-link" href="{% url 'designer_dashboard' %}">Mon Atelier</a>
-    </li>
-{% endblock %}
+{% block title %}{{ page_title }} - Revisetech{% endblock %}
 
 {% block content %}
-<div id="construction-guide" class="py-3 py-md-4">
-    <header class="mb-4">
-        <h1 class="h3 mb-2">Schémas et prompts</h1>
-        <p class="text-body-secondary mb-0">
-            Transformez un support pédagogique existant en document structuré pour Revisetech.
-        </p>
-    </header>
+    <div class="py-2">
+        {% url 'designer_dashboard' as dashboard_url %}
+        <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <h1 class="h3 mb-0">{{ page_title }}</h1>
+            <a
+                href="{{ import_back_url|default:dashboard_url }}"
+                class="btn btn-outline-secondary rounded-pill ms-auto"
+            >
+                {{ import_back_label|default:"Retour à Mon Atelier" }}
+            </a>
+        </header>
 
-    <details class="card border-0 shadow-sm mb-4" open>
-        <summary class="p-3 p-md-4 fw-semibold">Mode d’emploi</summary>
-        <div class="px-3 px-md-4 pb-3 pb-md-4">
-            <ol class="mb-3 ps-4">
-                <li class="mb-2">Commencez par l’onglet <strong>Séquence</strong> pour organiser le cours.</li>
-                <li class="mb-2">Copiez le prompt et le schéma dans la même demande à votre IA, puis joignez votre support de cours ou collez son texte.</li>
-                <li class="mb-2">Relisez le résultat. Vérifiez le titre, les objectifs et l’ordre des séances.</li>
-                <li>Enregistrez le JSON généré dans un fichier <code>.json</code>.</li>
-            </ol>
-            <p class="small text-body-secondary mb-0">
-                Vous pouvez déjà préparer vos fichiers. L’import dans Revisetech sera disponible dès que la fonction sera ajoutée.
-            </p>
+        <div class="row g-3 mb-3">
+            <div class="col-12 col-lg-8">
+                <section class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <h2 class="h5">
+                            <label for="import-prompt">1. Copier le prompt</label>
+                        </h2>
+                        <textarea
+                            id="import-prompt"
+                            class="form-control mb-3"
+                            rows="6"
+                            readonly
+                        >{{ import_prompt }}</textarea>
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <button id="copy-import-prompt" type="button" class="btn btn-primary">
+                                Copier le prompt
+                            </button>
+                            <button id="edit-import-prompt" type="button" class="btn btn-outline-secondary">
+                                Modifier le prompt
+                            </button>
+                            <span id="import-prompt-feedback" class="small" role="status"></span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <section class="card border-0 shadow-sm h-100 bg-light">
+                    <div class="card-body d-flex flex-column">
+                        <h2 class="h5">2. Ajouter le schéma à votre invite</h2>
+                        <p>
+                            Joignez le fichier à votre demande ou copiez son contenu dans
+                            l’invite, à la suite du prompt. Ajoutez aussi votre support pédagogique.
+                        </p>
+                        <a
+                            href="?download=schema"
+                            class="btn btn-outline-primary mt-auto align-self-start"
+                        >
+                            Télécharger {{ schema_filename }}
+                        </a>
+                    </div>
+                </section>
+            </div>
         </div>
-    </details>
 
-    <ul class="nav nav-tabs mb-3" id="construction-tabs" role="tablist"
-        aria-label="Niveaux de construction">
-        <li class="nav-item" role="presentation">
-            <button type="button" class="nav-link active" id="construction-sequence-tab"
-                    data-bs-toggle="tab" data-bs-target="#construction-sequence"
-                    role="tab" aria-controls="construction-sequence" aria-selected="true">
-                Séquence
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button type="button" class="nav-link" id="construction-session-tab"
-                    data-bs-toggle="tab" data-bs-target="#construction-session"
-                    role="tab" aria-controls="construction-session" aria-selected="false">
-                Séance
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button type="button" class="nav-link" id="construction-activity-tab"
-                    data-bs-toggle="tab" data-bs-target="#construction-activity"
-                    role="tab" aria-controls="construction-activity" aria-selected="false">
-                Activité
-            </button>
-        </li>
-    </ul>
+        <section class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">3. Importer le JSON généré</h2>
 
-    <div class="tab-content">
-        <section class="tab-pane fade show active" id="construction-sequence" role="tabpanel"
-                 aria-labelledby="construction-sequence-tab" tabindex="0">
-            <div class="row g-3">
-                <div class="col-12 col-xl-6">
-                    <div class="card border-0 shadow-sm h-100">
-                        <div class="card-body d-flex flex-column p-3 p-md-4">
-                            <h2 class="h5 mb-2">
-                                <label for="sequence-prompt">Prompt de séquence</label>
-                            </h2>
-                            <p id="sequence-prompt-description" class="small text-body-secondary">
-                                À envoyer à l’IA avec le schéma et votre support.
-                            </p>
-                            <textarea id="sequence-prompt" class="form-control mb-3"
-                                      aria-describedby="sequence-prompt-description" rows="12"
-                                      readonly spellcheck="false">
-À partir du support pédagogique joint ou collé, produis le plan d’une séquence Revisetech conforme au schéma JSON fourni.
+                <form method="post">
+                    {% csrf_token %}
+                    {{ import_form.non_field_errors }}
 
-Donne un titre à la séquence. Reprends les objectifs, les modalités et les mots-clés lorsque le support permet de les déterminer. Laisse de côté les champs facultatifs que tu ne peux pas renseigner.
-
-Dans planned_sessions, organise les séances dans l’ordre du support. Donne un titre à chaque séance. Indique son objectif et son type seulement si le support permet de les établir. Si le support ne découpe pas le cours en séances, propose un découpage cohérent avec son contenu.
-
-Limite la réponse au cadre de la séquence et au plan des séances. Utilise schema_version avec la valeur 1. Renvoie uniquement l’objet JSON à importer, sans balises Markdown ni commentaire.</textarea>
-                            <div class="d-flex flex-wrap gap-2 align-items-center mt-auto">
-                                <button type="button" class="btn btn-primary rounded-pill px-3"
-                                        data-copy-target="sequence-prompt">
-                                    Copier le prompt
-                                </button>
-                                <span class="small" role="status" data-copy-status="sequence-prompt"></span>
-                            </div>
+                    {% for field in import_form %}
+                        <div class="mb-3">
+                            <label for="{{ field.id_for_label }}" class="form-label fw-semibold">
+                                {{ field.label }}
+                            </label>
+                            {{ field }}
+                            {% for error in field.errors %}
+                                <span class="d-block text-danger small mt-1" role="alert">
+                                    {{ error }}
+                                </span>
+                            {% endfor %}
                         </div>
+                    {% endfor %}
+
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" class="btn btn-primary rounded-pill px-4">
+                            {{ import_button }}
+                        </button>
                     </div>
-                </div>
-
-                <div class="col-12 col-xl-6">
-                    <div class="card border-0 shadow-sm h-100">
-                        <div class="card-body d-flex flex-column p-3 p-md-4">
-                            <h2 class="h5 mb-2">
-                                <label for="sequence-schema">Schéma JSON de la séquence</label>
-                            </h2>
-                            <p id="sequence-schema-description" class="small text-body-secondary">
-                                Il décrit le titre, les objectifs et la liste ordonnée des séances prévues.
-                            </p>
-                            <textarea id="sequence-schema" class="form-control font-monospace small mb-3"
-                                      aria-describedby="sequence-schema-description" rows="12"
-                                      readonly spellcheck="false" wrap="off">
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Revisetech — Cadre et organisation d’une séquence",
-  "description": "Structure commune pour produire le plan d’une séquence à partir d’un support de cours existant. Le chapitre de destination est choisi dans Revisetech.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["schema_version", "name", "planned_sessions"],
-  "properties": {
-    "schema_version": {
-      "type": "integer",
-      "const": 1,
-      "description": "Version du format d’import."
-    },
-    "name": {
-      "$ref": "#/$defs/title",
-      "description": "Titre général de la séquence."
-    },
-    "objectives": {
-      "type": "string",
-      "description": "Objectifs pédagogiques de la séquence, repris du support ou résumés à partir de son contenu."
-    },
-    "modalities": {
-      "type": "string",
-      "description": "Indications présentes dans le support sur le niveau, la période, les prérequis, les modalités ou la place dans la progression."
-    },
-    "tags": {
-      "type": "string",
-      "maxLength": 255,
-      "description": "Mots-clés séparés par des virgules."
-    },
-    "planned_sessions": {
-      "type": "array",
-      "minItems": 1,
-      "description": "Plan des séances. La position dans la liste détermine le numéro de chaque séance, à partir de 1.",
-      "items": {
-        "$ref": "#/$defs/planned_session"
-      }
-    }
-  },
-  "$defs": {
-    "title": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 200,
-      "pattern": "\\S"
-    },
-    "planned_session": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["name"],
-      "properties": {
-        "name": {
-          "$ref": "#/$defs/title",
-          "description": "Titre de la séance."
-        },
-        "objective": {
-          "type": "string",
-          "description": "Objectif principal de la séance."
-        },
-        "session_type": {
-          "type": "string",
-          "enum": ["COURSE", "TD", "TP", "EVAL", "PROJECT"],
-          "description": "Type de séance dans Revisetech. COURSE pour un cours, TD pour des travaux dirigés, TP pour des travaux pratiques, EVAL pour une évaluation, PROJECT pour un projet."
-        }
-      }
-    }
-  }
-}</textarea>
-                            <div class="d-flex flex-wrap gap-2 align-items-center mt-auto">
-                                <button type="button" class="btn btn-outline-primary rounded-pill px-3"
-                                        data-copy-target="sequence-schema">
-                                    Copier le schéma
-                                </button>
-                                <span class="small" role="status" data-copy-status="sequence-schema"></span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="tab-pane fade" id="construction-session" role="tabpanel"
-                 aria-labelledby="construction-session-tab" tabindex="0">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body p-3 p-md-4">
-                    <h2 class="h5">Organisation d’une séance</h2>
-                    <p class="text-body-secondary mb-0">
-                        Le schéma et le prompt de cet onglet seront ajoutés lorsque le format du déroulé d’une séance sera défini.
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        <section class="tab-pane fade" id="construction-activity" role="tabpanel"
-                 aria-labelledby="construction-activity-tab" tabindex="0">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body p-3 p-md-4">
-                    <h2 class="h5">Construction d’une activité</h2>
-                    <p class="text-body-secondary mb-0">
-                        Les schémas et prompts seront ajoutés ici pour chaque type d’activité pris en charge.
-                    </p>
-                </div>
+                </form>
             </div>
         </section>
     </div>
-</div>
+    <script>
+        (() => {
+            const promptField = document.getElementById("import-prompt");
+
+            promptField.value = promptField.value
+                .split(/\r?\n/)
+                .filter((line) => line.trim() !== "")
+                .join("\n");
+
+            function resizePromptField() {
+                promptField.style.height = "auto";
+                const borderHeight = promptField.offsetHeight - promptField.clientHeight;
+                promptField.style.height = `${promptField.scrollHeight + borderHeight}px`;
+            }
+
+            resizePromptField();
+            promptField.addEventListener("input", resizePromptField);
+            window.addEventListener("resize", resizePromptField);
+        })();
+    </script>
 {% endblock %}
 
 {% block extra_js %}
-    {{ block.super }}
-    <script>
-        (() => {
-            const guide = document.getElementById('construction-guide');
+{{ block.super }}
+<script>
+    (() => {
+        const prompt = document.getElementById("import-prompt");
+        const editButton = document.getElementById("edit-import-prompt");
+        const copyButton = document.getElementById("copy-import-prompt");
+        const feedback = document.getElementById("import-prompt-feedback");
 
-            /** Copy the selected document or select its text for manual copying. */
-            async function copyDocument(button) {
-                const targetId = button.dataset.copyTarget;
-                const field = document.getElementById(targetId);
-                const status = guide.querySelector('[data-copy-status="' + targetId + '"]');
+        editButton.addEventListener("click", () => {
+            prompt.readOnly = !prompt.readOnly;
+            editButton.textContent = prompt.readOnly
+                ? "Modifier le prompt"
+                : "Terminer la modification";
 
-                try {
-                    await navigator.clipboard.writeText(field.value.trim());
-                    status.textContent = 'Copié.';
-                } catch {
-                    field.focus();
-                    field.select();
-                    status.textContent = 'Texte sélectionné. Copiez-le avec Ctrl+C ou ⌘C.';
-                }
+            if (!prompt.readOnly) {
+                prompt.focus();
             }
+        });
 
-            for (const button of guide.querySelectorAll('[data-copy-target]')) {
-                button.addEventListener('click', () => copyDocument(button));
+        copyButton.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText(prompt.value);
+                feedback.textContent = "Prompt copié.";
+            } catch {
+                prompt.focus();
+                prompt.select();
+                feedback.textContent = "Prompt sélectionné. Copiez-le avec Ctrl+C.";
             }
-        })();
-    </script>
+        });
+    })();
+</script>
 {% endblock %}

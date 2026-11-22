@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -104,12 +105,16 @@ def invalidate_sequence(request, sequence_id):
 @require_POST
 @login_required
 @is_regulator
+@transaction.atomic
 def validate_content(request, sequence_id):
     """
     Allows a regulator to validate the final content of a sequence with a comment.
     Handles both first validation and second reviews.
     """
-    sequence = get_object_or_404(Sequence, id=sequence_id)
+    sequence = get_object_or_404(
+        Sequence.objects.select_for_update(),
+        pk=sequence_id,
+    )
     comment = request.POST.get('regulator_comment', '')
     
     # Case 1: First validation of the content
@@ -119,23 +124,43 @@ def validate_content(request, sequence_id):
             messages.error(request, "Vous ne pouvez pas valider votre propre séquence. Un autre régulateur doit intervenir.")
             return redirect(reverse('regulator_dashboard') + '?section=contents')
 
+        if sequence.needs_second_review and sequence.first_regulator_id == request.user.pk:
+            messages.error(request, "Un autre régulateur doit donner le second avis.")
+            return redirect(reverse("regulator_dashboard") + "?section=contents")
+
+        if "request_second_review" in request.POST:
+            if sequence.needs_second_review:
+                messages.info(request, "Un second avis est déjà demandé pour cette séquence.")
+            else:
+                sequence.first_regulator = request.user
+                sequence.needs_second_review = True
+                sequence.save(update_fields=["first_regulator", "needs_second_review"])
+                messages.success(request, "Second avis demandé. La séquence reste soumise.")
+            return redirect(reverse("regulator_dashboard") + "?section=contents")
+
         try:
             # --- HISTORIQUE 2.1 : On utilise le workflow centralisé ---
+            request_comment = (sequence.regulator_comment or "").strip()
             workflow.apply(sequence, "validate_content", request.user, comment)
-            
-            # On enregistre l'auteur du premier avis
-            sequence.first_regulator = request.user
-            sequence.save()
+
+            if sequence.needs_second_review:
+                second_comment = comment.strip()
+                comments = []
+
+                if request_comment:
+                    comments.append(f"Demande de second avis\n{request_comment}")
+                if second_comment:
+                    comments.append(f"Second avis\n{second_comment}")
+
+                sequence.regulator_comment = "\n\n".join(comments)
+                sequence.needs_second_review = False
+                sequence.save(update_fields=["regulator_comment", "needs_second_review"])
+            else:
+                sequence.first_regulator = request.user
+                sequence.save(update_fields=["first_regulator"])
             
             messages.success(request, f"Le contenu de la séquence '{sequence.name}' a été validé.")
             
-            chapter = sequence.chapter
-            all_validated = chapter.sequences.filter(status='CONTENT_VALIDATED').count() == chapter.sequences.count()
-            
-            if all_validated:
-                chapter.status = 'PENDING_PUBLISHING'
-                chapter.save()
-                messages.success(request, f"Le chapitre '{chapter.name}' est complet et prêt pour la publication.")
         except (ValueError, PermissionDenied) as e:
             messages.error(request, str(e))
             

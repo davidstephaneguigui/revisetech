@@ -8,13 +8,14 @@ from apps.accounts.decorators import is_teacher
 from apps.pedagogy.models import Activity, Sequence, Session
 
 from ..models import ActivitySelection, Classe, SessionCompletion
+from ..utils import get_assignable_sequences
 
 
 @login_required
 @is_teacher
 def prepare_session(request, class_id, session_id):
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
-    session = get_object_or_404(Session, id=session_id)
+    session = get_object_or_404(Session, pk=session_id, sequence__classes=classe, sequence__in=get_assignable_sequences(request.user))
     
     # On crée les sélections manquantes sans casser l'ordre existant
     for act in session.activities.all():

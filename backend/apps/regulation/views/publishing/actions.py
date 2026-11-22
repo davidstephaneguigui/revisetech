@@ -1,48 +1,38 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_regulator
 from apps.pedagogy.models import Sequence
+from apps.regulation import workflow
 
 
 @require_POST
 @login_required
 @is_regulator
+@transaction.atomic
 def publish_sequence(request, sequence_id):
-    """
-    Allows a regulator to publish a specific sequence. 
-    If all sequences in the chapter are published, the chapter is published too.
-    """
-    sequence = get_object_or_404(Sequence, id=sequence_id)
-    
-    if sequence.status == 'CONTENT_VALIDATED':
-        # 1. Publish the sequence itself
-        sequence.status = 'PUBLISHED'
-        sequence.save()
-        
-        # 2. Publish all sessions and activities inside this sequence
-        for session in sequence.sessions.all():
-            session.status = 'PUBLISHED'
-            session.save()
-            for activity in session.activities.all():
-                activity.status = 'PUBLISHED'
-                activity.save()
-        
-        # 3. Check if all sequences in the chapter are now published
+    """Publish a validated sequence and update its chapter when complete."""
+    sequence = get_object_or_404(
+        Sequence.objects.select_for_update(),
+        pk=sequence_id,
+    )
+
+    if sequence.status == "CONTENT_VALIDATED":
+        workflow.apply(sequence, "publish", request.user)
+
         chapter = sequence.chapter
-        all_published = chapter.sequences.exclude(status='PUBLISHED').count() == 0
-        
-        if all_published:
-            chapter.status = 'PUBLISHED'
-            chapter.save()
-            messages.success(request, f"La séquence '{sequence.name}' a été publiée. Toutes les séquences du chapitre étant publiées, le chapitre '{chapter.name}' est désormais publié.")
+        if not chapter.sequences.exclude(status="PUBLISHED").exists():
+            chapter.status = "PUBLISHED"
+            chapter.save(update_fields=["status"])
+            messages.success(request, f"La séquence « {sequence.name} » et son chapitre ont été publiés.")
         else:
-            messages.success(request, f"La séquence '{sequence.name}' a été publiée. Le chapitre est en attente de publication des autres séquences.")
-            
-    return redirect(reverse('regulator_publishing_dashboard') + '?section=to_publish')
+            messages.success(request, f"La séquence « {sequence.name} » a été publiée. Le chapitre attend encore d’autres séquences.")
+
+    return redirect(reverse("regulator_publishing_dashboard") + "?section=to_publish")
 
 
 @require_POST

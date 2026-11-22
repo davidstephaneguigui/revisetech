@@ -95,8 +95,8 @@ def help_page(request):
 @login_required
 def apprenticeship_stats(request):
     # On vérifie le nouveau rôle unifié
-    if not request.user.groups.filter(name='Régulateur').exists():
-        return redirect('dashboard_home')
+    if not request.user.groups.filter(name__in=["Régulateur", "Concepteur"]).exists():
+        return redirect("dashboard_home")
 
     # 1. Total des quiz réalisés
     total_results = Result.objects.count()

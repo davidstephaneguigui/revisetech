@@ -303,24 +303,15 @@ def manage_sequence(request, sequence_id):
     
     if request.method == 'POST':
         # 1. Handle intention submission
-        if 'save_intention' in request.POST or 'submit_intention' in request.POST:
+        if "save_intention" in request.POST:
             intention_form = SequenceIntentionForm(request.POST, instance=sequence)
-            
-        if intention_form.is_valid():
-                seq = intention_form.save(commit=False)
-                if 'submit_intention' in request.POST:
-                    # --- SÉCURITÉ 3.3 : Empêcher de soumettre une séquence publiée ---
-                    if sequence.status == 'PUBLISHED':
-                        messages.error(request, _("Une séquence publiée ne peut pas être soumise à nouveau. Elle doit d'abord être dépubliée."))
-                    else:
-                        seq.status = 'PENDING'
-                        messages.success(request, _("La séquence a été soumise pour validation."))
-                else:
-                    messages.success(request, _("Les caractéristiques ont été enregistrées."))
-                
+
+            if intention_form.is_valid():
                 with transaction.atomic():
-                    seq.save()
-                return redirect('manage_sequence', sequence_id=sequence.id)
+                    intention_form.save()
+
+                messages.success(request, _("Les caractéristiques ont été enregistrées."))
+                return redirect("manage_sequence", sequence_id=sequence.id)
         elif "submit_sequence" in request.POST:
             with transaction.atomic():
                 sequence = get_object_or_404(
@@ -352,6 +343,12 @@ def manage_sequence(request, sequence_id):
         
         # 2. Handle adding a new session after intention validation
         elif "add_session" in request.POST:
+            if sequence.status != "DRAFT":
+                messages.error(
+                    request,
+                    "Tu peux ajouter une séance uniquement lorsque la séquence est en cours.",
+                )
+                return redirect("manage_sequence", sequence_id=sequence.pk)            
             session_form = SessionCreationForm(request.POST)
 
             if session_form.is_valid():

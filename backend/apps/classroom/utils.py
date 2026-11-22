@@ -1,4 +1,7 @@
+from django.db.models import Exists, OuterRef, Q
+
 from apps.learning.models import Result
+from apps.pedagogy.models import Sequence, Session
 
 
 def get_student_global_score(student):
@@ -71,3 +74,73 @@ def compute_sequence_stats(sequence, classe=None):
 
     # 5. On retourne moyenne, min, max, effectif
     return (sum(scores_sur_20) / len(scores_sur_20)), min(scores_sur_20), max(scores_sur_20), len(scores_sur_20)
+
+
+def get_assignable_sequences(teacher):
+    """Return sequences this teacher can assign to a class."""
+    return Sequence.objects.filter(
+        Q(status="PUBLISHED")
+        | Q(status="CONTENT_VALIDATED", needs_second_review=False)
+        | Q(status="CONTENT_PENDING", creator=teacher)
+    )
+
+
+def get_sequences_available_to_student(student):
+    """Return sequences assigned to the student through an eligible class."""
+    assigned_classes = student.student_classes.filter(sequences=OuterRef("pk"))
+    classes_taught_by_creator = assigned_classes.filter(
+        main_teacher_id=OuterRef("creator_id")
+    )
+
+    return Sequence.objects.filter(
+        (
+            (
+                Q(status="PUBLISHED")
+                | Q(status="CONTENT_VALIDATED", needs_second_review=False)
+            )
+            & Exists(assigned_classes)
+        )
+        | (Q(status="CONTENT_PENDING") & Exists(classes_taught_by_creator))
+    )
+
+
+def can_student_access_activity(student, activity):
+    """Check that the activity is available through one of the student's classes."""
+    eligible_classes = student.student_classes.all()
+
+    if activity.is_local:
+        eligible_classes = eligible_classes.filter(pk=activity.classe_id)
+    else:
+        eligible_classes = eligible_classes.filter(
+            selected_activities__activity=activity,
+            selected_activities__is_used=True,
+        )
+
+    assigned_classes = eligible_classes.filter(sequences=OuterRef("sequence_id"))
+    classes_taught_by_creator = assigned_classes.filter(
+        main_teacher_id=OuterRef("sequence__creator_id")
+    )
+
+    sessions = Session.objects.filter(activities=activity)
+
+    if activity.status == "PUBLISHED" and sessions.filter(
+        status="PUBLISHED",
+        sequence__status="PUBLISHED",
+    ).filter(Exists(assigned_classes)).exists():
+        return True
+
+    return (
+        activity.status in ("DRAFT", "PUBLISHED")
+        and sessions.filter(status__in=("DRAFT", "PUBLISHED"))
+        .filter(
+            (
+                Q(sequence__status="CONTENT_VALIDATED", sequence__needs_second_review=False)
+                & Exists(assigned_classes)
+            )
+            | (
+                Q(sequence__status="CONTENT_PENDING")
+                & Exists(classes_taught_by_creator)
+            )
+        )
+        .exists()
+    )

@@ -4,6 +4,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 
 from apps.classroom.models import ActivitySelection, SessionCompletion
+from apps.classroom.utils import can_student_access_activity
 from apps.learning.models import Badge, Result
 
 from ..models import Activity, Chapter, Choice, Matiere, Sequence, Session
@@ -130,25 +131,8 @@ def activity_detail(request, activity_id):
     """
     activity = get_object_or_404(Activity, id=activity_id)
     
-    # Security check: Students cannot access unpublished activities
-    if not can_view_unpublished(request.user) and activity.status != 'PUBLISHED':
-        raise Http404("Cette activité n'est pas encore publiée.")
-        
-    # --- NOUVELLE SÉCURITÉ POUR LES ÉLÈVES ---
-    if not can_view_unpublished(request.user):
-        student_classes = request.user.student_classes.all()
-        
-        if activity.is_local:
-            if activity.classe not in student_classes:
-                raise Http404("Vous n'avez pas accès à cette activité.")
-        else:
-            is_selected = ActivitySelection.objects.filter(
-                classe__in=student_classes, 
-                activity=activity, 
-                is_used=True
-            ).exists()
-            if not is_selected:
-                raise Http404("Vous n'avez pas accès à cette activité.")
+    if not can_view_unpublished(request.user) and not can_student_access_activity(request.user, activity):
+        raise Http404("Vous n’avez pas accès à cette activité.")
             
     questions = None
     score = None

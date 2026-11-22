@@ -14,7 +14,8 @@ from rest_framework.response import Response
 from apps.accounts.decorators import can_enroll_as_student, get_user_roles
 from apps.classroom.enrollment import enroll_student
 from apps.classroom.forms import JoinClassForm
-from apps.classroom.models import ActivitySelection, Classe
+from apps.classroom.models import Classe
+from apps.classroom.utils import can_student_access_activity, get_sequences_available_to_student
 from apps.learning.serializers import QuizSerializer, StudentSequenceSerializer
 from apps.pedagogy.models import Activity, Choice, Sequence
 from apps.pedagogy.views.activities import can_view_unpublished
@@ -42,15 +43,13 @@ def student_home(request: HttpRequest) -> HttpResponse:
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def api_student_sequences(request):
-    """Return published sequences assigned to the student's classes."""
+    """Return sequences available to the student through their classes."""
     if 'Enseignant' in get_user_roles(request.user):
         raise PermissionDenied()
 
     sequences = (
-        Sequence.objects
-        .filter(classes__students=request.user, status='PUBLISHED')
+        get_sequences_available_to_student(request.user)
         .select_related('chapter__matiere')
-        .distinct()
         .order_by('chapter__matiere__name', 'chapter__name', 'name', 'pk')
     )
     serializer = StudentSequenceSerializer(sequences, many=True)
@@ -64,18 +63,22 @@ def api_student_sequence_activities(request, sequence_id):
     if 'Enseignant' in get_user_roles(request.user):
         raise PermissionDenied()
 
-    visible_sequences = Sequence.objects.filter(
-        classes__students=request.user,
-        status='PUBLISHED',
-    ).distinct()
-    sequence = get_object_or_404(visible_sequences, pk=sequence_id)
+    sequence = get_object_or_404(
+        get_sequences_available_to_student(request.user),
+        pk=sequence_id,
+    )
     student_classes = sequence.classes.filter(students=request.user)
+    allowed_statuses = ("PUBLISHED",)
+
+    if sequence.status == "CONTENT_PENDING":
+        student_classes = student_classes.filter(main_teacher_id=sequence.creator_id)
+        allowed_statuses = ("DRAFT", "PUBLISHED")
 
     activities = (
         Activity.objects.filter(
             sessions__sequence=sequence,
-            sessions__status='PUBLISHED',
-            status='PUBLISHED',
+            sessions__status__in=allowed_statuses,
+            status__in=allowed_statuses,
         )
         .filter(
             Q(is_local=True, classe__in=student_classes)
@@ -169,27 +172,13 @@ def api_submit_quiz(request, activity_id):
         answers = data.get('answers', {}) 
         
         activity = get_object_or_404(Activity, id=activity_id)
-        
-        # --- SÉCURITÉ 2.3 : Même logique que activity_detail ---
-        if not can_view_unpublished(request.user) and activity.status != 'PUBLISHED':
-            return JsonResponse({'status': 'error', 'message': 'Quiz non disponible.'}, status=403)
-            
-        if not can_view_unpublished(request.user):
-            student_classes = request.user.student_classes.all()
-            
-            if activity.is_local:
-                if activity.classe not in student_classes:
-                    return JsonResponse({'status': 'error', 'message': 'Vous n\'avez pas accès à cette activité.'}, status=403)
-            else:
-                is_selected = ActivitySelection.objects.filter(
-                    classe__in=student_classes, 
-                    activity=activity, 
-                    is_used=True
-                ).exists()
-                if not is_selected:
-                    return JsonResponse({'status': 'error', 'message': 'Vous n\'avez pas accès à cette activité.'}, status=403)
-        
-        # --- Suite inchangée ---
+
+        if not can_view_unpublished(request.user) and not can_student_access_activity(request.user, activity):
+            return JsonResponse(
+                {"status": "error", "message": "Vous n’avez pas accès à ce quiz."},
+                status=403,
+            )
+
         questions = activity.questions.all()
         score = 0
         max_score = questions.count()
@@ -241,37 +230,18 @@ def api_submit_quiz(request, activity_id):
         return JsonResponse({'status': 'error', 'message': 'Une erreur est survenue lors de la soumission du quiz.'}, status=400)
 
 
-@api_view(['GET'])
+@api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def api_get_quiz(request, activity_id):
-    """
-    Renvoie les données d'un quiz au format JSON pour le Frontend React.
-    """
+    """Return quiz data for the React frontend."""
     activity = get_object_or_404(Activity, id=activity_id)
-    
-    if activity.activity_type != 'QUIZ':
-        return Response({'error': "Cette activité n'est pas un quiz."}, status=400)
 
-    # --- SÉCURITÉ 3.5 : Même logique que api_submit_quiz et activity_detail ---
-    if not can_view_unpublished(request.user) and activity.status != 'PUBLISHED':
-        return Response({'error': "Quiz non disponible."}, status=403)
+    if activity.activity_type != "QUIZ":
+        return Response({"error": "Cette activité n’est pas un quiz."}, status=400)
 
-    if not can_view_unpublished(request.user):
-        student_classes = request.user.student_classes.all()
-        
-        if activity.is_local:
-            if activity.classe not in student_classes:
-                return Response({'error': "Vous n'avez pas accès à cette activité."}, status=403)
-        else:
-            is_selected = ActivitySelection.objects.filter(
-                classe__in=student_classes, 
-                activity=activity, 
-                is_used=True
-            ).exists()
-            if not is_selected:
-                return Response({'error': "Vous n'avez pas accès à cette activité."}, status=403)
+    if not can_view_unpublished(request.user) and not can_student_access_activity(request.user, activity):
+        return Response({"error": "Vous n’avez pas accès à ce quiz."}, status=403)
 
-    # Le sérialiseur fait le travail de transformation en JSON
     serializer = QuizSerializer(activity)
     return Response(serializer.data)
 

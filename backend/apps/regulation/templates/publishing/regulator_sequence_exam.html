@@ -4,19 +4,22 @@
 {% block title %}Examen : {{ sequence.name }}{% endblock %}
 
 {% block content %}
-        <a href="{% url 'regulator_publishing_dashboard' %}?section={{ exam_type }}" class="btn btn-outline-secondary rounded-pill ms-3">
-            <i class="bi bi-arrow-left"></i> Retour
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">{{ sequence.name }}</h1>
+            {% if sequence.creator %}
+                <p class="text-muted mb-0">Proposée par {{ sequence.creator.username }}</p>
+            {% endif %}
+        </div>
+
+        <a href="{% if sequence.status == 'CONTENT_PENDING' %}{% url 'regulator_dashboard' %}?section=contents{% else %}{% url 'regulator_publishing_dashboard' %}?section={{ exam_type|urlencode }}{% endif %}" class="btn btn-outline-secondary rounded-pill">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Retour
         </a>
     </div>
 
-    <div class="row">
-        <!-- COLONNE GAUCHE : LECTURE DU CONTENU -->
-        <div class="col-12 col-lg-8 mb-4">
+    <div class="row g-4 align-items-start">
+        <div class="col-12 col-lg-8">
             <div class="card shadow-sm border-0" style="border-radius: 12px;">
-                <div class="card-header bg-white border-0 pt-4 pb-0">
-                    <h3 class="fw-bold text-dark">{{ sequence.name }}</h3>
-                    <p class="text-muted small">Proposé par : {{ sequence.creator.username }}</p>
-                </div>
                 <div class="card-body">
                     
                     <div class="mb-4">
@@ -92,7 +95,27 @@
                     {% endif %}
 
                     <!-- Actions selon le type -->
-                    {% if exam_type == 'to_publish' %}
+                    {% if sequence.status == 'CONTENT_PENDING' %}
+                        {% if sequence.creator_id == request.user.pk %}
+                            <p class="text-muted">Un autre régulateur doit examiner cette séquence.</p>
+                        {% elif sequence.needs_second_review and sequence.first_regulator_id == request.user.pk %}
+                            <p class="alert alert-info">Second avis demandé. La séquence reste soumise jusqu’à la décision d’un autre régulateur.</p>
+                        {% else %}
+                            <form method="post" action="{% url 'validate_content' sequence.id %}">
+                                {% csrf_token %}
+                                <label for="regulator-comment" class="form-label">Commentaire du régulateur</label>
+                                <textarea id="regulator-comment" name="regulator_comment" class="form-control mb-3" rows="3"></textarea>
+                                <button type="submit" class="btn btn-success rounded-pill w-100">Valider la séquence</button>
+                            </form>
+
+                            {% if not sequence.needs_second_review %}
+                                <form method="post" action="{% url 'validate_content' sequence.id %}" class="mt-2">
+                                    {% csrf_token %}
+                                    <button type="submit" name="request_second_review" value="1" class="btn btn-outline-warning rounded-pill w-100">Demander un second avis</button>
+                                </form>
+                            {% endif %}
+                        {% endif %}
+                    {% elif exam_type == 'to_publish' %}
                         <p class="text-muted small">Cette séquence a été validée par le régulateur. Vous pouvez la publier.</p>
                         <div class="d-grid gap-2">
                             <form method="post" action="{% url 'publish_sequence' sequence.id %}">

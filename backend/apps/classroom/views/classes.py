@@ -17,7 +17,7 @@ from ..enrollment import enroll_student
 from ..forms import AddStudentForm, ImportStudentsCSVForm
 from ..models import Classe, SessionCompletion
 from ..student_import import read_student_workbook
-from ..utils import get_student_global_score
+from ..utils import get_assignable_sequences, get_student_global_score
 
 
 @login_required
@@ -45,30 +45,25 @@ def class_detail(request, class_id, *, manage_sequences=False):
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
     page_name = 'class_sequences' if manage_sequences else 'class_detail'
 
-    if request.method == 'POST':
-        if 'add_sequences' in request.POST:
-            sequence_ids = request.POST.getlist('sequences')
-            if sequence_ids:
-                sequences = Sequence.objects.filter(
-                    id__in=sequence_ids,
-                    status='PUBLISHED',
-                )
-                for sequence in sequences:
-                    classe.sequences.add(sequence)
-                messages.success(
-                    request,
-                    f"{sequences.count()} séquence(s) ajoutée(s) à la classe.",
-                )
+    available_sequences = get_assignable_sequences(request.user).exclude(
+        pk__in=classe.sequences.values_list("pk", flat=True)
+    )
+
+    if request.method == "POST":
+        if "add_sequences" in request.POST:
+            sequence_ids = request.POST.getlist("sequences")
+            sequences = list(available_sequences.filter(pk__in=sequence_ids))
+
+            if sequences:
+                classe.sequences.add(*sequences)
+                messages.success(request, f"{len(sequences)} séquence(s) ajoutée(s) à la classe.")
             else:
-                messages.error(request, "Aucune séquence sélectionnée.")
+                messages.error(request, "Aucune séquence disponible à ajouter parmi la sélection.")
 
         return redirect(page_name, class_id=classe.id)
 
-    assigned_sequences = classe.sequences.select_related('chapter').order_by(
-        'chapter__name', 'chapter_id', 'name', 'id'
-    )
-    available_sequences = Sequence.objects.filter(status='PUBLISHED').exclude(
-        id__in=classe.sequences.all()
+    assigned_sequences = classe.sequences.select_related("chapter").order_by(
+        "chapter__name", "chapter_id", "name", "id"
     )
 
     breadcrumbs = [
@@ -85,8 +80,8 @@ def class_detail(request, class_id, *, manage_sequences=False):
 
     context = {
         'classe': classe,
-        'assigned_sequences': assigned_sequences,
         'available_sequences': available_sequences,
+        'assigned_sequences': assigned_sequences,
         'breadcrumbs': breadcrumbs,
     }
     return render(request, template_name, context)

@@ -209,6 +209,13 @@ def edit_session(request, session_id):
     Display and handle the editing of an existing session.
     """
     session = get_object_or_404(Session, id=session_id, sequence__creator=request.user)
+
+    if session.sequence.status != "DRAFT":
+        messages.error(
+            request,
+            "Une séance peut être modifiée uniquement lorsque la séquence est en cours.",
+        )
+        return redirect("manage_session", session_id=session.pk)
     
     if request.method == 'POST':
         form = SessionForm(request.POST, instance=session)
@@ -245,6 +252,13 @@ def move_session(request, session_id, direction):
     from django.db import transaction
     
     session = get_object_or_404(Session, id=session_id, sequence__creator=request.user)
+
+    if session.sequence.status != "DRAFT":
+        messages.error(
+            request,
+            "Les séances peuvent être déplacées ou supprimées uniquement lorsque la séquence est en cours.",
+        )
+        return redirect("manage_sequence", sequence_id=session.sequence_id)
     
     if direction == 'up':
         neighbor = Session.objects.filter(sequence=session.sequence, order__lt=session.order).order_by('-order').first()
@@ -280,6 +294,14 @@ def delete_session(request, session_id):
     Deletes a session and renumbers the remaining sessions to avoid gaps.
     """
     session = get_object_or_404(Session, id=session_id, sequence__creator=request.user)
+
+    if session.sequence.status != "DRAFT":
+        messages.error(
+            request,
+            "Les séances peuvent être déplacées ou supprimées uniquement lorsque la séquence est en cours.",
+        )
+        return redirect("manage_sequence", sequence_id=session.sequence_id)
+
     sequence = session.sequence
     
     if session.status == 'DRAFT':

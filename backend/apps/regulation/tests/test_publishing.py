@@ -71,7 +71,7 @@ class UnpublishTests(RevisetechTestCase):
         self.login(self.regulator)
         self.client.post(self.url)
         self.sequence.refresh_from_db()
-        self.assertEqual(self.sequence.status, "CONTENT_VALIDATED")
+        self.assertEqual(self.sequence.status, "DRAFT")
 
     def test_student_cannot_unpublish(self):
         """Rapport 2.1 : unpublish_sequence n'a pas de contrôle de rôle."""
@@ -81,7 +81,6 @@ class UnpublishTests(RevisetechTestCase):
         self.assertEqual(self.sequence.status, "PUBLISHED")
         self.assertEqual(response.status_code, 403)
 
-    @expectedFailure
     def test_unpublishing_keeps_teachers_local_activities(self):
         """Rapport 3.6 : la dépublication repasse aussi les activités locales en brouillon."""
         local = Activity.objects.create(

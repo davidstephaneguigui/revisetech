@@ -10,7 +10,7 @@ TRANSITIONS = {
     "validate_content": ({"CONTENT_PENDING"}, "CONTENT_VALIDATED", "Régulateur"),
     "reject_content": ({"CONTENT_PENDING", "PENDING"}, "DRAFT", "Régulateur"),
     "publish": ({"CONTENT_VALIDATED"}, "PUBLISHED", "Régulateur"),
-    "unpublish": ({"PUBLISHED"}, "CONTENT_VALIDATED", "Régulateur"),
+    "unpublish": ({"PUBLISHED"}, "DRAFT", "Régulateur"),
 }
 
 

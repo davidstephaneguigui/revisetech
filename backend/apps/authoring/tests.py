@@ -63,7 +63,7 @@ class SequenceTests(RevisetechTestCase):
 class SessionTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
-        self.sequence = self.make_sequence(status="VALIDATED")
+        self.sequence = self.make_sequence(status="DRAFT")
         self.first = self.make_session(self.sequence, order=1)
         self.second = self.make_session(self.sequence, order=2)
         self.third = self.make_session(self.sequence, order=3)

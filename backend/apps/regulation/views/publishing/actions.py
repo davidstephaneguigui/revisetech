@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -57,20 +58,16 @@ def request_second_review(request, sequence_id):
 @login_required
 @is_regulator
 def unpublish_sequence(request, sequence_id):
+    """
+    Dépublie une séquence en utilisant le workflow centralisé.
+    """
     sequence = get_object_or_404(Sequence, id=sequence_id)
     
-    # 1. La séquence retourne dans la file d'attente de publication
-    sequence.status = 'CONTENT_VALIDATED'
-    sequence.save()
-    
-    # 2. Cascade sur les séances et activités
-    for session in sequence.sessions.all():
-        session.status = 'DRAFT'
-        session.save()
-        for activity in session.activities.all():
-            activity.status = 'DRAFT'
-            activity.save()
-            
-    messages.warning(request, f"La séquence '{sequence.name}' a été dépubliée.")
+    try:
+        # On utilise le workflow (qui vérifie le statut PUBLISHED et enregistre l'historique)
+        workflow.apply(sequence, "unpublish", request.user)
+        messages.warning(request, f"La séquence '{sequence.name}' a été dépubliée et n'est plus visible des élèves.")
+    except (ValueError, PermissionDenied) as e:
+        messages.error(request, str(e))
+        
     return redirect(reverse('regulator_publishing_dashboard') + '?section=published')
-

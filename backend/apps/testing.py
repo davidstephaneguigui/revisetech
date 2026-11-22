@@ -83,7 +83,13 @@ class RevisetechTestCase(TestCase):
         quiz = self.make_quiz(ses, status="PUBLISHED", questions=questions, **kwargs)
         if assign:
             self.classe.sequences.add(seq)
-            ActivitySelection.objects.get_or_create(classe=self.classe, activity=quiz, defaults={'is_used': True})
+            from apps.classroom.models import SessionCompletion
+            SessionCompletion.objects.get_or_create(
+                classe=self.classe, session=ses, defaults={'is_included': True}
+            )
+            ActivitySelection.objects.get_or_create(
+                classe=self.classe, activity=quiz, defaults={'is_used': True}
+            )
         return seq, ses, quiz
 
     def answers(self, quiz, correct=None):

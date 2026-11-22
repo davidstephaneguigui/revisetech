@@ -1,7 +1,8 @@
 from django.db.models import Exists, OuterRef, Q
 
+from apps.classroom.models import ActivitySelection, SessionCompletion
 from apps.learning.models import Result
-from apps.pedagogy.models import Sequence, Session
+from apps.pedagogy.models import Sequence
 
 
 def get_student_global_score(student):
@@ -85,62 +86,62 @@ def get_assignable_sequences(teacher):
     )
 
 
+def can_student_access_sequence(student, sequence):
+    """
+    Vérifie si un élève peut accéder à une séquence.
+    """
+    assigned_classes = student.student_classes.filter(sequences=sequence)
+    if not assigned_classes.exists():
+        return False
+    if sequence.status == "PUBLISHED":
+        return True
+    if sequence.status == "CONTENT_PENDING":
+        return assigned_classes.filter(main_teacher_id=sequence.creator_id).exists()
+    return False
+
+
 def get_sequences_available_to_student(student):
-    """Return sequences assigned to the student through an eligible class."""
+    """Retourne toutes les séquences accessibles par l'élève."""
     assigned_classes = student.student_classes.filter(sequences=OuterRef("pk"))
-    classes_taught_by_creator = assigned_classes.filter(
-        main_teacher_id=OuterRef("creator_id")
-    )
+    classes_taught_by_creator = assigned_classes.filter(main_teacher_id=OuterRef("creator_id"))
 
     return Sequence.objects.filter(
-        (
-            (
-                Q(status="PUBLISHED")
-                | Q(status="CONTENT_VALIDATED", needs_second_review=False)
-            )
-            & Exists(assigned_classes)
-        )
+        (Q(status="PUBLISHED") & Exists(assigned_classes))
         | (Q(status="CONTENT_PENDING") & Exists(classes_taught_by_creator))
-    )
+    ).distinct()
 
 
 def can_student_access_activity(student, activity):
-    """Check that the activity is available through one of the student's classes."""
-    eligible_classes = student.student_classes.all()
+    """
+    Vérifie si un élève peut accéder à une activité :
+    - L'activité doit être sélectionnée (is_used=True) ou locale à la classe.
+    - La séquence doit être accessible.
+    - La séance doit être incluse (is_included=True) pour une classe de l'élève.
+    """
+    student_classes = student.student_classes.all()
 
+    # 1. Vérifier que l'activité est disponible
     if activity.is_local:
-        eligible_classes = eligible_classes.filter(pk=activity.classe_id)
+        if not student_classes.filter(pk=activity.classe_id).exists():
+            return False
     else:
-        eligible_classes = eligible_classes.filter(
-            selected_activities__activity=activity,
-            selected_activities__is_used=True,
-        )
+        if not ActivitySelection.objects.filter(
+            classe__in=student_classes,
+            activity=activity,
+            is_used=True
+        ).exists():
+            return False
 
-    assigned_classes = eligible_classes.filter(sequences=OuterRef("sequence_id"))
-    classes_taught_by_creator = assigned_classes.filter(
-        main_teacher_id=OuterRef("sequence__creator_id")
-    )
-
-    sessions = Session.objects.filter(activities=activity)
-
-    if activity.status == "PUBLISHED" and sessions.filter(
-        status="PUBLISHED",
-        sequence__status="PUBLISHED",
-    ).filter(Exists(assigned_classes)).exists():
+    # 2. Vérifier que l'activité est dans une séance incluse et une séquence accessible
+    for session in activity.sessions.all():
+        if not can_student_access_sequence(student, session.sequence):
+            continue
+        if not SessionCompletion.objects.filter(
+            classe__in=student_classes,
+            session=session,
+            is_included=True
+        ).exists():
+            continue
         return True
 
-    return (
-        activity.status in ("DRAFT", "PUBLISHED")
-        and sessions.filter(status__in=("DRAFT", "PUBLISHED"))
-        .filter(
-            (
-                Q(sequence__status="CONTENT_VALIDATED", sequence__needs_second_review=False)
-                & Exists(assigned_classes)
-            )
-            | (
-                Q(sequence__status="CONTENT_PENDING")
-                & Exists(classes_taught_by_creator)
-            )
-        )
-        .exists()
-    )
+    return False

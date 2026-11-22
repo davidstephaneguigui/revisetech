@@ -30,7 +30,7 @@ __pycache__/
 *$py.class
 
 # Base de données locale
-db.sqlite3
+#db.sqlite3
 
 # Variables d'environnement
 .env

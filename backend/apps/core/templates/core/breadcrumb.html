@@ -1,9 +1,9 @@
 {% if breadcrumbs %}
-    {% if breadcrumbs|length != 1 or breadcrumbs.0.label != "Mon Atelier" %}
+    {% if breadcrumbs|length != 1 or breadcrumbs.0.label != "Mon Atelier" or request.resolver_match.url_name == "designer_dashboard" %}
         <nav aria-label="Fil d’Ariane" class="mb-4">
             <ol class="breadcrumb bg-white p-3 rounded shadow-sm border-0" style="border-radius: 12px;">
                 {% for step in breadcrumbs %}
-                    {% if step.label != "Mon Atelier" %}
+                    {% if step.label != "Mon Atelier" or request.resolver_match.url_name == "designer_dashboard" %}
                         {% if step.url %}
                             <li class="breadcrumb-item">
                                 <a

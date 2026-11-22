@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -15,6 +16,9 @@ from ..models import ActivityProposal
 def designer_dashboard(request):
     open_status = request.GET.get('status', '')
     
+    if open_status == "INTENTIONS" and request.method in ("GET", "HEAD"):
+        return redirect("designer_dashboard")
+
     if request.method == 'POST':
         form = SequenceForm(request.POST)
         form.fields['chapter'].queryset = Chapter.objects.all()
@@ -43,71 +47,61 @@ def designer_dashboard(request):
     if selected_statuses:
         sequences = sequences.filter(status__in=selected_statuses)
 
-    chapter_tabs = []
-    for chapter in chapters:
-        chapter_sequences = list(sequences.filter(chapter=chapter))
+    if is_regulator:
+        sequence_sections = [
+            {"key": "all", "title": "Toutes les séquences", "chapters": []},
+        ]
+    else:
+        sequence_sections = [
+            {"key": "mine", "title": "Mes séquences", "chapters": []},
+            {
+                "key": "others",
+                "title": "Séquences des autres concepteurs",
+                "chapters": [],
+            },
+        ]
+
+    show_all_chapters = is_regulator or request.GET.get("chapters") == "all"
+    visible_chapters = chapters
+
+    if not show_all_chapters:
+        visible_chapters = chapters.filter(
+            sequences__creator=request.user,
+        ).distinct()
+
+    for chapter in visible_chapters:
+        chapter_sequences = list(sequences.filter(chapter_id=chapter.pk))
+
         if open_status and not chapter_sequences:
             continue
 
-        if is_regulator:
-            sections = [
-                {
-                    "key": "all",
-                    "title": "Toutes les séquences",
-                    "sequences": chapter_sequences,
-                },
-            ]
-        else:
-            sections = [
-                {
-                    "key": "mine",
-                    "title": "Mes séquences",
-                    "sequences": [
-                        seq for seq in chapter_sequences
-                        if seq.creator_id == request.user.pk
-                    ],
-                },
-                {
-                    "key": "others",
-                    "title": "Séquences des autres concepteurs",
-                    "sequences": [
-                        seq for seq in chapter_sequences
-                        if seq.creator_id != request.user.pk
-                    ],
-                },
-            ]
+        for section in sequence_sections:
+            if section["key"] == "all":
+                visible_sequences = chapter_sequences
+            elif section["key"] == "mine":
+                visible_sequences = [
+                    sequence for sequence in chapter_sequences
+                    if sequence.creator_id == request.user.pk
+                ]
+            else:
+                visible_sequences = [
+                    sequence for sequence in chapter_sequences
+                    if sequence.creator_id != request.user.pk
+                ]
 
-        chapter_tabs.append({"chapter": chapter, "sections": sections})
+            section["chapters"].append({
+                "chapter": chapter,
+                "sequences": visible_sequences,
+            })
 
-    # Construction du fil d'Ariane dynamique selon le statut
-    status_labels = {
-        'INTENTIONS': 'Intentions',
-        'IN_PROGRESS': 'En cours',
-        'VALIDATED': 'Validées',
-        'PUBLISHED': 'Publiées',
-    }
-    
-    current_status_label = status_labels.get(open_status, 'Mon Atelier')
-    
     breadcrumbs = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Mon Atelier", "url": None},
     ]
 
-    if len(chapter_tabs) == 1:
-        breadcrumbs.extend([
-            {"label": "Mon Atelier", "url": reverse("designer_dashboard")},
-            {"label": chapter_tabs[0]["chapter"].name, "url": None},
-        ])
-    elif open_status:
-        breadcrumbs.extend([
-            {"label": "Mon Atelier", "url": reverse("designer_dashboard")},
-            {"label": current_status_label, "url": None},
-        ])
-    else:
-        breadcrumbs.append({"label": "Mon Atelier", "url": None})
-
     context = {
-        'chapter_tabs': chapter_tabs,
+        "sequence_sections": sequence_sections,
+        "show_all_chapters": show_all_chapters,        
         'is_regulator': is_regulator,
         'form': form,
         'chapters': Chapter.objects.all(),
@@ -118,3 +112,26 @@ def designer_dashboard(request):
     
     return render(request, 'authoring/designer_home.html', context)
 
+
+@is_designer
+def designer_sequence_statistics(request):
+    """Show aggregate quiz statistics for the designer's published sequences."""
+    shared_quizzes = Q(
+        sessions__activities__activity_type="QUIZ",
+        sessions__activities__status="PUBLISHED",
+        sessions__activities__is_local=False,
+    )
+    sequences = (
+        Sequence.objects.filter(creator=request.user, status="PUBLISHED")
+        .select_related("chapter")
+        .annotate(
+            quiz_submissions=Count(
+                "sessions__activities__results", filter=shared_quizzes, distinct=True
+            ),
+            active_students=Count(
+                "sessions__activities__results__student", filter=shared_quizzes, distinct=True
+            ),
+        )
+        .order_by("name", "pk")
+    )
+    return render(request, "authoring/sequence_statistics.html", {"sequences": sequences})

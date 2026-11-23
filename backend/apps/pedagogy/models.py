@@ -202,7 +202,13 @@ class Activity(models.Model):
     title = models.CharField(max_length=200, verbose_name="Titre de l'activité")
     activity_type = models.CharField(max_length=20, choices=ACTIVITY_TYPES, verbose_name="Type d'activité")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='DRAFT', verbose_name="Statut")
-    sessions = models.ManyToManyField(Session, related_name="activities", blank=True, verbose_name="Séances associées")
+    sessions = models.ManyToManyField(
+        Session,
+        through="SessionActivity",
+        related_name="activities",
+        blank=True,
+        verbose_name="Séances associées",
+    )
     
     content = models.TextField(blank=True, null=True, verbose_name="Contenu textuel (Cours, consignes)")
     external_url = models.URLField(blank=True, null=True, verbose_name="Lien externe (Vidéo, simulateur...)")
@@ -218,6 +224,50 @@ class Activity(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.get_activity_type_display()})"
+
+
+class SessionActivity(models.Model):
+    """Lien entre une séance et une activité, avec sa validation.
+
+    Une activité peut appartenir à plusieurs séances : la validation d'une
+    activité se décide donc séance par séance, pas sur l'activité elle-même.
+    """
+
+    session = models.ForeignKey(
+        Session,
+        on_delete=models.CASCADE,
+        related_name="session_activities",
+        verbose_name="Séance",
+    )
+    activity = models.ForeignKey(
+        Activity,
+        on_delete=models.CASCADE,
+        related_name="session_activities",
+        verbose_name="Activité",
+    )
+    is_validated = models.BooleanField(default=False, verbose_name="Activité validée")
+    validated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="validated_session_activities",
+        verbose_name="Validée par",
+    )
+    validated_at = models.DateTimeField(null=True, blank=True, verbose_name="Validée le")
+
+    class Meta:
+        verbose_name = "Activité de séance"
+        verbose_name_plural = "Activités de séance"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session", "activity"],
+                name="unique_activity_per_session",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.session} — {self.activity}"
 
 
 class SessionPhase(models.Model):

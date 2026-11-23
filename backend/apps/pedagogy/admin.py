@@ -1,6 +1,15 @@
 from django.contrib import admin
 
-from .models import Activity, Chapter, Choice, Matiere, Question, Sequence, Session
+from .models import (
+    Activity,
+    Chapter,
+    Choice,
+    Matiere,
+    Question,
+    Sequence,
+    Session,
+    SessionActivity,
+)
 
 
 @admin.register(Matiere)
@@ -23,11 +32,16 @@ class SessionAdmin(admin.ModelAdmin):
     list_display = ('name', 'sequence', 'status')
     list_filter = ('status',)
 
+class SessionActivityInline(admin.TabularInline):
+    model = SessionActivity
+    extra = 0
+
+
 @admin.register(Activity)
 class ActivityAdmin(admin.ModelAdmin):
     list_display = ('title', 'activity_type', 'status')
     list_filter = ('activity_type', 'status')
-    filter_horizontal = ('sessions',)
+    inlines = (SessionActivityInline,)
 
 @admin.register(Question)
 class QuestionAdmin(admin.ModelAdmin):

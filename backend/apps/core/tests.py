@@ -1,11 +1,18 @@
 """Accueil commun, aide, statistiques générales et réglages de sécurité."""
 
+import json
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import expectedFailure
 
 from django.conf import settings
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import SimpleTestCase
 from django.urls import reverse
 
+from apps.classroom.models import SessionCompletion
 from apps.learning.models import Result
 from apps.testing import RevisetechTestCase
 
@@ -77,6 +84,70 @@ class GlobalStatisticsTests(RevisetechTestCase):
                 self.login(user)
                 response = self.client.get(reverse("apprenticeship_stats"))
                 self.assertNotEqual(response.status_code, 200)
+
+
+class VisibilitySnapshotTests(RevisetechTestCase):
+    def make_snapshot(self, directory):
+        path = Path(directory) / "reference.json"
+        call_command("visibility_snapshot", "--output", str(path), stdout=StringIO())
+        return path, json.loads(path.read_text(encoding="utf-8"))
+
+    def test_snapshot_records_sequences_activities_and_access(self):
+        """La photo contient la liste, les activités par séquence et le guichet."""
+        sequence, _, quiz = self.make_published_quiz()
+
+        with TemporaryDirectory() as directory:
+            _, snapshot = self.make_snapshot(directory)
+
+        student = snapshot["student"]
+        self.assertEqual(snapshot["schema"], 1)
+        self.assertEqual(snapshot["personas"]["student"], self.student.pk)
+        self.assertEqual(student["sequences"], [sequence.id])
+        self.assertEqual(student["activities"], {str(sequence.id): [quiz.id]})
+        self.assertTrue(student["access"][str(quiz.id)])
+        self.assertEqual(student["progression"]["total_sequences"], 1)
+
+    def test_compare_succeeds_when_nothing_changed(self):
+        """Relancer la comparaison sur sa propre photo ne signale rien."""
+        self.make_published_quiz()
+
+        with TemporaryDirectory() as directory:
+            path, _ = self.make_snapshot(directory)
+            stdout = StringIO()
+            call_command("visibility_snapshot", "--compare", str(path), stdout=stdout)
+
+        self.assertIn("Visibilité identique", stdout.getvalue())
+
+    def test_compare_fails_when_an_activity_disappears(self):
+        """Retirer une séance du programme fait échouer la comparaison."""
+        _, session, _ = self.make_published_quiz()
+
+        with TemporaryDirectory() as directory:
+            path, _ = self.make_snapshot(directory)
+            SessionCompletion.objects.filter(
+                classe=self.classe, session=session
+            ).update(is_included=False)
+
+            with self.assertRaises(CommandError) as caught:
+                call_command(
+                    "visibility_snapshot",
+                    "--compare",
+                    str(path),
+                    stdout=StringIO(),
+                    stderr=StringIO(),
+                )
+
+        self.assertIn("La visibilité a changé", str(caught.exception))
+
+    def test_default_persona_is_the_student_with_the_most_results(self):
+        """Sans --student, on choisit l'élève au parcours le plus riche."""
+        _, _, quiz = self.make_published_quiz()
+        Result.objects.create(student=self.outsider, activity=quiz, score=1, max_score=1)
+
+        with TemporaryDirectory() as directory:
+            path, snapshot = self.make_snapshot(directory)
+
+        self.assertEqual(snapshot["personas"]["student"], self.outsider.pk)
 
 
 class SettingsTests(SimpleTestCase):

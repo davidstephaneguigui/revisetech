@@ -19,10 +19,10 @@ class RejectionTests(RevisetechTestCase):
         self.assertEqual(self.sequence.status, "SOUMISE")
         self.assertEqual(ReviewAction.objects.count(), 0)
 
-    def test_rejection_sends_back_to_work_and_is_logged(self):
+    def test_rejection_archives_the_sequence_and_is_logged(self):
         self.client.post(self.url, JUSTIFICATION)
         self.sequence.refresh_from_db()
-        self.assertEqual(self.sequence.status, "EN_COURS")
+        self.assertEqual(self.sequence.status, "ARCHIVEE")
         action = ReviewAction.objects.get()
         self.assertEqual(action.action_type, "REJECT_CONTENT")
         self.assertEqual(action.user, self.regulator2)

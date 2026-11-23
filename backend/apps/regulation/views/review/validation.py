@@ -128,16 +128,6 @@ def validate_content(request, sequence_id):
             messages.error(request, "Un autre régulateur doit donner le second avis.")
             return redirect(reverse("regulator_dashboard") + "?section=contents")
 
-        if "request_second_review" in request.POST:
-            if sequence.needs_second_review:
-                messages.info(request, "Un second avis est déjà demandé pour cette séquence.")
-            else:
-                sequence.first_regulator = request.user
-                sequence.needs_second_review = True
-                sequence.save(update_fields=["first_regulator", "needs_second_review"])
-                messages.success(request, "Second avis demandé. La séquence reste soumise.")
-            return redirect(reverse("regulator_dashboard") + "?section=contents")
-
         try:
             # --- HISTORIQUE 2.1 : On utilise le workflow centralisé ---
             request_comment = (sequence.regulator_comment or "").strip()

@@ -5,15 +5,29 @@ from apps.regulation.models import ReviewAction
 
 # Dictionnaire des transitions autorisées
 # Format : "action": (statuts_de_depart, statut_d_arrivee, role_requis)
-# Lot 1 : traduction littérale des anciens codes vers les quatre états.
-# La réécriture complète de cette table est le lot 2.
+# Un role_requis a None designe une action automatique, sans utilisateur.
 TRANSITIONS = {
     "submit_content": ({"EN_COURS"}, "SOUMISE", "Concepteur"),
+    "cancel_submission": ({"SOUMISE"}, "EN_COURS", "Concepteur"),
+    "request_second_review": ({"SOUMISE"}, "SOUMISE", "Régulateur"),
     "validate_content": ({"SOUMISE"}, "VALIDEE", "Régulateur"),
-    "reject_content": ({"SOUMISE", "EN_COURS"}, "EN_COURS", "Régulateur"),
-    "publish": ({"VALIDEE"}, "VALIDEE", "Régulateur"),
-    "unpublish": ({"VALIDEE"}, "EN_COURS", "Régulateur"),
+    "reject_content": ({"SOUMISE"}, "ARCHIVEE", "Régulateur"),
+    "invalidate_content": ({"VALIDEE"}, "EN_COURS", "Régulateur"),
+    "abandon": ({"VALIDEE"}, "ARCHIVEE", "Régulateur"),
+    "auto_archive": ({"SOUMISE"}, "ARCHIVEE", None),
 }
+
+
+def refresh_chapter_status(chapter):
+    """Un chapitre est visible dès qu'il contient une séquence validée.
+
+    Il n'y a plus d'étape de publication : la validation d'une séquence la
+    rend prescriptible, donc son chapitre doit être visible des élèves.
+    """
+    target = "PUBLISHED" if chapter.sequences.filter(status="VALIDEE").exists() else "DRAFT"
+    if chapter.status != target:
+        chapter.status = target
+        chapter.save(update_fields=["status"])
 
 
 def has_content_in_every_session(sequence):
@@ -34,11 +48,13 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
     sources, target, required_role = TRANSITIONS[action]
 
     # 1. Vérification du rôle (en tenant compte de la hiérarchie)
+    # Une action automatique n'a pas de rôle : sa ligne vaut None.
     from apps.accounts.decorators import get_user_roles
-    
-    user_roles = get_user_roles(user)
-    if required_role not in user_roles:
-        raise PermissionDenied(_("You do not have the required role for this action."))
+
+    if required_role is not None:
+        user_roles = get_user_roles(user)
+        if required_role not in user_roles:
+            raise PermissionDenied(_("You do not have the required role for this action."))
 
     # 2. Vérification du statut actuel
     if sequence.status not in sources:
@@ -59,7 +75,10 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
         sequence.regulator_comment = comment
     sequence.save()
 
-    # 4. Cascade sur les séances et activités
+    # 4. Le chapitre suit l'état de ses séquences
+    refresh_chapter_status(sequence.chapter)
+
+    # 5. Cascade sur les séances et activités
     if action == "publish":
         for session in sequence.sessions.all():
             session.status = 'PUBLISHED'
@@ -77,7 +96,7 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
                     activity.status = 'DRAFT'
                     activity.save()
 
-    # 5. Enregistrement de l'historique
+    # 6. Enregistrement de l'historique
     ReviewAction.objects.create(
         sequence=sequence, 
         user=user, 

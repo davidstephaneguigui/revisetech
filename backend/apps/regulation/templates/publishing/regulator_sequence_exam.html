@@ -109,83 +109,47 @@
                             </form>
 
                             {% if not sequence.needs_second_review %}
-                                <form method="post" action="{% url 'validate_content' sequence.id %}" class="mt-2">
+                                <form method="post" action="{% url 'request_second_review' sequence.id %}" class="mt-2">
                                     {% csrf_token %}
-                                    <button type="submit" name="request_second_review" value="1" class="btn btn-outline-warning rounded-pill w-100">Demander un second avis</button>
+                                    <button type="submit" class="btn btn-outline-warning rounded-pill w-100">Demander un second avis</button>
                                 </form>
                             {% endif %}
                         {% endif %}
-                    {% elif exam_type == 'to_publish' %}
-                        <p class="text-muted small">Cette séquence a été validée par le régulateur. Vous pouvez la publier.</p>
-                        <div class="d-grid gap-2">
-                            <form method="post" action="{% url 'publish_sequence' sequence.id %}">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-success rounded-pill w-100" onclick="return confirm('Êtes-vous sûr de vouloir publier cette séquence ?');">
-                                    <i class="bi bi-rocket-takeoff"></i> Publier la séquence
-                                </button>
-                            </form>
-                            <button type="button" class="btn btn-outline-warning rounded-pill w-100" data-bs-toggle="modal" data-bs-target="#secondReviewModal">
-                                <i class="bi bi-eye"></i> Demander un second avis
-                            </button>
-                        </div>
-
                     {% elif exam_type == 'second_review' %}
                         <div class="alert alert-info">
                             En attente du second avis d'un autre régulateur.
                         </div>
 
-                    {% elif exam_type == 'published' %}
+                    {% else %}
                         <div class="alert alert-success text-center">
                             <i class="bi bi-check-circle-fill fs-3 d-block mb-2"></i>
-                            Cette séquence est déjà publiée.
+                            Séquence validée : les classes auxquelles elle est affectée y ont accès.
                         </div>
-                        <div class="d-grid gap-2">
-                            <a href="{% url 'sequence_stats' sequence.id %}" class="btn btn-outline-primary rounded-pill">
-                                <i class="bi bi-bar-chart"></i> Voir les statistiques
-                            </a>
-                            <form method="post" action="{% url 'unpublish_sequence' sequence.id %}">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-outline-danger rounded-pill w-100" onclick="return confirm('Êtes-vous sûr de vouloir dépublier cette séquence ? Les élèves n\'y auront plus accès.');">
-                                    <i class="bi bi-eye-slash"></i> Dépublier la séquence
-                                </button>
-                            </form>
-                        </div>
+                        <a href="{% url 'sequence_stats' sequence.id %}" class="btn btn-outline-primary rounded-pill w-100 mb-3">
+                            <i class="bi bi-bar-chart"></i> Voir les statistiques
+                        </a>
+                        <form method="post" action="{% url 'invalidate_sequence' sequence.id %}">
+                            {% csrf_token %}
+                            <div class="mb-2">
+                                <label class="form-label fw-bold" for="reason">Motif</label>
+                                <select name="reason" id="reason" class="form-select">
+                                    <option value="ERROR">Erreur dans le contenu</option>
+                                    <option value="NOT_RELEVANT">Non pertinente</option>
+                                    <option value="ALREADY_DONE">Déjà réalisée</option>
+                                    <option value="OTHER">Autre</option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label fw-bold" for="comment">Points à reprendre</label>
+                                <textarea name="comment" id="comment" class="form-control" rows="3" required></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-outline-danger rounded-pill w-100" onclick="return confirm('Dévalider cette séquence ? Les élèves n\'y auront plus accès.');">
+                                <i class="bi bi-arrow-counterclockwise"></i> Dévalider pour retravailler
+                            </button>
+                        </form>
                     {% endif %}
 
                 </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modale pour demander un second avis -->
-    <div class="modal fade" id="secondReviewModal" tabindex="-1" aria-labelledby="secondReviewModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 16px;">
-                <form method="post" action="{% url 'request_second_review' sequence.id %}">
-                    {% csrf_token %}
-                    <div class="modal-header border-0">
-                        <h5 class="modal-title fw-bold" id="secondReviewModalLabel">Demander un second avis</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="alert alert-info">
-                            La demande sera envoyée à un autre régulateur. Le premier régulateur ({{ sequence.first_regulator.username|default:"Inconnu" }}) ne recevra pas la demande.
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Choisir le régulateur</label>
-                            <select name="regulator_id" class="form-select" required>
-                                <option value="">-- Sélectionnez un régulateur --</option>
-                                {% for ref in available_regulators %}
-                                    <option value="{{ ref.id }}">{{ ref.username }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                    </div>
-                    <div class="modal-footer border-0">
-                        <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Annuler</button>
-                        <button type="submit" class="btn btn-warning rounded-pill px-4">Envoyer la demande</button>
-                    </div>
-                </form>
             </div>
         </div>
     </div>

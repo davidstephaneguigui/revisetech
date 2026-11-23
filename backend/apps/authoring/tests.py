@@ -29,7 +29,7 @@ class SequenceTests(RevisetechTestCase):
         )
         sequence = Sequence.objects.get(name="Codage")
         self.assertEqual(sequence.creator, self.designer)
-        self.assertEqual(sequence.status, "DRAFT")
+        self.assertEqual(sequence.status, "EN_COURS")
 
     def test_designer_cannot_open_someone_elses_sequence(self):
         sequence = self.make_sequence(creator=self.other_designer)
@@ -44,7 +44,7 @@ class SequenceTests(RevisetechTestCase):
             reverse("manage_sequence", args=[sequence.id]), {**INTENTION, "save_intention": "1"}
         )
         sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "DRAFT")
+        self.assertEqual(sequence.status, "EN_COURS")
         self.assertEqual(sequence.tags, "binaire, logique")
 
     def test_draft_sequence_can_be_deleted(self):
@@ -54,7 +54,7 @@ class SequenceTests(RevisetechTestCase):
         self.assertFalse(Sequence.objects.filter(id=sequence.id).exists())
 
     def test_sequence_under_review_cannot_be_deleted(self):
-        sequence = self.make_sequence(status="CONTENT_PENDING")
+        sequence = self.make_sequence(status="SOUMISE")
         self.login(self.designer)
         self.client.post(reverse("delete_sequence", args=[sequence.id]))
         self.assertTrue(Sequence.objects.filter(id=sequence.id).exists())
@@ -63,7 +63,7 @@ class SequenceTests(RevisetechTestCase):
 class SessionTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
-        self.sequence = self.make_sequence(status="DRAFT")
+        self.sequence = self.make_sequence(status="EN_COURS")
         self.first = self.make_session(self.sequence, order=1)
         self.second = self.make_session(self.sequence, order=2)
         self.third = self.make_session(self.sequence, order=3)
@@ -106,7 +106,7 @@ class SessionTests(RevisetechTestCase):
 class ActivityAndQuizTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
-        self.sequence = self.make_sequence(status="VALIDATED")
+        self.sequence = self.make_sequence(status="EN_COURS")
         self.session = self.make_session(self.sequence)
         self.login(self.designer)
 

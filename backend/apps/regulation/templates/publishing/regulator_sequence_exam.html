@@ -12,7 +12,7 @@
             {% endif %}
         </div>
 
-        <a href="{% if sequence.status == 'CONTENT_PENDING' %}{% url 'regulator_dashboard' %}?section=contents{% else %}{% url 'regulator_publishing_dashboard' %}?section={{ exam_type|urlencode }}{% endif %}" class="btn btn-outline-secondary rounded-pill">
+        <a href="{% if sequence.status == 'SOUMISE' %}{% url 'regulator_dashboard' %}?section=contents{% else %}{% url 'regulator_publishing_dashboard' %}?section={{ exam_type|urlencode }}{% endif %}" class="btn btn-outline-secondary rounded-pill">
             <i class="bi bi-arrow-left" aria-hidden="true"></i> Retour
         </a>
     </div>
@@ -95,7 +95,7 @@
                     {% endif %}
 
                     <!-- Actions selon le type -->
-                    {% if sequence.status == 'CONTENT_PENDING' %}
+                    {% if sequence.status == 'SOUMISE' %}
                         {% if sequence.creator_id == request.user.pk %}
                             <p class="text-muted">Un autre régulateur doit examiner cette séquence.</p>
                         {% elif sequence.needs_second_review and sequence.first_regulator_id == request.user.pk %}

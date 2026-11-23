@@ -66,8 +66,8 @@ class ClassTests(RevisetechTestCase):
         self.assertEqual(self.client.get(url).status_code, 403)
         self.assertEqual(self.client.post(url).status_code, 403)
 
-    def test_teacher_assigns_a_published_sequence_to_the_class(self):
-        sequence = self.make_sequence(status="PUBLISHED")
+    def test_teacher_assigns_a_validated_sequence_to_the_class(self):
+        sequence = self.make_sequence(status="VALIDEE")
         self.login(self.teacher)
         self.client.post(
             reverse("class_detail", args=[self.classe.id]),
@@ -77,7 +77,7 @@ class ClassTests(RevisetechTestCase):
 
     def test_sequence_assigned_from_class_management_appears_in_student_api(self):
         """Verify that teachers can assign a sequence from the class page for students."""
-        sequence = self.make_sequence(status="PUBLISHED")
+        sequence = self.make_sequence(status="VALIDEE")
         hub_url = reverse("class_detail", args=[self.classe.id])
         sequences_url = reverse("class_sequences", args=[self.classe.id])
         self.login(self.teacher)
@@ -97,8 +97,8 @@ class ClassTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual([entry["id"] for entry in response.json()], [sequence.id])
 
-    def test_teacher_cannot_assign_an_unpublished_sequence(self):
-        sequence = self.make_sequence(status="DRAFT")
+    def test_teacher_cannot_assign_an_unvalidated_sequence(self):
+        sequence = self.make_sequence(status="EN_COURS")
         self.login(self.teacher)
         self.client.post(
             reverse("class_detail", args=[self.classe.id]),

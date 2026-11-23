@@ -18,21 +18,19 @@ def dashboard_home(request):
     # 1. Concepteur
     if user.groups.filter(name='Concepteur').exists():
         context['role'] = 'Concepteur'
-        # Intentions = Brouillons (DRAFT) + Soumises (PENDING)
-        context['intentions_count'] = Sequence.objects.filter(creator=user, status__in=['DRAFT', 'PENDING']).count()
-        # En cours = Validées (VALIDATED) + Contenu en attente (CONTENT_PENDING)
-        context['in_progress_count'] = Sequence.objects.filter(creator=user, status__in=['VALIDATED', 'CONTENT_PENDING']).count()
-        # Validées = Contenu validé, prêtes à publier
-        context['validated_count'] = Sequence.objects.filter(creator=user, status='CONTENT_VALIDATED').count()
-        # Publiées
-        context['published_count'] = Sequence.objects.filter(creator=user, status='PUBLISHED').count()
+        # Les quatre anciennes catégories se replient sur les quatre états :
+        # les compteurs seront redéfinis au lot 4.
+        context['intentions_count'] = Sequence.objects.filter(creator=user, status='EN_COURS').count()
+        context['in_progress_count'] = Sequence.objects.filter(creator=user, status='SOUMISE').count()
+        context['validated_count'] = Sequence.objects.filter(creator=user, status='VALIDEE').count()
+        context['published_count'] = Sequence.objects.filter(creator=user, status='VALIDEE').count()
 
     # 2. Régulateur
     elif user.groups.filter(name='Régulateur').exists():
         context['role'] = 'Régulateur'
-        context['pending_intentions'] = Sequence.objects.filter(status='PENDING').count()
-        context['pending_contents'] = Sequence.objects.filter(status='CONTENT_PENDING').count()
-        context['published'] = Sequence.objects.filter(status='PUBLISHED').count()
+        context['pending_intentions'] = Sequence.objects.filter(status='EN_COURS').count()
+        context['pending_contents'] = Sequence.objects.filter(status='SOUMISE').count()
+        context['published'] = Sequence.objects.filter(status='VALIDEE').count()
 
     # 3. Enseignant
     elif user.groups.filter(name='Enseignant').exists():
@@ -116,7 +114,7 @@ def apprenticeship_stats(request):
         global_average = 0
 
     # 4. Statistiques générales (déjà présentes)
-    total_sequences = Sequence.objects.filter(status='PUBLISHED').count()
+    total_sequences = Sequence.objects.filter(status='VALIDEE').count()
     total_chapters = Chapter.objects.count()
 
     breadcrumbs = [

@@ -20,7 +20,7 @@ def session_detail_construction_guide(request, session_id):
     """Import an ordered outline and its draft activities into a session."""
     editable_sequences = Sequence.objects.filter(
         creator=request.user,
-        status__in=["DRAFT", "VALIDATED"],
+        status__in=["EN_COURS"],
     )
     session = get_object_or_404(
         Session,
@@ -210,7 +210,7 @@ def edit_session(request, session_id):
     """
     session = get_object_or_404(Session, id=session_id, sequence__creator=request.user)
 
-    if session.sequence.status != "DRAFT":
+    if session.sequence.status != "EN_COURS":
         messages.error(
             request,
             "Une séance peut être modifiée uniquement lorsque la séquence est en cours.",
@@ -253,7 +253,7 @@ def move_session(request, session_id, direction):
     
     session = get_object_or_404(Session, id=session_id, sequence__creator=request.user)
 
-    if session.sequence.status != "DRAFT":
+    if session.sequence.status != "EN_COURS":
         messages.error(
             request,
             "Les séances peuvent être déplacées ou supprimées uniquement lorsque la séquence est en cours.",
@@ -295,7 +295,7 @@ def delete_session(request, session_id):
     """
     session = get_object_or_404(Session, id=session_id, sequence__creator=request.user)
 
-    if session.sequence.status != "DRAFT":
+    if session.sequence.status != "EN_COURS":
         messages.error(
             request,
             "Les séances peuvent être déplacées ou supprimées uniquement lorsque la séquence est en cours.",

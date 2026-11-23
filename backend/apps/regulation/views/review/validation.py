@@ -19,12 +19,12 @@ def validate_sequence(request, sequence_id):
     """Approve a sequence's intention while preserving its existing sessions."""
     sequence = get_object_or_404(Sequence, id=sequence_id)
 
-    if sequence.status == "PENDING":
+    if sequence.status == "EN_COURS":
         comment = request.POST.get("regulator_comment", "")
         if comment:
             sequence.regulator_comment = comment
 
-        sequence.status = "VALIDATED"
+        sequence.status = "EN_COURS"
         sequence.needs_second_review = False
         sequence.save()
 
@@ -73,7 +73,7 @@ def invalidate_sequence(request, sequence_id):
     sequence = get_object_or_404(Sequence, id=sequence_id)
     
     # On vérifie d'abord si le statut permet l'annulation
-    if sequence.status not in ['VALIDATED', 'CONTENT_PENDING', 'CONTENT_VALIDATED']:
+    if sequence.status not in ['EN_COURS', 'SOUMISE', 'VALIDEE']:
         messages.error(request, "Cette action n'est pas autorisée pour cette séquence.")
         return redirect('regulator_dashboard')
 
@@ -84,14 +84,14 @@ def invalidate_sequence(request, sequence_id):
         action.user = request.user
         
         # Case 1: Cancelling intention validation
-        if sequence.status == 'VALIDATED':
+        if sequence.status == 'EN_COURS':
             action.action_type = 'INVALIDATE_INTENT'
-            sequence.status = 'DRAFT'
+            sequence.status = 'EN_COURS'
             
         # Case 2: Cancelling content validation
-        elif sequence.status in ['CONTENT_PENDING', 'CONTENT_VALIDATED']:
+        elif sequence.status in ['SOUMISE', 'VALIDEE']:
             action.action_type = 'INVALIDATE_CONTENT'
-            sequence.status = 'VALIDATED'
+            sequence.status = 'EN_COURS'
             
         action.save()
         sequence.save()
@@ -118,7 +118,7 @@ def validate_content(request, sequence_id):
     comment = request.POST.get('regulator_comment', '')
     
     # Case 1: First validation of the content
-    if sequence.status == 'CONTENT_PENDING':
+    if sequence.status == 'SOUMISE':
         # --- SÉCURITÉ 3.3 : Interdire de valider sa propre séquence ---
         if sequence.creator == request.user:
             messages.error(request, "Vous ne pouvez pas valider votre propre séquence. Un autre régulateur doit intervenir.")
@@ -165,7 +165,7 @@ def validate_content(request, sequence_id):
             messages.error(request, str(e))
             
     # Case 2: Second review requested by a regulator
-    elif sequence.status == 'CONTENT_VALIDATED' and sequence.needs_second_review:
+    elif sequence.status == 'VALIDEE' and sequence.needs_second_review:
         # <-- On vérifie que ce n'est pas le même régulateur
         if sequence.first_regulator == request.user:
             messages.error(request, "Vous ne pouvez pas donner un second avis sur une séquence que vous avez déjà validée. Un autre régulateur doit intervenir.")
@@ -189,7 +189,7 @@ def submit_content(request, sequence_id):
     sequence = get_object_or_404(Sequence, id=sequence_id, creator=request.user)
 
     try:
-        # Utilisation du workflow centralisé (gère la vérification du statut DRAFT -> CONTENT_PENDING)
+        # Utilisation du workflow centralisé (gère la vérification du statut EN_COURS -> SOUMISE)
         workflow.apply(sequence, "submit_content", request.user)
         messages.success(request, "Le contenu de la séquence a été soumis au régulateur pour validation.")
     except (ValueError, PermissionDenied) as e:

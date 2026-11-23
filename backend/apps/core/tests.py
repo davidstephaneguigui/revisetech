@@ -42,9 +42,9 @@ def test_anonymous_user_is_sent_to_login(self):
         self.assertIn(reverse("login"), response.url)
 
 def test_designer_counters_only_count_own_sequences(self):
-        self.make_sequence(status="DRAFT")
-        self.make_sequence(status="PUBLISHED")
-        self.make_sequence(status="PUBLISHED", creator=self.other_designer)
+        self.make_sequence(status="EN_COURS")
+        self.make_sequence(status="VALIDEE")
+        self.make_sequence(status="VALIDEE", creator=self.other_designer)
         self.login(self.designer)
 
         # On ajoute follow=True pour suivre la redirection et récupérer le contexte du vrai dashboard

@@ -39,12 +39,12 @@
                 <!-- Partie droite : Badge, Bouton Supprimer et Bouton Retour -->
                 <div class="d-flex align-items-center gap-3">
                     <!-- Le badge de statut -->
-                    <span class="badge {% if sequence.status == 'DRAFT' %}bg-intention{% elif sequence.status == 'PENDING' %}bg-intention{% elif sequence.status == 'VALIDATED' %}bg-in-progress{% elif sequence.status == 'CONTENT_PENDING' %}bg-in-progress{% elif sequence.status == 'CONTENT_VALIDATED' %}bg-validated{% elif sequence.status == 'PUBLISHED' %}bg-published{% else %}bg-secondary{% endif %} fs-6 rounded-pill px-3 py-2">
+                    <span class="badge {% if sequence.status == 'EN_COURS' %}bg-secondary{% elif sequence.status == 'SOUMISE' %}bg-intention{% elif sequence.status == 'VALIDEE' %}bg-validated{% else %}bg-dark{% endif %} fs-6 rounded-pill px-3 py-2">
                         {{ sequence.get_status_display }}
                     </span>
 
                     <!-- Bouton Supprimer (si brouillon) -->
-                    {% if sequence.status == 'DRAFT' %}
+                    {% if sequence.status == 'EN_COURS' %}
                         <form method="post" action="{% url 'delete_sequence' sequence.id %}" class="m-0" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer définitivement cette séquence ? Cette action est irréversible.');">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">Supprimer</button>
@@ -105,7 +105,7 @@
 
                         <div id="collapseCharacteristics" class="collapse{% if form_errors.tags or form_errors.objectives or form_errors.modalities %} show{% endif %}">
                             <div class="card-body">
-                                {% if sequence.status == 'DRAFT' %}
+                                {% if sequence.status == 'EN_COURS' %}
                                     {% for field in intention_form %}
                                         <div class="mb-3">
                                             <label for="{{ field.id_for_label }}" class="form-label fw-semibold">
@@ -155,7 +155,7 @@
                                             <thead class="table-light">
                                                 <tr>
                                                     <th scope="col" class="text-center text-nowrap" style="width: 1%;">N°</th>
-                                                    {% if sequence.status == 'DRAFT' %}
+                                                    {% if sequence.status == 'EN_COURS' %}
                                                         <th scope="col">Ordre</th>
                                                     {% endif %}
                                                     <th scope="col">Titre de la séance</th>
@@ -163,7 +163,7 @@
                                                     <th scope="col">Type</th>
                                                     <th scope="col" class="text-center text-nowrap" style="width: 1%;">Modifier</th>
                                                     <th scope="col" class="text-center text-nowrap" style="width: 1%;">Activités</th>
-                                                    {% if sequence.status == 'DRAFT' %}
+                                                    {% if sequence.status == 'EN_COURS' %}
                                                         <th scope="col">Supprimer</th>
                                                     {% endif %}
                                                 </tr>
@@ -174,9 +174,9 @@
                                                     <tr>
                                                         <td class="text-center">{{ session.order }}</td>
 
-                                                        {% if sequence.status == 'DRAFT' %}
+                                                        {% if sequence.status == 'EN_COURS' %}
                                                             <td class="text-center">
-                                                                {% if sequence.status == 'DRAFT' %}
+                                                                {% if sequence.status == 'EN_COURS' %}
                                                                     <div class="d-inline-flex align-items-center gap-1">
                                                                         <button type="submit" formaction="{% url 'move_session' session.pk 'up' %}" formnovalidate class="btn btn-sm btn-outline-secondary px-2" aria-label="Monter {{ session.name }}" {% if forloop.first %}disabled{% endif %}>
                                                                             <span aria-hidden="true">▲</span>
@@ -209,7 +209,7 @@
 
                                                         <td class="text-center text-nowrap">
                                                             <a href="{% url 'manage_session' session.pk %}" class="btn btn-sm btn-outline-primary">
-                                                                {% if status == 'DRAFT' or status == 'VALIDATED' %}
+                                                                {% if status == 'EN_COURS' %}
                                                                     Gérer
                                                                 {% else %}
                                                                     Consulter
@@ -217,9 +217,9 @@
                                                             </a>
                                                         </td>
 
-                                                        {% if sequence.status == 'DRAFT' %}
+                                                        {% if sequence.status == 'EN_COURS' %}
                                                             <td class="text-center">
-                                                                {% if status == 'DRAFT' or status == 'VALIDATED' %}
+                                                                {% if status == 'EN_COURS' %}
                                                                     <input type="checkbox" class="form-check-input session-delete-checkbox" name="session_ids" value="{{ session.pk }}" aria-label="Supprimer {{ session.name }}" style="border: 2px solid #000;">
                                                                 {% endif %}
                                                             </td>
@@ -234,9 +234,9 @@
                                         </table>
                                     </div>
 
-                                    {% if sequence.status == 'DRAFT' %}
+                                    {% if sequence.status == 'EN_COURS' %}
                                         <div class="d-flex flex-wrap gap-2 mt-3">
-                                            {% if sequence.status == 'DRAFT' %}
+                                            {% if sequence.status == 'EN_COURS' %}
                                                 <button class="btn btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addSessionModal">+ Nouvelle séance</button>
                                             {% endif %}
                                             {% if sessions %}
@@ -251,12 +251,12 @@
                         </div>
                     </section>
 
-                    {% if sequence.status == 'DRAFT' %}
+                    {% if sequence.status == 'EN_COURS' %}
                         <div class="d-flex justify-content-end">
-                            <button type="submit" name="save_intention" class="btn btn-outline-secondary rounded-pill px-4">Enregistrer (Brouillon)</button>
+                            <button type="submit" name="save_intention" class="btn btn-outline-secondary rounded-pill px-4">Enregistrer</button>
                             <button type="submit" name="submit_sequence" value="1" formnovalidate class="btn btn-success rounded-pill px-4 ms-2">Soumettre pour validation</button>
                         </div>
-                    {% elif sequence.status == 'CONTENT_PENDING' %}
+                    {% elif sequence.status == 'SOUMISE' %}
                         <strong>Séquence soumise au régulateur.</strong>
                         La liste, l’ordre et les caractéristiques des séances sont verrouillés. Vous pouvez encore ajouter ou modifier leurs activités.
                     {% endif %}

@@ -10,7 +10,7 @@ from apps.testing import RevisetechTestCase
 
 class PublishTests(RevisetechTestCase):
     def setUp(self):
-        self.sequence = self.make_sequence(status="CONTENT_VALIDATED")
+        self.sequence = self.make_sequence(status="VALIDEE")
         self.session = self.make_session(self.sequence)
         self.quiz = self.make_quiz(self.session)
         self.url = reverse("publish_sequence", args=[self.sequence.id])
@@ -18,7 +18,9 @@ class PublishTests(RevisetechTestCase):
     def test_regulator_publishes_sequence_sessions_and_activities(self):
         self.login(self.regulator)
         self.client.post(self.url)
-        for item in (self.sequence, self.session, self.quiz):
+        self.sequence.refresh_from_db()
+        self.assertEqual(self.sequence.status, "VALIDEE")
+        for item in (self.session, self.quiz):
             item.refresh_from_db()
             self.assertEqual(item.status, "PUBLISHED")
 
@@ -29,7 +31,7 @@ class PublishTests(RevisetechTestCase):
         self.assertEqual(self.chapter.status, "PUBLISHED")
 
     def test_chapter_stays_unpublished_while_a_sequence_is_missing(self):
-        self.make_sequence(status="DRAFT", name="Pas prête")
+        self.make_sequence(status="EN_COURS", name="Pas prête")
         self.login(self.regulator)
         self.client.post(self.url)
         self.chapter.refresh_from_db()
@@ -43,21 +45,21 @@ class PublishTests(RevisetechTestCase):
         self.login(self.regulator2)
         self.assertEqual(self.client.post(self.url).status_code, 302)
         self.sequence.refresh_from_db()
-        self.assertEqual(self.sequence.status, "PUBLISHED")
+        self.assertEqual(self.sequence.status, "VALIDEE")
 
     def test_content_not_validated_cannot_be_published(self):
-        pending = self.make_sequence(status="CONTENT_PENDING")
+        pending = self.make_sequence(status="SOUMISE")
         self.login(self.regulator)
         self.client.post(reverse("publish_sequence", args=[pending.id]))
         pending.refresh_from_db()
-        self.assertEqual(pending.status, "CONTENT_PENDING")
+        self.assertEqual(pending.status, "SOUMISE")
 
     def test_regulator_requests_a_second_review(self):
         self.login(self.regulator)
         self.client.post(reverse("request_second_review", args=[self.sequence.id]))
         self.sequence.refresh_from_db()
         self.assertTrue(self.sequence.needs_second_review)
-        self.assertEqual(self.sequence.status, "CONTENT_VALIDATED")
+        self.assertEqual(self.sequence.status, "VALIDEE")
 
 
 class UnpublishTests(RevisetechTestCase):
@@ -71,14 +73,14 @@ class UnpublishTests(RevisetechTestCase):
         self.login(self.regulator)
         self.client.post(self.url)
         self.sequence.refresh_from_db()
-        self.assertEqual(self.sequence.status, "DRAFT")
+        self.assertEqual(self.sequence.status, "EN_COURS")
 
     def test_student_cannot_unpublish(self):
         """Rapport 2.1 : unpublish_sequence n'a pas de contrôle de rôle."""
         self.login(self.student)
         response = self.client.post(self.url)
         self.sequence.refresh_from_db()
-        self.assertEqual(self.sequence.status, "PUBLISHED")
+        self.assertEqual(self.sequence.status, "VALIDEE")
         self.assertEqual(response.status_code, 403)
 
     def test_unpublishing_keeps_teachers_local_activities(self):
@@ -108,7 +110,7 @@ class UnpublishTests(RevisetechTestCase):
 
 class RegulatorPagesTests(RevisetechTestCase):
     def setUp(self):
-        self.draft = self.make_sequence(status="DRAFT", name="Brouillon confidentiel")
+        self.draft = self.make_sequence(status="EN_COURS", name="Brouillon confidentiel")
 
     def test_exam_page_opens_for_regulator(self):
         self.login(self.regulator)

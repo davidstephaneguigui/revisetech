@@ -14,7 +14,7 @@ from apps.testing import RevisetechTestCase
 class StudentVisibilityTests(RevisetechTestCase):
     def setUp(self):
         self.sequence, self.session, self.quiz = self.make_published_quiz()
-        self.draft = self.make_sequence(status="DRAFT", name="Brouillon")
+        self.draft = self.make_sequence(status="EN_COURS", name="Brouillon")
         self.draft_session = self.make_session(self.draft)
         self.draft_quiz = self.make_quiz(self.draft_session)
         self.login(self.student)
@@ -128,13 +128,13 @@ class DataIntegrityTests(RevisetechTestCase):
         self.make_session(self.make_sequence(name="B"), order=1)
         self.assertEqual(Session.objects.filter(order=1).count(), 2)
 
-    def test_new_sequence_starts_as_draft(self):
-        self.assertEqual(self.make_sequence().status, "DRAFT")
+    def test_new_sequence_starts_in_progress(self):
+        self.assertEqual(self.make_sequence().status, "EN_COURS")
 
     @expectedFailure
     def test_deleting_a_designer_keeps_the_sequences(self):
         """Rapport 1 (point du 7 novembre) : CASCADE sur le créateur supprime ses contenus."""
-        sequence = self.make_sequence(status="PUBLISHED")
+        sequence = self.make_sequence(status="VALIDEE")
         try:
             self.designer.delete()
         except ProtectedError:

@@ -47,8 +47,8 @@ def chapter_detail(request, chapter_id):
     if can_view_unpublished(request.user):
         sequences = chapter.sequences.all()
     else:
-        # Students only see published sequences
-        sequences = chapter.sequences.filter(status='PUBLISHED')
+        # Students only see validated sequences
+        sequences = chapter.sequences.filter(status='VALIDEE')
         
     context = {
         'chapter': chapter,
@@ -65,9 +65,9 @@ def sequence_detail(request, sequence_id):
     """
     sequence = get_object_or_404(Sequence, id=sequence_id)
     
-    # Security check: Students cannot access unpublished sequences
-    if not can_view_unpublished(request.user) and sequence.status != 'PUBLISHED':
-        raise Http404("Cette séquence n'est pas encore publiée.")
+    # Security check: Students cannot access unvalidated sequences
+    if not can_view_unpublished(request.user) and sequence.status != 'VALIDEE':
+        raise Http404("Cette séquence n'est pas encore validée.")
     
     if can_view_unpublished(request.user):
         sessions = sequence.sessions.all()

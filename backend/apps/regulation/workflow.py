@@ -5,12 +5,14 @@ from apps.regulation.models import ReviewAction
 
 # Dictionnaire des transitions autorisées
 # Format : "action": (statuts_de_depart, statut_d_arrivee, role_requis)
+# Lot 1 : traduction littérale des anciens codes vers les quatre états.
+# La réécriture complète de cette table est le lot 2.
 TRANSITIONS = {
-    "submit_content": ({"DRAFT", "VALIDATED"}, "CONTENT_PENDING", "Concepteur"),
-    "validate_content": ({"CONTENT_PENDING"}, "CONTENT_VALIDATED", "Régulateur"),
-    "reject_content": ({"CONTENT_PENDING", "PENDING"}, "DRAFT", "Régulateur"),
-    "publish": ({"CONTENT_VALIDATED"}, "PUBLISHED", "Régulateur"),
-    "unpublish": ({"PUBLISHED"}, "DRAFT", "Régulateur"),
+    "submit_content": ({"EN_COURS"}, "SOUMISE", "Concepteur"),
+    "validate_content": ({"SOUMISE"}, "VALIDEE", "Régulateur"),
+    "reject_content": ({"SOUMISE", "EN_COURS"}, "EN_COURS", "Régulateur"),
+    "publish": ({"VALIDEE"}, "VALIDEE", "Régulateur"),
+    "unpublish": ({"VALIDEE"}, "EN_COURS", "Régulateur"),
 }
 
 
@@ -44,7 +46,7 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
 
     if (
         action == "submit_content"
-        and sequence.status == "DRAFT"
+        and sequence.status == "EN_COURS"
         and not has_content_in_every_session(sequence)
     ):
         raise ValueError(

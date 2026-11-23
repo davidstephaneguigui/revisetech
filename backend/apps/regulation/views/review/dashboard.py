@@ -19,10 +19,10 @@ def regulator_dashboard(request):
         seqs = Sequence.objects.filter(chapter=chapter)
         
         # On prépare les listes
-        pending_intentions = seqs.filter(status='PENDING').order_by('created_at') if open_section in ['', 'intentions'] else []
-        pending_contents = seqs.filter(status='CONTENT_PENDING').order_by('created_at') if open_section in ['', 'contents'] else []
-        second_reviews = seqs.filter(status='CONTENT_VALIDATED', needs_second_review=True).order_by('created_at') if open_section in ['', 'second_review'] else []
-        published = seqs.filter(status='PUBLISHED').order_by('-id') if open_section in ['', 'published'] else []
+        pending_intentions = seqs.filter(status='EN_COURS').order_by('created_at') if open_section in ['', 'intentions'] else []
+        pending_contents = seqs.filter(status='SOUMISE').order_by('created_at') if open_section in ['', 'contents'] else []
+        second_reviews = seqs.filter(status='VALIDEE', needs_second_review=True).order_by('created_at') if open_section in ['', 'second_review'] else []
+        published = seqs.filter(status='VALIDEE').order_by('-id') if open_section in ['', 'published'] else []
         
         total_actions = len(pending_intentions) + len(pending_contents) + len(second_reviews)
         
@@ -80,10 +80,10 @@ def regulator_chapter_detail(request, chapter_id):
     chapter = get_object_or_404(Chapter, id=chapter_id)
     
     # Tri strict : Intentions (date), puis Contenus (date), puis 2ème avis
-    pending_intentions = Sequence.objects.filter(chapter=chapter, status='PENDING').order_by('created_at')
-    pending_contents = Sequence.objects.filter(chapter=chapter, status='CONTENT_PENDING').order_by('created_at')
-    second_reviews = Sequence.objects.filter(chapter=chapter, status='CONTENT_VALIDATED', needs_second_review=True).order_by('created_at')
-    published = Sequence.objects.filter(chapter=chapter, status='PUBLISHED').order_by('-id')
+    pending_intentions = Sequence.objects.filter(chapter=chapter, status='EN_COURS').order_by('created_at')
+    pending_contents = Sequence.objects.filter(chapter=chapter, status='SOUMISE').order_by('created_at')
+    second_reviews = Sequence.objects.filter(chapter=chapter, status='VALIDEE', needs_second_review=True).order_by('created_at')
+    published = Sequence.objects.filter(chapter=chapter, status='VALIDEE').order_by('-id')
 
     # Fil d'Ariane simple pour un chapitre spécifique
     breadcrumbs = [

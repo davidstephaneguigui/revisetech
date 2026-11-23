@@ -73,7 +73,7 @@ class QuizScoringTests(QuizApiMixin, RevisetechTestCase):
 class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
     def test_student_cannot_submit_a_draft_quiz(self):
         """Rapport 2.3 : l'API n'applique pas les règles d'accès de la page du quiz."""
-        draft = self.make_sequence(status="DRAFT")
+        draft = self.make_sequence(status="EN_COURS")
         quiz = self.make_quiz(self.make_session(draft))
         self.login(self.student)
         response = self.submit(quiz, self.answers(quiz))
@@ -197,9 +197,9 @@ class StudentHomeTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [])
 
-    def test_sequences_api_hides_unpublished_assigned_sequences(self):
-        """Exclude unpublished sequences even when assigned to the student's class."""
-        sequence = self.make_sequence(status="DRAFT")
+    def test_sequences_api_hides_unvalidated_assigned_sequences(self):
+        """Exclude unvalidated sequences even when assigned to the student's class."""
+        sequence = self.make_sequence(status="EN_COURS")
         self.classe.sequences.add(sequence)
         self.client.force_login(self.student)
 

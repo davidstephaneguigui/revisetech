@@ -40,20 +40,14 @@
                                             </a>
                                         </td>
                                         <td class="text-center">
-                                            {% if seq.status == 'DRAFT' %}
-                                                <span class="badge bg-warning text-dark">Brouillon</span>
-                                            {% elif seq.status == 'PENDING' %}
-                                                <span class="badge bg-danger">Intention en attente</span>
-                                            {% elif seq.status == 'VALIDATED' %}
-                                                <span class="badge bg-warning text-dark">En cours</span>
-                                            {% elif seq.status == 'CONTENT_PENDING' %}
-                                                <span class="badge bg-danger">Contenu en attente</span>
-                                            {% elif seq.status == 'CONTENT_VALIDATED' %}
+                                            {% if seq.status == 'EN_COURS' %}
+                                                <span class="badge bg-secondary">En cours</span>
+                                            {% elif seq.status == 'SOUMISE' %}
+                                                <span class="badge bg-warning text-dark">Soumise</span>
+                                            {% elif seq.status == 'VALIDEE' %}
                                                 <span class="badge bg-success">Validée</span>
-                                            {% elif seq.status == 'PUBLISHED' %}
-                                                <span class="badge bg-success">Publiée</span>
                                             {% else %}
-                                                <span class="badge bg-secondary">{{ seq.get_status_display }}</span>
+                                                <span class="badge bg-dark">{{ seq.get_status_display }}</span>
                                             {% endif %}
                                         </td>
                                         <td class="text-end pe-4">

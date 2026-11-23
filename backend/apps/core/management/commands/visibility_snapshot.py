@@ -42,7 +42,7 @@ REGULATOR_GROUP = "Régulateur"
 
 # Statuts dans lesquels un concepteur peut encore modifier la structure.
 # C'est la règle appliquée par `authoring.views.sequences.session_construction_guide`.
-EDITABLE_STATUSES = ("DRAFT", "VALIDATED")
+EDITABLE_STATUSES = ("EN_COURS",)
 
 
 class Command(BaseCommand):

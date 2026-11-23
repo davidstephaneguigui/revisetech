@@ -16,7 +16,7 @@ class Command(BaseCommand):
         # Find draft sequences created before the cutoff date that have no sessions generated yet
         # (meaning the intention was never validated, or the skeleton wasn't created)
         old_drafts = Sequence.objects.filter(
-            status='DRAFT',
+            status='EN_COURS',
             created_at__lt=cutoff_date,
             sessions__isnull=True 
         ).distinct()
@@ -24,8 +24,12 @@ class Command(BaseCommand):
         count = old_drafts.count()
         
         if count > 0:
-            # Update the status to ARCHIVED
-            old_drafts.update(status='ARCHIVED')
+            # Update the status to ARCHIVEE
+            old_drafts.update(
+                status='ARCHIVEE',
+                archived_at=timezone.now(),
+                archive_reason='AUTO',
+            )
             self.stdout.write(self.style.SUCCESS(f'Successfully archived {count} draft sequence(s).'))
         else:
             self.stdout.write(self.style.SUCCESS('No draft sequences needed archiving today.'))

@@ -70,7 +70,7 @@ def api_student_sequence_activities(request, sequence_id):
     student_classes = sequence.classes.filter(students=request.user)
     allowed_statuses = ("PUBLISHED",)
 
-    if sequence.status == "CONTENT_PENDING":
+    if sequence.status == "SOUMISE":
         student_classes = student_classes.filter(main_teacher_id=sequence.creator_id)
         allowed_statuses = ("DRAFT", "PUBLISHED")
 
@@ -132,7 +132,7 @@ def api_student_progression(request):
 
     visible_sequences = Sequence.objects.filter(
         classes__students=request.user,
-        status='PUBLISHED',
+        status='VALIDEE',
     ).distinct()
     badges = Badge.objects.filter(student=request.user)
 
@@ -158,8 +158,8 @@ def student_progression(request):
     badges = Badge.objects.filter(student=request.user).order_by('-date_obtained')
     
     student_classes = request.user.student_classes.all()
-    # Calculate total badges available (only published sequences)
-    total_sequences = Sequence.objects.filter(classes__in=student_classes, status='PUBLISHED').distinct().count()
+    # Calculate total badges available (only validated sequences)
+    total_sequences = Sequence.objects.filter(classes__in=student_classes, status='VALIDEE').distinct().count()
     
     context = {
         'badges': badges,

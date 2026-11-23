@@ -1,6 +1,26 @@
 from django.conf import settings
 from django.db import models
 
+
+class SequenceStatus(models.TextChoices):
+    """Les quatre états du cycle de vie d'une séquence."""
+
+    EN_COURS = "EN_COURS", "En cours"
+    SOUMISE = "SOUMISE", "Soumise"
+    VALIDEE = "VALIDEE", "Validée"
+    ARCHIVEE = "ARCHIVEE", "Archivée"
+
+
+class ArchiveReason(models.TextChoices):
+    """Motif d'archivage d'une séquence."""
+
+    REJETEE = "REJETEE", "Rejetée"
+    ABANDONNEE = "ABANDONNEE", "Abandonnée"
+    AUTO = "AUTO", "Archivage automatique"
+
+
+# Contrat de statut hérité, encore utilisé par Chapter, Session et Activity.
+# Il disparaîtra au lot 8 avec ces trois champs.
 STATUS_CHOICES = [
     ('DRAFT', 'Brouillon'),
     ('PENDING', 'Intention en attente'),
@@ -61,13 +81,39 @@ class Sequence(models.Model):
     objectives = models.TextField(blank=True, null=True, verbose_name="Objectifs de la séquence")
     modalities = models.TextField(blank=True, null=True, verbose_name="Modalités et place dans la progression")
     # Other fields concerning the Sequence
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='DRAFT', verbose_name="Statut")
+    status = models.CharField(
+        max_length=20,
+        choices=SequenceStatus.choices,
+        default=SequenceStatus.EN_COURS,
+        verbose_name="Statut",
+    )
     chapter = models.ForeignKey(Chapter, on_delete=models.CASCADE, related_name="sequences", verbose_name="Chapitre")
     creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="created_sequences", verbose_name="Concepteur", null=True, blank=True)
     regulator_comment = models.TextField(blank=True, null=True, verbose_name="Commentaire du régulateur")
     needs_second_review = models.BooleanField(default=False, verbose_name="Nécessite une seconde validation")
     first_regulator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='first_reviews', verbose_name="Premier régulateur ayant validé")
     has_unreviewed_changes = models.BooleanField(default=False, verbose_name="Modifications non validées")
+
+    # Cycle de vie (lot 1)
+    submitted_at = models.DateTimeField(null=True, blank=True, verbose_name="Soumise le")
+    validated_at = models.DateTimeField(null=True, blank=True, verbose_name="Validée le")
+    archived_at = models.DateTimeField(null=True, blank=True, verbose_name="Archivée le")
+    archive_reason = models.CharField(
+        max_length=20,
+        choices=ArchiveReason.choices,
+        blank=True,
+        default="",
+        verbose_name="Motif d'archivage",
+    )
+    parent_sequence = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="variants",
+        verbose_name="Séquence d'origine",
+    )
+    variant_comment = models.TextField(blank=True, default="", verbose_name="Commentaire de variante")
 
     class Meta:
         verbose_name = "Séquence"
@@ -120,6 +166,18 @@ class Session(models.Model):
     session_type = models.CharField(max_length=20, choices=SESSION_TYPES, default='COURSE', verbose_name="Type de séance")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='DRAFT', verbose_name="Statut")
     is_essential = models.BooleanField(default=True, verbose_name="Séance essentielle", help_text="Si décoché, la séance est considérée comme facultative pour l'enseignant.")
+
+    # Validation sélective (lot 1)
+    is_validated = models.BooleanField(default=False, verbose_name="Séance validée")
+    validated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="validated_sessions",
+        verbose_name="Validée par",
+    )
+    validated_at = models.DateTimeField(null=True, blank=True, verbose_name="Validée le")
     
     class Meta:
         verbose_name = "Séance"

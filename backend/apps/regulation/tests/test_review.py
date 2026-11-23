@@ -9,30 +9,30 @@ JUSTIFICATION = {"reason": "ERROR", "comment": "Objectifs à préciser."}
 
 class RejectionTests(RevisetechTestCase):
     def setUp(self):
-        self.sequence = self.make_sequence(status="PENDING")
+        self.sequence = self.make_sequence(status="SOUMISE")
         self.url = reverse("reject_sequence", args=[self.sequence.id])
         self.login(self.regulator2)
 
     def test_rejection_without_comment_is_refused(self):
         self.client.post(self.url, {"reason": "ERROR", "comment": ""})
         self.sequence.refresh_from_db()
-        self.assertEqual(self.sequence.status, "PENDING")
+        self.assertEqual(self.sequence.status, "SOUMISE")
         self.assertEqual(ReviewAction.objects.count(), 0)
 
-    def test_rejection_sends_back_to_draft_and_is_logged(self):
+    def test_rejection_sends_back_to_work_and_is_logged(self):
         self.client.post(self.url, JUSTIFICATION)
         self.sequence.refresh_from_db()
-        self.assertEqual(self.sequence.status, "DRAFT")
+        self.assertEqual(self.sequence.status, "EN_COURS")
         action = ReviewAction.objects.get()
         self.assertEqual(action.action_type, "REJECT_CONTENT")
         self.assertEqual(action.user, self.regulator2)
         self.assertEqual(action.sequence, self.sequence)
 
-    def test_only_pending_sequences_can_be_rejected(self):
-        published = self.make_sequence(status="PUBLISHED")
-        self.client.post(reverse("reject_sequence", args=[published.id]), JUSTIFICATION)
-        published.refresh_from_db()
-        self.assertEqual(published.status, "PUBLISHED")
+    def test_only_submitted_sequences_can_be_rejected(self):
+        validated = self.make_sequence(status="VALIDEE")
+        self.client.post(reverse("reject_sequence", args=[validated.id]), JUSTIFICATION)
+        validated.refresh_from_db()
+        self.assertEqual(validated.status, "VALIDEE")
 
 
 class InvalidationTests(RevisetechTestCase):
@@ -42,64 +42,66 @@ class InvalidationTests(RevisetechTestCase):
         sequence.refresh_from_db()
         return sequence
 
-    def test_validated_intention_goes_back_to_draft(self):
-        sequence = self.invalidate(self.make_sequence(status="VALIDATED"))
-        self.assertEqual(sequence.status, "DRAFT")
+    def test_validated_intention_goes_back_to_work(self):
+        sequence = self.invalidate(self.make_sequence(status="EN_COURS"))
+        self.assertEqual(sequence.status, "EN_COURS")
         self.assertEqual(ReviewAction.objects.get().action_type, "INVALIDATE_INTENT")
 
-    def test_validated_content_goes_back_to_validated_intention(self):
-        sequence = self.invalidate(self.make_sequence(status="CONTENT_VALIDATED"))
-        self.assertEqual(sequence.status, "VALIDATED")
+    def test_validated_content_goes_back_to_work(self):
+        sequence = self.invalidate(self.make_sequence(status="VALIDEE"))
+        self.assertEqual(sequence.status, "EN_COURS")
         self.assertEqual(ReviewAction.objects.get().action_type, "INVALIDATE_CONTENT")
 
     def test_invalidation_needs_a_comment(self):
         sequence = self.invalidate(
-            self.make_sequence(status="VALIDATED"), {"reason": "OTHER", "comment": ""}
+            self.make_sequence(status="EN_COURS"), {"reason": "OTHER", "comment": ""}
         )
-        self.assertEqual(sequence.status, "VALIDATED")
+        self.assertEqual(sequence.status, "EN_COURS")
 
-    def test_published_sequence_cannot_be_invalidated(self):
-        sequence = self.invalidate(self.make_sequence(status="PUBLISHED"))
-        self.assertEqual(sequence.status, "PUBLISHED")
+    def test_archived_sequence_cannot_be_invalidated(self):
+        sequence = self.invalidate(self.make_sequence(status="ARCHIVEE"))
+        self.assertEqual(sequence.status, "ARCHIVEE")
         self.assertEqual(ReviewAction.objects.count(), 0)
 
 
 class ContentValidationTests(RevisetechTestCase):
     def test_designer_submits_own_content(self):
-        sequence = self.make_sequence(status="VALIDATED")
+        sequence = self.make_sequence(status="EN_COURS")
+        session = self.make_session(sequence)
+        self.make_quiz(session)
         self.login(self.designer)
         self.client.post(reverse("submit_content", args=[sequence.id]))
         sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "CONTENT_PENDING")
+        self.assertEqual(sequence.status, "SOUMISE")
 
     def test_designer_cannot_submit_someone_elses_content(self):
-        sequence = self.make_sequence(status="VALIDATED")
+        sequence = self.make_sequence(status="EN_COURS")
         self.login(self.other_designer)
         response = self.client.post(reverse("submit_content", args=[sequence.id]))
         self.assertEqual(response.status_code, 404)
 
     def test_regulator_validates_content_and_is_recorded(self):
-        sequence = self.make_sequence(status="CONTENT_PENDING")
+        sequence = self.make_sequence(status="SOUMISE")
         self.login(self.regulator2)
         self.client.post(
             reverse("validate_content", args=[sequence.id]), {"regulator_comment": "Très bien."}
         )
         sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "CONTENT_VALIDATED")
+        self.assertEqual(sequence.status, "VALIDEE")
         self.assertEqual(sequence.first_regulator, self.regulator2)
         self.assertEqual(sequence.regulator_comment, "Très bien.")
 
     def test_draft_content_cannot_be_validated(self):
-        sequence = self.make_sequence(status="DRAFT")
+        sequence = self.make_sequence(status="EN_COURS")
         self.login(self.regulator2)
         self.client.post(reverse("validate_content", args=[sequence.id]))
         sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "DRAFT")
+        self.assertEqual(sequence.status, "EN_COURS")
 
 
 class SecondReviewTests(RevisetechTestCase):
     def setUp(self):
-        self.sequence = self.make_sequence(status="CONTENT_VALIDATED")
+        self.sequence = self.make_sequence(status="VALIDEE")
         self.sequence.first_regulator = self.regulator2
         self.sequence.regulator_comment = "Premier avis."
         self.sequence.needs_second_review = True
@@ -124,13 +126,13 @@ class SecondReviewTests(RevisetechTestCase):
 
 class RegulatorPagesTests(RevisetechTestCase):
     def test_exam_page_opens_for_regulator(self):
-        sequence = self.make_sequence(status="CONTENT_PENDING")
+        sequence = self.make_sequence(status="SOUMISE")
         self.login(self.regulator2)
         response = self.client.get(reverse("regulator_sequence_exam", args=[sequence.id]))
         self.assertEqual(response.status_code, 200)
 
     def test_exam_and_compare_pages_are_closed_to_students(self):
-        sequence = self.make_sequence(status="CONTENT_PENDING")
+        sequence = self.make_sequence(status="SOUMISE")
         self.login(self.student)
         for url_name in ("regulator_sequence_exam", "compare_sequences"):
             with self.subTest(page=url_name):

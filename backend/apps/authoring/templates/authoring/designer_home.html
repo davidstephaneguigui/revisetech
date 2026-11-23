@@ -127,7 +127,7 @@
                                                             {% endif %}
                                                         </td>
                                                         <td class="text-end pe-4">
-                                                            <span class="badge {% if seq.status == 'DRAFT' or seq.status == 'PENDING' %}bg-intention{% elif seq.status == 'VALIDATED' or seq.status == 'CONTENT_PENDING' %}bg-in-progress{% elif seq.status == 'CONTENT_VALIDATED' %}bg-validated{% elif seq.status == 'PUBLISHED' %}bg-published{% else %}bg-secondary{% endif %}">
+                                                            <span class="badge {% if seq.status == 'EN_COURS' %}bg-secondary{% elif seq.status == 'SOUMISE' %}bg-intention{% elif seq.status == 'VALIDEE' %}bg-validated{% else %}bg-dark{% endif %}">
                                                                 {{ seq.get_status_display }}
                                                             </span>
                                                         </td>

@@ -80,9 +80,8 @@ def compute_sequence_stats(sequence, classe=None):
 def get_assignable_sequences(teacher):
     """Return sequences this teacher can assign to a class."""
     return Sequence.objects.filter(
-        Q(status="PUBLISHED")
-        | Q(status="CONTENT_VALIDATED", needs_second_review=False)
-        | Q(status="CONTENT_PENDING", creator=teacher)
+        Q(status="VALIDEE", needs_second_review=False)
+        | Q(status="SOUMISE", creator=teacher)
     )
 
 
@@ -93,9 +92,9 @@ def can_student_access_sequence(student, sequence):
     assigned_classes = student.student_classes.filter(sequences=sequence)
     if not assigned_classes.exists():
         return False
-    if sequence.status == "PUBLISHED":
+    if sequence.status == "VALIDEE":
         return True
-    if sequence.status == "CONTENT_PENDING":
+    if sequence.status == "SOUMISE":
         return assigned_classes.filter(main_teacher_id=sequence.creator_id).exists()
     return False
 
@@ -106,8 +105,8 @@ def get_sequences_available_to_student(student):
     classes_taught_by_creator = assigned_classes.filter(main_teacher_id=OuterRef("creator_id"))
 
     return Sequence.objects.filter(
-        (Q(status="PUBLISHED") & Exists(assigned_classes))
-        | (Q(status="CONTENT_PENDING") & Exists(classes_taught_by_creator))
+        (Q(status="VALIDEE") & Exists(assigned_classes))
+        | (Q(status="SOUMISE") & Exists(classes_taught_by_creator))
     ).distinct()
 
 

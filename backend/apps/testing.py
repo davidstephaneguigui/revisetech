@@ -54,7 +54,7 @@ class RevisetechTestCase(TestCase):
     def login(self, user):
         self.client.force_login(user)
 
-    def make_sequence(self, status="DRAFT", name="Séquence de test", **kwargs):
+    def make_sequence(self, status="EN_COURS", name="Séquence de test", **kwargs):
         self._ensure_base_objects()
         kwargs.setdefault('chapter', self.chapter)
         kwargs.setdefault('creator', self.designer)
@@ -78,7 +78,7 @@ class RevisetechTestCase(TestCase):
         return quiz
 
     def make_published_quiz(self, questions=1, assign=True, **kwargs):
-        seq = self.make_sequence(status="PUBLISHED")
+        seq = self.make_sequence(status="VALIDEE")
         ses = self.make_session(seq, status="PUBLISHED")
         quiz = self.make_quiz(ses, status="PUBLISHED", questions=questions, **kwargs)
         if assign:

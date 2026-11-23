@@ -38,10 +38,10 @@ def designer_dashboard(request):
     sequences = Sequence.objects.select_related("creator").order_by("name", "pk")
 
     status_filters = {
-        "INTENTIONS": ("DRAFT", "PENDING"),
-        "IN_PROGRESS": ("VALIDATED", "CONTENT_PENDING"),
-        "VALIDATED": ("CONTENT_VALIDATED",),
-        "PUBLISHED": ("PUBLISHED",),
+        "INTENTIONS": ("EN_COURS",),
+        "IN_PROGRESS": ("SOUMISE",),
+        "VALIDATED": ("VALIDEE",),
+        "PUBLISHED": ("VALIDEE",),
     }
     selected_statuses = status_filters.get(open_status)
     if selected_statuses:
@@ -115,14 +115,14 @@ def designer_dashboard(request):
 
 @is_designer
 def designer_sequence_statistics(request):
-    """Show aggregate quiz statistics for the designer's published sequences."""
+    """Show aggregate quiz statistics for the designer's validated sequences."""
     shared_quizzes = Q(
         sessions__activities__activity_type="QUIZ",
         sessions__activities__status="PUBLISHED",
         sessions__activities__is_local=False,
     )
     sequences = (
-        Sequence.objects.filter(creator=request.user, status="PUBLISHED")
+        Sequence.objects.filter(creator=request.user, status="VALIDEE")
         .select_related("chapter")
         .annotate(
             quiz_submissions=Count(

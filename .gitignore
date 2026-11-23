@@ -27,5 +27,5 @@ misc/
 # Scripts shell
 servers.sh
 
-# Fichier Json
-./data_backup.json
+# Exports de base de données
+data_backup.json

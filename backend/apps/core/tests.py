@@ -107,6 +107,27 @@ class VisibilitySnapshotTests(RevisetechTestCase):
         self.assertTrue(student["access"][str(quiz.id)])
         self.assertEqual(student["progression"]["total_sequences"], 1)
 
+    def test_snapshot_covers_every_role(self):
+        """Les cinq colonnes du tableau de visibilité sont photographiées."""
+        sequence, _, _ = self.make_published_quiz()
+
+        with TemporaryDirectory() as directory:
+            _, snapshot = self.make_snapshot(directory)
+
+        self.assertEqual(
+            sorted(snapshot["personas"]),
+            ["designer", "other_designer", "regulator", "student", "teacher"],
+        )
+        self.assertNotEqual(
+            snapshot["personas"]["designer"],
+            snapshot["personas"]["other_designer"],
+        )
+        self.assertIn(sequence.id, snapshot["designer"]["mine"])
+        self.assertIn(
+            sequence.id, snapshot["teacher"]["classes"][0]["assigned_sequences"]
+        )
+        self.assertIn(sequence.id, snapshot["regulator"]["published"])
+
     def test_compare_succeeds_when_nothing_changed(self):
         """Relancer la comparaison sur sa propre photo ne signale rien."""
         self.make_published_quiz()

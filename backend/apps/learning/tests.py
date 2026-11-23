@@ -4,6 +4,7 @@ import json
 
 from django.urls import reverse
 
+from apps.classroom.models import SessionCompletion
 from apps.learning.models import Badge, Result
 from apps.testing import RevisetechTestCase
 
@@ -126,6 +127,39 @@ class BadgeTests(QuizApiMixin, RevisetechTestCase):
         self.submit(self.quiz, self.answers(self.quiz))
         self.submit(self.quiz, self.answers(self.quiz))
         self.assertEqual(Badge.objects.count(), 1)
+
+
+class SequenceActivitiesTests(RevisetechTestCase):
+    def test_listing_keeps_activities_of_included_sessions(self):
+        """Une activité publiée d'une séance incluse reste visible pour l'élève."""
+        sequence, _, quiz = self.make_published_quiz()
+        self.login(self.student)
+
+        response = self.client.get(
+            reverse("api_student_sequence_activities", args=[sequence.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["id"] for item in response.json()], [quiz.id])
+
+    def test_listing_hides_activities_of_sessions_excluded_from_the_class(self):
+        """Masque les activités d'une séance retirée du programme de la classe.
+
+        La liste doit appliquer la même règle que `can_student_access_activity`,
+        sinon l'élève voit une activité qu'il ne peut pas ouvrir.
+        """
+        sequence, session, _ = self.make_published_quiz()
+        SessionCompletion.objects.filter(
+            classe=self.classe, session=session
+        ).update(is_included=False)
+        self.login(self.student)
+
+        response = self.client.get(
+            reverse("api_student_sequence_activities", args=[sequence.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [])
 
 
 class StudentHomeTests(RevisetechTestCase):

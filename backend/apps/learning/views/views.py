@@ -79,6 +79,11 @@ def api_student_sequence_activities(request, sequence_id):
             sessions__sequence=sequence,
             sessions__status__in=allowed_statuses,
             status__in=allowed_statuses,
+            # La séance doit être incluse dans le programme d'une des classes de
+            # l'élève : c'est la même règle que `can_student_access_activity`,
+            # sinon la liste propose des activités que l'élève ne peut pas ouvrir.
+            sessions__completions__classe__in=student_classes,
+            sessions__completions__is_included=True,
         )
         .filter(
             Q(is_local=True, classe__in=student_classes)

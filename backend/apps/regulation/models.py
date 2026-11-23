@@ -10,11 +10,18 @@ class ReviewAction(models.Model):
     """
     ACTION_TYPES = [
         ('SUBMIT_CONTENT', "Soumission du contenu"),
+        ('CANCEL_SUBMISSION', "Annulation de la soumission"),
         ('VALIDATE_CONTENT', "Validation du contenu"),
+        ('REQUEST_SECOND_REVIEW', "Demande de second avis"),
+        ('REJECT_CONTENT', "Rejet du contenu"),
+        ('INVALIDATE_CONTENT', "Annulation de la validation"),
+        ('ABANDON', "Abandon"),
+        ('AUTO_ARCHIVE', "Archivage automatique"),
+        ('ADJUST_VALIDATION', "Ajustement de la validation"),
+        # Hérités du cycle de vie précédent, conservés jusqu'au lot 8.
+        ('INVALIDATE_INTENT', "Annulation de l'intention"),
         ('PUBLISH', "Publication"),
         ('UNPUBLISH', "Dépublication"),
-        ('REJECT_CONTENT', "Rejet du contenu"),
-        ('INVALIDATE_CONTENT', "Annulation de la validation du contenu"),
     ]
     
     REASONS = [
@@ -26,7 +33,7 @@ class ReviewAction(models.Model):
 
     sequence = models.ForeignKey(Sequence, on_delete=models.CASCADE, related_name="review_actions", verbose_name="Séquence")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, verbose_name="Régulateur")
-    action_type = models.CharField(max_length=20, choices=ACTION_TYPES, verbose_name="Type d'action")
+    action_type = models.CharField(max_length=30, choices=ACTION_TYPES, verbose_name="Type d'action")
     reason = models.CharField(max_length=20, choices=REASONS, verbose_name="Motif")
     comment = models.TextField(verbose_name="Commentaire")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Date")

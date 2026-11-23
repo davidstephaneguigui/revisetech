@@ -185,6 +185,21 @@ class StudentHomeTests(RevisetechTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertTemplateUsed(response, "learning/arena.html")
 
+    def test_progression_api_works_without_any_result(self):
+        """Return an empty progression instead of crashing for a new student."""
+        self.make_published_quiz()
+        self.client.force_login(self.student)
+
+        response = self.client.get(reverse("api_student_progression"))
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["quizzes_done"], 0)
+        self.assertIsNone(data["average_score"])
+        self.assertEqual(data["completed_sequences"], 0)
+        self.assertEqual(data["total_sequences"], 1)
+        self.assertEqual(data["badges"], [])
+
     def test_progression_api_uses_the_latest_attempt_per_quiz(self):
         """Count repeated attempts once and use the latest score."""
         _, _, quiz = self.make_published_quiz()

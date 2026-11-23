@@ -125,7 +125,7 @@ def api_student_progression(request):
     if quizzes_done:
         average_score = round(sum(grades_by_quiz.values()) / quizzes_done, 1)
 
-        visible_sequences = Sequence.objects.filter(
+    visible_sequences = Sequence.objects.filter(
         classes__students=request.user,
         status='PUBLISHED',
     ).distinct()

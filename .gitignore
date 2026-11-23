@@ -10,6 +10,7 @@ __pycache__/
 
 # Base de données locale
 db.sqlite3
+db.postgresql
 
 # Variables d'environnement
 .env
@@ -25,3 +26,6 @@ misc/
 
 # Scripts shell
 servers.sh
+
+# Fichier Json
+./data_backup.json

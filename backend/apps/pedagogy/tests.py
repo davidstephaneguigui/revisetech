@@ -9,8 +9,8 @@ from django.db.models import ProtectedError
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.classroom.models import ActivitySelection, Classe, Suggestion
-from apps.pedagogy.models import Activity, Sequence, Session
+from apps.classroom.models import ActivitySelection, Classe, SessionCompletion, Suggestion
+from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
 from apps.testing import RevisetechTestCase
 
 
@@ -174,3 +174,28 @@ class ArchiveDraftsCommandTests(RevisetechTestCase):
         call_command("archive_drafts", stdout=StringIO())
         sequence.refresh_from_db()
         self.assertEqual(sequence.status, "EN_COURS")
+
+
+class ValidatedSessionVisibilityTests(RevisetechTestCase):
+    def test_student_sees_a_validated_session(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        session = self.make_session(sequence, is_validated=True)
+        self.make_quiz(session)
+        self.classe.sequences.add(sequence)
+        SessionCompletion.objects.create(classe=self.classe, session=session, is_included=True)
+        self.login(self.student)
+        response = self.client.get(reverse("sequence_detail", args=[sequence.id]))
+        self.assertContains(response, session.name)
+
+    def test_student_sees_a_validated_activity(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        session = self.make_session(sequence, is_validated=True)
+        quiz = self.make_quiz(session)
+        SessionActivity.objects.filter(session=session, activity=quiz).update(is_validated=True)
+        self.classe.sequences.add(sequence)
+        SessionCompletion.objects.create(classe=self.classe, session=session, is_included=True)
+        ActivitySelection.objects.create(classe=self.classe, activity=quiz, is_used=True)
+        self.login(self.student)
+        response = self.client.get(reverse("session_detail", args=[session.id]))
+        self.assertContains(response, quiz.title)   
+

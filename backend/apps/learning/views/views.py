@@ -59,7 +59,7 @@ def api_student_sequences(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def api_student_sequence_activities(request, sequence_id):
-    """List the published activities available to the student in a sequence."""
+    """List the validated activities available to the student in a sequence."""
     if 'Enseignant' in get_user_roles(request.user):
         raise PermissionDenied()
 
@@ -68,23 +68,24 @@ def api_student_sequence_activities(request, sequence_id):
         pk=sequence_id,
     )
     student_classes = sequence.classes.filter(students=request.user)
-    allowed_statuses = ("PUBLISHED",)
-
-    if sequence.status == "SOUMISE":
+    preview = sequence.status == "SOUMISE"
+    if preview:
         student_classes = student_classes.filter(main_teacher_id=sequence.creator_id)
-        allowed_statuses = ("DRAFT", "PUBLISHED")
+
+    filters = {
+        "session_activities__session__sequence": sequence,
+        # La séance doit être incluse dans le programme d'une des classes de
+        # l'élève : c'est la même règle que `can_student_access_activity`,
+        # sinon la liste propose des activités que l'élève ne peut pas ouvrir.
+        "session_activities__session__completions__classe__in": student_classes,
+        "session_activities__session__completions__is_included": True,
+    }
+    if not preview:
+        filters["session_activities__session__is_validated"] = True
+        filters["session_activities__is_validated"] = True
 
     activities = (
-        Activity.objects.filter(
-            sessions__sequence=sequence,
-            sessions__status__in=allowed_statuses,
-            status__in=allowed_statuses,
-            # La séance doit être incluse dans le programme d'une des classes de
-            # l'élève : c'est la même règle que `can_student_access_activity`,
-            # sinon la liste propose des activités que l'élève ne peut pas ouvrir.
-            sessions__completions__classe__in=student_classes,
-            sessions__completions__is_included=True,
-        )
+        Activity.objects.filter(**filters)
         .filter(
             Q(is_local=True, classe__in=student_classes)
             | Q(
@@ -97,9 +98,9 @@ def api_student_sequence_activities(request, sequence_id):
             'id',
             'title',
             'activity_type',
-            session_id=F('sessions__pk'),
-            session_name=F('sessions__name'),
-            session_order=F('sessions__order'),
+            session_id=F('session_activities__session_id'),
+            session_name=F('session_activities__session__name'),
+            session_order=F('session_activities__session__order'),
         )
         .order_by('session_order', 'session_id', 'title', 'pk')
         .distinct()

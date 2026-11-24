@@ -3,9 +3,19 @@ from django.test import TestCase
 
 from apps.accounts.models import User
 from apps.classroom.models import ActivitySelection, Classe
-from apps.pedagogy.models import Activity, Chapter, Choice, Matiere, Question, Sequence, Session
+from apps.pedagogy.models import (
+    Activity,
+    Chapter,
+    Choice,
+    Matiere,
+    Question,
+    Sequence,
+    Session,
+    SessionActivity,
+)
 
 ADMIN = 'Administrateur'
+
 
 def make_user(username, role_name=None):
     # On utilise get_or_create pour éviter l'erreur UNIQUE constraint
@@ -17,6 +27,7 @@ def make_user(username, role_name=None):
         group, _ = Group.objects.get_or_create(name=role_name)
         user.groups.add(group)
     return user
+
 
 class RevisetechTestCase(TestCase):
     def _ensure_users(self):
@@ -79,8 +90,9 @@ class RevisetechTestCase(TestCase):
 
     def make_published_quiz(self, questions=1, assign=True, **kwargs):
         seq = self.make_sequence(status="VALIDEE")
-        ses = self.make_session(seq, status="PUBLISHED")
-        quiz = self.make_quiz(ses, status="PUBLISHED", questions=questions, **kwargs)
+        ses = self.make_session(seq, is_validated=True)
+        quiz = self.make_quiz(ses, questions=questions, **kwargs)
+        SessionActivity.objects.filter(session=ses, activity=quiz).update(is_validated=True)
         if assign:
             self.classe.sequences.add(seq)
             from apps.classroom.models import SessionCompletion

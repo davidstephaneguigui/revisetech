@@ -7,7 +7,7 @@ from apps.classroom.models import ActivitySelection, SessionCompletion
 from apps.classroom.utils import can_student_access_activity
 from apps.learning.models import Badge, Result
 
-from ..models import Activity, Chapter, Choice, Matiere, Sequence, Session
+from ..models import Activity, Chapter, Choice, Matiere, Sequence, Session, SessionActivity
 from .activities import can_view_unpublished
 
 
@@ -73,7 +73,7 @@ def sequence_detail(request, sequence_id):
         sessions = sequence.sessions.all()
     else:
         # Students only see published sessions
-        sessions = sequence.sessions.filter(status='PUBLISHED')
+        sessions = sequence.sessions.filter(is_validated=True)
         
     context = {
         'sequence': sequence,
@@ -90,9 +90,9 @@ def session_detail(request, session_id):
     """
     session = get_object_or_404(Session, id=session_id)
     
-    # Security check: Students cannot access unpublished sessions
-    if not can_view_unpublished(request.user) and session.status != 'PUBLISHED':
-        raise Http404("Cette séance n'est pas encore publiée.")
+    # Security check: Students cannot access unvalidated sessions
+    if not can_view_unpublished(request.user) and not session.is_validated:
+        raise Http404("Cette séance n'est pas encore validée.")
     
     if can_view_unpublished(request.user):
         activities = session.activities.all()
@@ -111,9 +111,17 @@ def session_detail(request, session_id):
             is_used=True,
         ).values_list('activity_id', flat=True)
 
+        validated_activity_ids = SessionActivity.objects.filter(
+            session=session,
+            is_validated=True,
+        ).values_list('activity_id', flat=True)
+
         activities = session.activities.filter(
             Q(is_local=True, classe__in=eligible_classes)
-            | Q(is_local=False, id__in=selected_global_ids, status='PUBLISHED')
+            | (
+                Q(is_local=False, id__in=selected_global_ids)
+                & Q(id__in=validated_activity_ids)
+            )
         ).distinct()
         
     context = {

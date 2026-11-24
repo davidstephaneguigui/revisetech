@@ -131,6 +131,10 @@ la classe de l'élève, et chaque séance ou activité doit être retenue
 séquence `SOUMISE` n'est visible que des classes dont l'enseignant principal en
 est le créateur.
 
+Depuis le lot 8, la séance doit aussi être `is_validated` et le lien
+`SessionActivity` validé : `Session.status` et `Activity.status` ne décident
+plus de la visibilité côté élève.
+
 ### API élève
 
 Les routes sont sous `/eleve/api/...` (`apps/learning/urls.py`), avec
@@ -165,6 +169,9 @@ Le cycle de vie est en cours de refonte ; le journal est dans
   Le préavis J-7 puis J-24h prévu par le journal n'existe pas encore.
 - `parent_sequence` existe, mais aucun service de fork ne le renseigne : une
   séquence archivée ne peut pas encore être reprise.
-- La visibilité repose encore sur `Session.status` et `Activity.status`
-  (`navigation.py` filtre `PUBLISHED`) ; le modèle cible s'appuie sur
-  `Session.is_validated` et `SessionActivity.is_validated`.
+- `can_student_access_activity` (`classroom/utils.py`) ne vérifie pas la
+  validation du lien `SessionActivity` : une activité non validée reste
+  ouvrable par URL directe. Les activités locales sont encore créées avec
+  `status='PUBLISHED'` et un lien non validé (`classroom/views/activities.py`),
+  et `authoring/views/dashboard.py` filtre encore sur
+  `activities__status='PUBLISHED'`.

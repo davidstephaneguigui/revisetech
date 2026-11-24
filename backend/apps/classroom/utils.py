@@ -137,8 +137,7 @@ def can_student_access_activity(student, activity):
         if not can_student_access_sequence(student, sequence):
             continue
         # Une séquence soumise est une prévisualisation : rien n'y est encore validé.
-        # Une activité locale appartient à la classe : l'enseignant qui l'ajoute la valide par construction.
-        if sequence.status != "SOUMISE" and not activity.is_local:
+        if sequence.status != "SOUMISE":
             if not session.is_validated:
                 continue
             if not SessionActivity.objects.filter(

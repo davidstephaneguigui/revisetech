@@ -66,11 +66,14 @@ class StudentVisibilityTests(RevisetechTestCase):
                 local = Activity.objects.create(
                     title=f"Locale {classe.name}",
                     activity_type="EXERCISE",
-                    status="PUBLISHED",
                     is_local=True,
                     classe=classe,
                 )
-                local.sessions.add(self.session)
+                SessionActivity.objects.create(
+                    session=self.session,
+                    activity=local,
+                    is_validated=True,
+                )
                 response = self.client.get(reverse("activity_detail", args=[local.id]))
                 self.assertEqual(response.status_code, expected)
 

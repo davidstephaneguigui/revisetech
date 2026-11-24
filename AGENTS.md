@@ -175,9 +175,6 @@ Le cycle de vie est en cours de refonte ; le journal est dans
   d'origine, réservée à son créateur : `create_variant` accepte tout
   concepteur, mais les autres n'ont aucun point d'entrée. Cela viendra avec la
   page « Séquences validées » (point 7 du backlog).
-- Les activités locales créées avant le lot 8 ont un lien `SessionActivity` non
-  validé : `can_student_access_activity` les exempte du contrôle, faute de quoi
-  l'élève ne les verrait plus. Une migration de données devra valider ces liens.
 - Cloner une activité non validée reste possible (`add_existing_activity`) :
   c'est un test en échec attendu dans `apps/classroom/tests.py`.
 - L'onglet `?status=PUBLISHED` du tableau de bord concepteur est un alias de

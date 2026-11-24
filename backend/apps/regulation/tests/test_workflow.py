@@ -1,9 +1,11 @@
 """Matrice des transitions du cycle de vie d'une séquence."""
+from datetime import timedelta
+
+from django.utils import timezone
 
 from apps.regulation import workflow
 from apps.testing import RevisetechTestCase
 
-# Ce que le journal du 23/11 fixe, action par action.
 TRANSITIONS_ATTENDUES = {
     ("submit_content", "EN_COURS", "SOUMISE"),
     ("cancel_submission", "SOUMISE", "EN_COURS"),
@@ -24,3 +26,32 @@ class TransitionMatrixTests(RevisetechTestCase):
             for depart in departs
         }
         self.assertEqual(reelles, TRANSITIONS_ATTENDUES)
+
+
+class TimestampTests(RevisetechTestCase):
+    def test_submission_stamps_the_sequence(self):
+        sequence = self.make_sequence(status="EN_COURS")
+        self.make_quiz(self.make_session(sequence))
+        workflow.apply(sequence, "submit_content", self.designer)
+        sequence.refresh_from_db()
+        self.assertIsNotNone(sequence.submitted_at)
+
+    def test_validation_stamps_the_sequence(self):
+        sequence = self.make_sequence(status="SOUMISE")
+        workflow.apply(sequence, "validate_content", self.regulator)
+        sequence.refresh_from_db()
+        self.assertIsNotNone(sequence.validated_at)
+        self.assertIsNone(sequence.submitted_at)
+
+    def test_invalidation_clears_the_validation_date(self):
+        sequence = self.make_sequence(status="VALIDEE", validated_at=timezone.now())
+        workflow.apply(sequence, "invalidate_content", self.regulator)
+        sequence.refresh_from_db()
+        self.assertIsNone(sequence.validated_at)
+
+    def test_second_review_keeps_the_submission_date(self):
+        submitted = timezone.now() - timedelta(days=1)
+        sequence = self.make_sequence(status="SOUMISE", submitted_at=submitted)
+        workflow.apply(sequence, "request_second_review", self.regulator)
+        sequence.refresh_from_db()
+        self.assertEqual(sequence.submitted_at, submitted)    

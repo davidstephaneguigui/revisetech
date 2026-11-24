@@ -109,6 +109,11 @@ reason="OTHER")`, jamais par une affectation directe de `sequence.status`.
 `apply()` vérifie le rôle et l'état de départ, met à jour la séquence, rafraîchit
 le statut du chapitre et écrit une ligne `ReviewAction`.
 
+Chaque état atteint porte son horodatage : `SOUMISE` → `submitted_at`,
+`VALIDEE` → `validated_at`, `ARCHIVEE` → `archived_at` ; ceux des états quittés
+sont effacés. Une transition qui ne change pas d'état (`request_second_review`)
+ne touche à aucune date.
+
 Un rejet archive la séquence : pour retravailler, on forke. Il n'y a plus
 d'étape de publication ; valider une séquence la rend prescriptible.
 
@@ -155,8 +160,6 @@ de modèle sont en français : les conserver.
 Le cycle de vie est en cours de refonte ; le journal est dans
 `logs/weeks/week-2026-48/`. Écarts connus, à ne pas corriger au passage :
 
-- `submitted_at` et `validated_at` sont déclarés mais jamais renseignés :
-  `apply()` ne date que l'archivage.
 - Aucune commande ne déclenche `auto_archive`, et le préavis J-7 puis J-24h
   n'existe pas. `archive_drafts` archive à la place des `EN_COURS` par un
   `QuerySet.update()`, donc sans historique ni rafraîchissement du chapitre :

@@ -79,12 +79,19 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
         )
 
     # 3. Mise à jour du statut de la séquence
+    previous = sequence.status
     sequence.status = target
     if comment and action in ["validate_content"]:
         sequence.regulator_comment = comment
-    if target == SequenceStatus.ARCHIVEE:
-        sequence.archived_at = timezone.now()
-        sequence.archive_reason = ARCHIVE_REASONS[action]
+
+    if target != previous:
+        now = timezone.now()
+        sequence.submitted_at = now if target == SequenceStatus.SOUMISE else None
+        sequence.validated_at = now if target == SequenceStatus.VALIDEE else None
+        sequence.archived_at = now if target == SequenceStatus.ARCHIVEE else None
+        if target == SequenceStatus.ARCHIVEE:
+            sequence.archive_reason = ARCHIVE_REASONS[action]
+
     sequence.save()
 
     # 4. Le chapitre suit l'état de ses séquences

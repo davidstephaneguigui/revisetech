@@ -199,3 +199,13 @@ class ValidatedSessionVisibilityTests(RevisetechTestCase):
         response = self.client.get(reverse("session_detail", args=[session.id]))
         self.assertContains(response, quiz.title)   
 
+    def test_student_cannot_open_an_unvalidated_activity(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        session = self.make_session(sequence, is_validated=True)
+        quiz = self.make_quiz(session)
+        self.classe.sequences.add(sequence)
+        SessionCompletion.objects.create(classe=self.classe, session=session, is_included=True)
+        ActivitySelection.objects.create(classe=self.classe, activity=quiz, is_used=True)
+        self.login(self.student)
+        response = self.client.get(reverse("activity_detail", args=[quiz.id]))
+        self.assertEqual(response.status_code, 404)

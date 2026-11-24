@@ -2,7 +2,7 @@ from django.db.models import Exists, OuterRef, Q
 
 from apps.classroom.models import ActivitySelection, SessionCompletion
 from apps.learning.models import Result
-from apps.pedagogy.models import Sequence
+from apps.pedagogy.models import Sequence, SessionActivity
 
 
 def get_student_global_score(student):
@@ -133,8 +133,20 @@ def can_student_access_activity(student, activity):
 
     # 2. Vérifier que l'activité est dans une séance incluse et une séquence accessible
     for session in activity.sessions.all():
-        if not can_student_access_sequence(student, session.sequence):
+        sequence = session.sequence
+        if not can_student_access_sequence(student, sequence):
             continue
+        # Une séquence soumise est une prévisualisation : rien n'y est encore validé.
+        # Une activité locale appartient à la classe : l'enseignant qui l'ajoute la valide par construction.
+        if sequence.status != "SOUMISE" and not activity.is_local:
+            if not session.is_validated:
+                continue
+            if not SessionActivity.objects.filter(
+                session=session,
+                activity=activity,
+                is_validated=True,
+            ).exists():
+                continue
         if not SessionCompletion.objects.filter(
             classe__in=student_classes,
             session=session,

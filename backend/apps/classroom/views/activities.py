@@ -2,10 +2,11 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_teacher
-from apps.pedagogy.models import Activity, Session
+from apps.pedagogy.models import Activity, Session, SessionActivity
 
 from ..forms import (
     LocalActivityForm,
@@ -26,13 +27,18 @@ def create_local_activity(request, class_id, session_id):
             activity.is_local = True
             activity.creator = request.user
             activity.classe = classe
-            activity.status = 'PUBLISHED'
-            
+
             # 1. On sauvegarde d'abord l'activité en base de données
-            activity.save() 
-            
-            # 2. On ajoute la séance à la relation ManyToMany
-            activity.sessions.add(session)
+            activity.save()
+
+            # 2. L'enseignant l'ajoute à son programme : le lien est validé
+            SessionActivity.objects.create(
+                session=session,
+                activity=activity,
+                is_validated=True,
+                validated_by=request.user,
+                validated_at=timezone.now(),
+            )
             
             messages.success(request, "L'activité locale a été ajoutée à cette séance.")
             return redirect('prepare_session', class_id=classe.id, session_id=session.id)
@@ -62,12 +68,17 @@ def import_global_activity(request, activity_id):
         activity_type=global_activity.activity_type,
         is_local=True,
         creator=request.user,
-        status='PUBLISHED'
     )
-    
+
     # On la lie à la séance d'origine pour qu'elle apparaisse dans la préparation
     if session:
-        local_activity.sessions.add(session)
+        SessionActivity.objects.create(
+            session=session,
+            activity=local_activity,
+            is_validated=True,
+            validated_by=request.user,
+            validated_at=timezone.now(),
+        )
         
     # On demande à l'enseignant de choisir sa classe (pour l'instant, on prend la première)
     # Idéalement, il faudrait un select, mais en TGV on fait au plus simple pour tester
@@ -158,10 +169,15 @@ def add_existing_activity(request, class_id, session_id):
         is_local=True,
         creator=request.user,
         classe=classe,
-        status='PUBLISHED'
     )
-    # On l'attache à la séance
-    new_activity.sessions.add(session)
+    # On l'attache à la séance et on valide le lien
+    SessionActivity.objects.create(
+        session=session,
+        activity=new_activity,
+        is_validated=True,
+        validated_by=request.user,
+        validated_at=timezone.now(),
+    )
     
     messages.success(request, f"L'activité '{original_activity.title}' a été ajoutée à votre séance.")
     return redirect('prepare_session', class_id=classe.id, session_id=session.id)

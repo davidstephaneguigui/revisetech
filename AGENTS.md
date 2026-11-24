@@ -169,9 +169,8 @@ Le cycle de vie est en cours de refonte ; le journal est dans
   Le préavis J-7 puis J-24h prévu par le journal n'existe pas encore.
 - `parent_sequence` existe, mais aucun service de fork ne le renseigne : une
   séquence archivée ne peut pas encore être reprise.
-- - Les activités locales sont créées avec `status='PUBLISHED'` et un lien
-  `SessionActivity` non validé (`classroom/views/activities.py`) :
-  `can_student_access_activity` les exempte du contrôle de validation, faute de
-  quoi l'élève ne les verrait plus. Le parcours enseignant devra valider le lien
-  à la création.
-- `authoring/views/dashboard.py` filtre encore sur `activities__status='PUBLISHED'`.
+- Les activités locales créées avant le lot 8 ont un lien `SessionActivity` non
+  validé : `can_student_access_activity` les exempte du contrôle, faute de quoi
+  l'élève ne les verrait plus. Une migration de données devra valider ces liens.
+- Cloner une activité non validée reste possible (`add_existing_activity`) :
+  c'est un test en échec attendu dans `apps/classroom/tests.py`.

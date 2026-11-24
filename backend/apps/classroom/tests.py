@@ -17,7 +17,7 @@ from apps.classroom.models import (
 )
 from apps.classroom.utils import compute_sequence_stats, get_student_global_score
 from apps.learning.models import Result
-from apps.pedagogy.models import Activity, Choice, Question
+from apps.pedagogy.models import Activity, Choice, Question, SessionActivity
 from apps.testing import RevisetechTestCase
 
 
@@ -265,6 +265,16 @@ class SessionPreparationTests(RevisetechTestCase):
         self.assertTrue(local.is_local)
         self.assertEqual((local.classe, local.creator), (self.classe, self.teacher))
 
+    def test_local_activity_is_validated_for_the_session(self):
+        self.client.post(
+            reverse("create_local_activity", args=[self.classe.id, self.session.id]),
+            {"title": "Rappel de cours", "activity_type": "COURSE", "content": "…"},
+        )
+        local = Activity.objects.get(title="Rappel de cours")
+        link = SessionActivity.objects.get(session=self.session, activity=local)
+        self.assertTrue(link.is_validated)
+        self.assertNotEqual(local.status, "PUBLISHED")
+
     def test_moving_an_activity_changes_the_order_for_the_class_only(self):
         second = self.make_quiz(self.session, status="PUBLISHED", title="Second quiz")
         self.client.post(
@@ -276,14 +286,14 @@ class SessionPreparationTests(RevisetechTestCase):
         self.assertEqual(response.context["all_activities"], [second, self.quiz])
 
     @expectedFailure
-    def test_draft_activity_cannot_be_cloned_as_published(self):
-        """Rapport 2.4 : cloner une activité en brouillon crée une copie publiée."""
+    def test_draft_activity_cannot_be_cloned(self):
+        """Reste à faire : une activité non validée ne devrait pas être copiable."""
         draft = self.make_quiz(self.make_session(self.make_sequence()), title="Non validé")
         self.client.post(
             reverse("add_existing_activity", args=[self.classe.id, self.session.id]),
             {"global_activity_id": draft.id},
         )
-        self.assertFalse(Activity.objects.filter(is_local=True, status="PUBLISHED").exists())
+        self.assertFalse(Activity.objects.filter(is_local=True, title__startswith="Non validé").exists())
 
     @expectedFailure
     def test_cloned_quiz_keeps_its_questions(self):

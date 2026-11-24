@@ -5,15 +5,17 @@ Run the test suite with::
 
     python manage.py test --settings=config.settings_test
 
-The production and development settings use PostgreSQL (see ``settings.py``).
 The application role may not own the ``CREATEDB`` privilege, which Django needs
 to create its temporary test database. This module keeps the whole project
-configuration and only swaps the database backend for an in-memory SQLite
-database, so the test suite stays runnable on any workstation.
+configuration and swaps two things:
 
-As soon as the PostgreSQL role is allowed to create databases
-(``ALTER ROLE revisetech_user CREATEDB;``), the suite can also be run against
-PostgreSQL with the default settings.
+- the database backend, for an in-memory SQLite database, so the suite stays
+  runnable on any workstation;
+- the password hashers, for MD5, so the ten users built by ``apps.testing``
+  cost milliseconds instead of seconds.
+
+MD5 is acceptable here only because the test data is thrown away; it must never
+be used by ``settings.py``.
 """
 
 from .settings import *  # noqa: F403
@@ -24,3 +26,5 @@ DATABASES = {
         "NAME": ":memory:",
     }
 }
+
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

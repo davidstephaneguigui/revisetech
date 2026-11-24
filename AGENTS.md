@@ -37,11 +37,11 @@ cd backend && ./.venv/bin/python manage.py test \
 et `backend/test_deepseek_stream.py` correspondent au motif `test*.py` de Django
 et appellent la vraie API DeepSeek à l'import.
 
-La suite complète prend une dizaine de minutes : `apps/testing.py` crée une
-dizaine d'utilisateurs par test avec le hachage PBKDF2 par défaut. Pendant
-l'itération, ne lancer que l'application ou le module modifié.
-`config/test_settings.py` propose des hachages MD5 mais hérite de la base
-PostgreSQL : ce n'est pas un remplacement de `config.settings_test`.
+`apps/testing.py` crée une dizaine d'utilisateurs par test, mais
+`config/settings_test.py` remplace PBKDF2 par MD5 : le coût par test tombe à
+quelques millisecondes et un run est dominé par le démarrage de Django et le
+rejeu des migrations. Pendant l'itération, ne lancer que l'application ou le
+module modifié.
 
 ### Lint et build
 

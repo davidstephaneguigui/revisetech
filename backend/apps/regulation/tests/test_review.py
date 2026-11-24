@@ -28,6 +28,12 @@ class RejectionTests(RevisetechTestCase):
         self.assertEqual(action.user, self.regulator2)
         self.assertEqual(action.sequence, self.sequence)
 
+    def test_rejection_records_the_archive_metadata(self):
+        self.client.post(self.url, JUSTIFICATION)
+        self.sequence.refresh_from_db()
+        self.assertIsNotNone(self.sequence.archived_at)
+        self.assertEqual(self.sequence.archive_reason, "REJETEE")
+
     def test_only_submitted_sequences_can_be_rejected(self):
         validated = self.make_sequence(status="VALIDEE")
         self.client.post(reverse("reject_sequence", args=[validated.id]), JUSTIFICATION)
@@ -42,11 +48,6 @@ class InvalidationTests(RevisetechTestCase):
         sequence.refresh_from_db()
         return sequence
 
-    def test_validated_intention_goes_back_to_work(self):
-        sequence = self.invalidate(self.make_sequence(status="EN_COURS"))
-        self.assertEqual(sequence.status, "EN_COURS")
-        self.assertEqual(ReviewAction.objects.get().action_type, "INVALIDATE_INTENT")
-
     def test_validated_content_goes_back_to_work(self):
         sequence = self.invalidate(self.make_sequence(status="VALIDEE"))
         self.assertEqual(sequence.status, "EN_COURS")
@@ -54,14 +55,19 @@ class InvalidationTests(RevisetechTestCase):
 
     def test_invalidation_needs_a_comment(self):
         sequence = self.invalidate(
-            self.make_sequence(status="EN_COURS"), {"reason": "OTHER", "comment": ""}
+            self.make_sequence(status="VALIDEE"), {"reason": "OTHER", "comment": ""}
         )
+        self.assertEqual(sequence.status, "VALIDEE")
+        self.assertFalse(ReviewAction.objects.exists())
+
+    def test_sequence_in_progress_is_not_touched(self):
+        sequence = self.invalidate(self.make_sequence(status="EN_COURS"))
         self.assertEqual(sequence.status, "EN_COURS")
+        self.assertFalse(ReviewAction.objects.exists())
 
     def test_archived_sequence_cannot_be_invalidated(self):
         sequence = self.invalidate(self.make_sequence(status="ARCHIVEE"))
         self.assertEqual(sequence.status, "ARCHIVEE")
-        self.assertEqual(ReviewAction.objects.count(), 0)
 
 
 class ContentValidationTests(RevisetechTestCase):

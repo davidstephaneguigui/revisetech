@@ -1,7 +1,5 @@
 """Cycle de vie côté régulateur : visibilité du chapitre, second avis, dévalidation."""
 
-from unittest import expectedFailure
-
 from django.urls import reverse
 
 from apps.regulation.models import ReviewAction
@@ -81,7 +79,6 @@ class DevalidationTests(RevisetechTestCase):
         self.assertEqual(self.sequence.status, "VALIDEE")
         self.assertEqual(response.status_code, 403)
 
-    @expectedFailure
     def test_devalidation_hides_the_chapter(self):
         """La dévalidation passe encore à côté du rafraîchissement du chapitre."""
         self.chapter.status = "PUBLISHED"

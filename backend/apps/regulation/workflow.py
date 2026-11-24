@@ -1,6 +1,8 @@
 from django.core.exceptions import PermissionDenied
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.pedagogy.models import ArchiveReason, SequenceStatus
 from apps.regulation.models import ReviewAction
 
 # Dictionnaire des transitions autorisées
@@ -16,7 +18,14 @@ TRANSITIONS = {
     "abandon": ({"VALIDEE"}, "ARCHIVEE", "Régulateur"),
     "auto_archive": ({"SOUMISE"}, "ARCHIVEE", None),
 }
-
+# Motif d'archivage, déduit de l'action.
+# À ne pas confondre avec le paramètre `reason` de apply(), qui décrit
+# pourquoi le régulateur a refusé (ReviewAction.reason).
+ARCHIVE_REASONS = {
+    "reject_content": ArchiveReason.REJETEE,
+    "abandon": ArchiveReason.ABANDONNEE,
+    "auto_archive": ArchiveReason.AUTO,
+}
 
 def refresh_chapter_status(chapter):
     """Un chapitre est visible dès qu'il contient une séquence validée.
@@ -39,8 +48,8 @@ def has_content_in_every_session(sequence):
 def apply(sequence, action, user, comment="", reason="OTHER"):
     """
     Apply a transition to a sequence.
-    Verifies permissions, current status, and updates the cascade (sessions/activities).
-    Also records the action in the history (ReviewAction).
+    Verifies the required role and the current status, updates the sequence,
+    refreshes its chapter and records the action in the history (ReviewAction).
     """
     if action not in TRANSITIONS:
         raise ValueError(f"Action inconnue : {action}")
@@ -73,30 +82,15 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
     sequence.status = target
     if comment and action in ["validate_content"]:
         sequence.regulator_comment = comment
+    if target == SequenceStatus.ARCHIVEE:
+        sequence.archived_at = timezone.now()
+        sequence.archive_reason = ARCHIVE_REASONS[action]
     sequence.save()
 
     # 4. Le chapitre suit l'état de ses séquences
     refresh_chapter_status(sequence.chapter)
 
-    # 5. Cascade sur les séances et activités
-    if action == "publish":
-        for session in sequence.sessions.all():
-            session.status = 'PUBLISHED'
-            session.save()
-            for activity in session.activities.all():
-                activity.status = 'PUBLISHED'
-                activity.save()
-                
-    elif action == "unpublish":
-        for session in sequence.sessions.all():
-            session.status = 'DRAFT'
-            session.save()
-            for activity in session.activities.all():
-                if not activity.is_local:
-                    activity.status = 'DRAFT'
-                    activity.save()
-
-    # 6. Enregistrement de l'historique
+    # 5. Enregistrement de l'historique
     ReviewAction.objects.create(
         sequence=sequence, 
         user=user, 

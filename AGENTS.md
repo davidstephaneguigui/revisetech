@@ -155,12 +155,14 @@ de modèle sont en français : les conserver.
 Le cycle de vie est en cours de refonte ; le journal est dans
 `logs/weeks/week-2026-48/`. Écarts connus, à ne pas corriger au passage :
 
-- `apply()` conserve deux branches mortes `publish` / `unpublish`, devenues
-  inatteignables depuis la suppression de ces actions.
-- `apply()` ne renseigne ni `archived_at` ni `archive_reason` : un rejet archive
-  sans horodatage ni motif.
-- `invalidate_sequence` affecte `sequence.status` directement, sans passer par
-  `apply()` : ni rafraîchissement du chapitre, ni historique normalisé.
+- `submitted_at` et `validated_at` sont déclarés mais jamais renseignés :
+  `apply()` ne date que l'archivage.
+- Aucune commande ne déclenche `auto_archive`, et le préavis J-7 puis J-24h
+  n'existe pas. `archive_drafts` archive à la place des `EN_COURS` par un
+  `QuerySet.update()`, donc sans historique ni rafraîchissement du chapitre :
+  à réécrire sur `apply()`, et à réaligner sur la matrice (`SOUMISE`).
+- `parent_sequence` existe, mais aucun service de fork ne le renseigne : une
+  séquence archivée ne peut pas encore être reprise.
 - La visibilité repose encore sur `Session.status` et `Activity.status`
   (`navigation.py` filtre `PUBLISHED`) ; le modèle cible s'appuie sur
   `Session.is_validated` et `SessionActivity.is_validated`.

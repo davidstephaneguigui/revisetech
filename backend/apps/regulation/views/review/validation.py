@@ -68,38 +68,31 @@ def reject_sequence(request, sequence_id):
 @is_regulator
 def invalidate_sequence(request, sequence_id):
     """
-    Allows a regulator to cancel a validation with a mandatory reason and comment.
+    Sends a validated sequence back to work.
+
+    Only ``VALIDEE`` can be invalidated: the four-state model has no validated
+    intention left to cancel, and cancelling a submission is the designer's
+    ``cancel_submission``, not a regulator action.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id)
-    
-    # On vérifie d'abord si le statut permet l'annulation
-    if sequence.status not in ['EN_COURS', 'SOUMISE', 'VALIDEE']:
+
+    if sequence.status != "VALIDEE":
         messages.error(request, "Cette action n'est pas autorisée pour cette séquence.")
-        return redirect('regulator_dashboard')
+        return redirect("regulator_dashboard")
 
     form = DevalidationForm(request.POST)
     if form.is_valid():
-        action = form.save(commit=False)
-        action.sequence = sequence
-        action.user = request.user
-        
-        # Case 1: Cancelling intention validation
-        if sequence.status == 'EN_COURS':
-            action.action_type = 'INVALIDATE_INTENT'
-            sequence.status = 'EN_COURS'
-            
-        # Case 2: Cancelling content validation
-        elif sequence.status in ['SOUMISE', 'VALIDEE']:
-            action.action_type = 'INVALIDATE_CONTENT'
-            sequence.status = 'EN_COURS'
-            
-        action.save()
-        sequence.save()
-        messages.warning(request, f"La validation de la séquence '{sequence.name}' a été annulée.")
+        reason = form.cleaned_data.get("reason", "OTHER")
+        comment = form.cleaned_data.get("comment", "")
+        try:
+            workflow.apply(sequence, "invalidate_content", request.user, comment, reason)
+            messages.warning(request, f"La validation de la séquence '{sequence.name}' a été annulée.")
+        except (ValueError, PermissionDenied) as e:
+            messages.error(request, str(e))
     else:
         messages.error(request, "Vous devez obligatoirement justifier cette annulation par un commentaire.")
-            
-    return redirect('regulator_dashboard')
+
+    return redirect("regulator_dashboard")
 
 
 @require_POST

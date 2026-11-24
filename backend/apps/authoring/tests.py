@@ -229,3 +229,51 @@ class ProposalTests(RevisetechTestCase):
         self.assertFalse(self.local.is_local)
         self.assertNotEqual(self.local.status, "PUBLISHED")
 
+
+class ForkViewTests(RevisetechTestCase):
+    def test_designer_forks_a_validated_sequence(self):
+        original = self.make_sequence(status="VALIDEE")
+        self.make_session(original)
+        self.login(self.designer)
+
+        response = self.client.post(reverse("create_variant", args=[original.id]))
+
+        variant = original.variants.get()
+        self.assertRedirects(response, reverse("manage_sequence", args=[variant.id]))
+        self.assertEqual(variant.creator, self.designer)
+        self.assertEqual(variant.status, "EN_COURS")
+
+    def test_any_designer_can_fork_a_validated_sequence(self):
+        original = self.make_sequence(status="VALIDEE")
+        self.login(self.other_designer)
+
+        response = self.client.post(reverse("create_variant", args=[original.id]))
+
+        variant = original.variants.get()
+        self.assertRedirects(response, reverse("manage_sequence", args=[variant.id]))
+        self.assertEqual(variant.creator, self.other_designer)
+
+    def test_designer_cannot_fork_a_draft(self):
+        original = self.make_sequence(status="EN_COURS")
+        self.login(self.designer)
+
+        response = self.client.post(reverse("create_variant", args=[original.id]))
+
+        self.assertRedirects(response, reverse("designer_dashboard"))
+        self.assertFalse(original.variants.exists())
+
+    def test_validated_sequence_page_offers_the_variant_button(self):
+        original = self.make_sequence(status="VALIDEE")
+        self.login(self.designer)
+
+        response = self.client.get(reverse("manage_sequence", args=[original.id]))
+
+        self.assertContains(response, reverse("create_variant", args=[original.id]))
+
+    def test_draft_sequence_page_has_no_variant_button(self):
+        original = self.make_sequence(status="EN_COURS")
+        self.login(self.designer)
+
+        response = self.client.get(reverse("manage_sequence", args=[original.id]))
+
+        self.assertNotContains(response, reverse("create_variant", args=[original.id]))

@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer
 from apps.pedagogy.models import Chapter, PlannedSession, Sequence, Session
+from apps.pedagogy.services import fork_sequence
 from apps.regulation import workflow
 
 from ..forms import (
@@ -431,3 +432,25 @@ def delete_sequence(request, sequence_id):
         messages.error(request, _("Vous ne pouvez pas supprimer une séquence qui est déjà engagée dans le processus de validation."))
         return redirect('manage_sequence', sequence_id=sequence.id)
 
+
+@require_POST
+@login_required
+@is_designer
+def create_variant(request, sequence_id):
+    """Crée une variante modifiable d'une séquence validée ou archivée."""
+    original = get_object_or_404(Sequence, id=sequence_id)
+
+    if original.status not in {"VALIDEE", "ARCHIVEE"}:
+        messages.error(
+            request,
+            _("Seule une séquence validée ou archivée peut être reprise en variante."),
+        )
+        return redirect("designer_dashboard")
+
+    variant = fork_sequence(
+        original,
+        request.user,
+        request.POST.get("comment", ""),
+    )
+    messages.success(request, _("La variante a été créée."))
+    return redirect("manage_sequence", sequence_id=variant.id)

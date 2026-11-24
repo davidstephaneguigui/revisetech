@@ -1,0 +1,58 @@
+"""Services du domaine pédagogique."""
+
+from django.db import transaction
+
+from .models import Sequence, Session, SessionActivity, SessionPhase
+
+
+@transaction.atomic
+def fork_sequence(original, author, comment=""):
+    """Crée une variante modifiable de `original`, prête à être retravaillée.
+
+    Les séances sont copiées ; les activités sont seulement référencées, car
+    une activité appartient au catalogue et peut servir plusieurs séquences.
+    Les activités locales sont écartées : elles appartiennent à une classe.
+    """
+    variant = Sequence.objects.create(
+        name=original.name,
+        chapter=original.chapter,
+        creator=author,
+        tags=original.tags,
+        objectives=original.objectives,
+        modalities=original.modalities,
+        parent_sequence=original,
+        variant_comment=comment,
+    )
+
+    for session in original.sessions.prefetch_related("session_activities", "phases__activity"):
+        copied = Session.objects.create(
+            sequence=variant,
+            order=session.order,
+            name=session.name,
+            objective=session.objective,
+            session_type=session.session_type,
+            is_essential=session.is_essential,
+        )
+        SessionActivity.objects.bulk_create(
+            SessionActivity(session=copied, activity=link.activity)
+            for link in session.session_activities.all()
+            if not link.activity.is_local
+        )
+        SessionPhase.objects.bulk_create(
+            SessionPhase(
+                session=copied,
+                order=phase.order,
+                name=phase.name,
+                duration_minutes=phase.duration_minutes,
+                objective=phase.objective,
+                instructions=phase.instructions,
+                activity=(
+                    phase.activity
+                    if phase.activity and not phase.activity.is_local
+                    else None
+                ),
+            )
+            for phase in session.phases.all()
+        )        
+
+    return variant

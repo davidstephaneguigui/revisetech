@@ -20,6 +20,7 @@ urlpatterns = [
     path('session/<int:session_id>/edit/', views.edit_session, name='edit_session'),
     path('session/<int:session_id>/move/<str:direction>/', views.move_session, name='move_session'),
     path('sequence/<int:sequence_id>/delete/', views.delete_sequence, name='delete_sequence'),
+    path('sequence/<int:sequence_id>/variant/', views.create_variant, name='create_variant'),
     path('sequence/create', views.create_sequence, name='create_sequence'),
     path('activity/<int:activity_id>/propose/', views.propose_activity, name='propose_activity'),
     path('proposals/', views.designer_proposals, name='designer_proposals'),

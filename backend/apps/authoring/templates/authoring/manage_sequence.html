@@ -263,6 +263,19 @@
                 </form>
             {% endwith %}
 
+            {% if sequence.status == 'VALIDEE' or sequence.status == 'ARCHIVEE' %}
+                <form method="post" action="{% url 'create_variant' sequence.id %}" class="mt-4">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="variantComment" class="form-label">Pourquoi cette variante ?</label>
+                        <textarea class="form-control" id="variantComment" name="comment" rows="2"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">
+                        Reprendre en variante
+                    </button>
+                </form>
+            {% endif %}
+
         </div>
     </div>
 

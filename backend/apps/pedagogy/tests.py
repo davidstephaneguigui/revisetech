@@ -10,7 +10,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.classroom.models import ActivitySelection, Classe, SessionCompletion, Suggestion
-from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
+from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity, SessionPhase
+from apps.pedagogy.services import fork_sequence
 from apps.testing import RevisetechTestCase
 
 
@@ -209,3 +210,73 @@ class ValidatedSessionVisibilityTests(RevisetechTestCase):
         self.login(self.student)
         response = self.client.get(reverse("activity_detail", args=[quiz.id]))
         self.assertEqual(response.status_code, 404)
+
+
+class ForkTests(RevisetechTestCase):
+    def test_fork_copies_the_sessions_and_links_the_origin(self):
+        original = self.make_sequence(status="VALIDEE")
+        session = self.make_session(original)
+        quiz = self.make_quiz(session)
+
+        variant = fork_sequence(original, self.other_designer, "Variante pour la 6e B")
+
+        self.assertEqual(variant.status, "EN_COURS")
+        self.assertEqual(variant.parent_sequence, original)
+        self.assertEqual(variant.variant_comment, "Variante pour la 6e B")
+        self.assertEqual(variant.creator, self.other_designer)
+        copied = variant.sessions.get()
+        self.assertEqual(copied.name, session.name)
+        self.assertFalse(copied.is_validated)
+        self.assertEqual(copied.activities.get(), quiz)
+        self.assertFalse(copied.session_activities.get().is_validated)
+
+    def test_fork_keeps_the_global_activities_only(self):
+        original = self.make_sequence(status="VALIDEE")
+        session = self.make_session(original)
+        quiz = self.make_quiz(session)
+        self.make_quiz(
+            session,
+            title="Rappel de cours",
+            is_local=True,
+            classe=self.classe,
+            creator=self.teacher,
+        )
+
+        variant = fork_sequence(original, self.other_designer)
+
+        copied = variant.sessions.get()
+        self.assertEqual(list(copied.activities.all()), [quiz])
+
+    def test_fork_keeps_the_session_order(self):
+        original = self.make_sequence(status="VALIDEE")
+        self.make_session(original, order=1, name="Séance A")
+        self.make_session(original, order=2, name="Séance B")
+
+        variant = fork_sequence(original, self.other_designer)
+
+        self.assertEqual(
+            [(session.order, session.name) for session in variant.sessions.all()],
+            [(1, "Séance A"), (2, "Séance B")],
+        )
+
+    def test_fork_copies_the_session_phases(self):
+        original = self.make_sequence(status="VALIDEE")
+        session = self.make_session(original)
+        quiz = self.make_quiz(session)
+        SessionPhase.objects.create(
+            session=session,
+            order=1,
+            name="Mise en situation",
+            duration_minutes=10,
+            objective="Rappeler la séance précédente.",
+            instructions="Projeter la vidéo puis interroger la classe.",
+            activity=quiz,
+        )
+
+        variant = fork_sequence(original, self.other_designer)
+
+        copied = variant.sessions.get().phases.get()
+        self.assertEqual(copied.name, "Mise en situation")
+        self.assertEqual(copied.duration_minutes, 10)
+        self.assertEqual(copied.instructions, "Projeter la vidéo puis interroger la classe.")
+        self.assertEqual(copied.activity, quiz)

@@ -167,8 +167,14 @@ Le cycle de vie est en cours de refonte ; le journal est dans
 - `archive_drafts` déclenche `auto_archive` sur les séquences `SOUMISE` dont la
   date de référence (`submitted_at`, à défaut `created_at`) dépasse 90 jours.
   Le préavis J-7 puis J-24h prévu par le journal n'existe pas encore.
-- `parent_sequence` existe, mais aucun service de fork ne le renseigne : une
-  séquence archivée ne peut pas encore être reprise.
+- `fork_sequence` (`apps/pedagogy/services.py`) reprend une séquence validée ou
+  archivée : séances, liens `SessionActivity` et `SessionPhase` copiés,
+  activités globales référencées, activités locales écartées. Les
+  `PlannedSession` ne sont pas reprises dans la variante.
+- Le bouton « Reprendre en variante » n'existe que sur la page de la séquence
+  d'origine, réservée à son créateur : `create_variant` accepte tout
+  concepteur, mais les autres n'ont aucun point d'entrée. Cela viendra avec la
+  page « Séquences validées » (point 7 du backlog).
 - Les activités locales créées avant le lot 8 ont un lien `SessionActivity` non
   validé : `can_student_access_activity` les exempte du contrôle, faute de quoi
   l'élève ne les verrait plus. Une migration de données devra valider ces liens.

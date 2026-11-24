@@ -1,136 +1,155 @@
 # Revisetech
 
-**Revisetech** is a modern, modular Learning Management System (LMS) designed for technology students (initially STI2D). Conceived by a contract teacher, it bridges the gap between rigid institutional frameworks and daily classroom reality. 
+A Learning Management System for technology students (initially STI2D), built by a
+contract teacher around everyday classroom constraints rather than institutional ones.
 
-The project is designed as a "mobile-first" Progressive Web App (PWA), offering a fluid, app-like experience for students, while providing teachers and administrators with powerful, secure content management tools.
+> **Status: early development.** One developer, no CI, no release. The sequence
+> lifecycle is mid-refactor — see [Sequence lifecycle](#sequence-lifecycle).
 
-## 🏛️ The Core Philosophy: The Two Faces of Revisetech
+## Two applications, one database
 
-Unlike traditional monolithic applications, Revisetech is built on a strict separation of concerns, effectively creating **two distinct applications sharing a single database**:
+| | Atelier | Arena |
+|---|---|---|
+| Audience | teachers, designers, regulators | students |
+| URLs | `/`, `/designer/`, `/regulation/` | `/eleve/` |
+| Rendering | Django templates, server-side | React SPA |
+| Styling | Bootstrap 5.3 (CDN) | project CSS |
 
-1.  **The Backend (The Atelier)**
-    *   **Territory:** Teachers, Designers, Regulators.
-    *   **Purpose:** Content creation, validation, workflow management, and statistics.
-    *   **Tech:** Django (Server-Side Rendering, secure forms, Chart.js).
-    *   **Philosophy:** Robustness, security, and pedagogical complexity.
+Both run in the same Django process and share one PostgreSQL database. The SPA is
+bundled by django-vite and mounted on `#arena-root`.
 
-2.  **The Frontend (The Arena)**
-    *   **Territory:** Students.
-    *   **Purpose:** Consuming courses, taking interactive quizzes, receiving immediate feedback, and gamification (badges, progress).
-    *   **Tech:** React (Single Page Application, API-driven).
-    *   **Philosophy:** Fluidity, reactivity, and seamless UX.
+## Features by role
 
-*These two faces communicate exclusively via a secure API.*
+**Students** — only the content assigned to their class, interactive quizzes with
+immediate scoring and feedback, badges.
 
-## ✨ Features by Role
+**Teachers** — classes and invitation codes, progress tracking, session
+completion, activity selection and ordering, class-local activities, shared
+activity bank.
 
-### For Students (The Arena)
-*   **Interactive Learning:** Consume customized content (only what the teacher has assigned).
-*   **Dynamic Quizzes:** Real-time score calculation, immediate visual feedback, and badge rewards.
-*   **PWA Ready:** Designed to be installable on mobile devices and usable offline (Roadmap).
-*   **Personalized Follow-up:** Receive targeted revision suggestions from teachers.
+**Designers** — authoring workspace for subjects, chapters, sequences and
+sessions; quizzes; submit a sequence for review.
 
-### For Teachers
-*   **Class Management:** Create classes, generate invitation codes, and track student progress.
-*   **Pedagogical Freedom:** Track session completion, select/reorder activities, and create *local* activities specific to their class.
-*   **Activity Bank:** Browse, import, and propose activities shared by other teachers.
+**Regulators** — a single review workflow, second-review requests, devalidation
+with a mandatory reason, aggregate statistics on validated sequences.
 
-### For Designers
-*   **Workshop:** Dedicated space to create subjects, chapters, sequences, and sessions.
-*   **Content Creation:** Build courses, practical work, and quizzes.
-*   **AI-Assisted Generation:** (Upcoming) Use AI to generate course skeletons as a starting point.
+## Sequence lifecycle
 
-### For Regulators
-*   **Unified Workflow:** A single, streamlined role responsible for both pedagogical validation and final publication.
-*   **Quality Control:** Review, validate, or reject intentions and contents. Manage the "Second Review" process for objectivity.
-*   **Analytics:** View aggregated statistics on published sequences without accessing individual student grades.
+Four states: `EN_COURS`, `SOUMISE`, `VALIDEE`, `ARCHIVEE`. Every transition goes
+through `apps/regulation/workflow.py`. There is no publication step: validating a
+sequence is what makes it prescribable. The full transition table lives in
+[`AGENTS.md`](AGENTS.md).
 
-## 🏗️ Architecture & Tech Stack
+## Tech stack
 
-The project follows the **Domain-Driven Design (DDD)** principles. All Django apps live inside `backend/apps/`:
+- Python 3.14, Django 6.1, Django REST Framework, PostgreSQL
+- React 19, React Router 7, Vite 8 via django-vite
+- Bootstrap 5.3 for the Atelier, oxlint for the frontend
 
-*   `accounts`: Identity, users, and role hierarchy.
-*   `pedagogy`: Pure data models (Subject, Chapter, Sequence, Session, Activity).
-*   `authoring`: The Designer's workspace.
-*   `regulation`: The unified validation and publication workflow (formerly `review` & `publishing`).
-*   `classroom`: The Teacher's space (pedagogical freedom).
-*   `learning`: The Student's data layer (API endpoints).
-*   `core`: Cross-cutting dashboard views.
+## Getting started
 
-**Environment & Stack:**
-*   **Backend:** Python 3.14, Django 6.x, SQLite (Dev).
-*   **Frontend:** React, Vite, Bootstrap 5 (for the Atelier).
-*   **Environment:** WSL 2 (Ubuntu) + VS Code (Remote).
+Prerequisites: Python 3.14, Node.js 22+, a PostgreSQL server running locally.
 
-## 🚀 Local Installation (WSL Environment)
+### Backend
 
-The project is optimized to run in a Linux environment via WSL 2.
-
-**Prerequisites:** Windows 11, WSL 2 (Ubuntu), VS Code with "Remote - WSL" extension.
-
-### Steps
-
-1. **Clone the repository:**
 ```bash
 git clone https://github.com/davidstephaneguigui/revisetech.git
-cd revisetech
+cd revisetech/backend
 
-1. **Clone the repository:**
-```bash
-git clone https://github.com/davidstephaneguigui/revisetech.git
-cd revisetech
-```
-
-2. **Create and activate the virtual environment:**
-```bash
 python -m venv .venv
-
-# On Windows:
-.\.venv\Scripts\activate
-
-# On Mac/Linux:
 source .venv/bin/activate
-```
-
-3. **Install dependencies:**
-```bash
 pip install -r requirements.txt
+pip install "psycopg[binary]"   # required by settings.py, missing from requirements.txt
 ```
 
-4. **Apply database migrations:**
+Create `backend/.env`:
+
+```ini
+SECRET_KEY=change-me
+DEBUG=True
+DB_NAME=revisetech_db
+DB_USER=revisetech_user
+DB_PASSWORD=change-me
+DB_HOST=localhost
+DB_PORT=5432
+```
+
+`SECRET_KEY` has no default: Django refuses to start without it. The database and
+its role must exist before migrating.
+
 ```bash
 python manage.py migrate
-```
-
-5. **Create a superuser (Administrator):**
-```bash
 python manage.py createsuperuser
-```
-
-6. **Run the development server:**
-```bash
 python manage.py runserver
 ```
 
-The application will be available at `http://127.0.0.1:8000/`.
-The admin panel is available at `http://127.0.0.1:8000/admin/`.
+Run every backend command from `backend/`: `.env` is loaded from the process
+working directory, so a command issued from the repository root finds no settings.
 
-## 📝 Development Rules
+### Frontend
 
-*   **Code and comments:** Written exclusively in English.
-*   **User Interface:** Entirely in French.
-*   **Methodology:** Step-by-step resolution mode for complex tasks.
-*   **Versioning:** One commit per stable feature with a clear message in English.
+```bash
+cd revisetech/frontend
+npm install
+npm run dev
+```
 
+`DJANGO_VITE` uses `dev_mode = DEBUG`, so with `DEBUG=True` the Django pages fetch
+their assets from the Vite server. Keep both servers running, or the Atelier loads
+no CSS.
 
-🗺️ Roadmap (Next Steps)
-☑  Secure the API and workflow (Audit fixes).
-☑  Install Django REST Framework (DRF) for the Arena API.
-☑  Migrate the student interface to React (LessonRunner).
-☑  Organize the project in two programs (backend and frontend).
-□ Integrate AI (LLM) for course skeleton generation.
-□ PWA integration (Service Worker & Offline mode).
+`./servers.sh` starts the two of them, if it exists locally (it is gitignored).
 
+- Atelier: <http://127.0.0.1:8000/>
+- Arena: <http://127.0.0.1:8000/eleve/>
+- Admin: <http://127.0.0.1:8000/admin/>
+
+## Tests
+
+```bash
+cd backend
+./.venv/bin/python manage.py test apps --settings=config.settings_test
+```
+
+Always pass `--settings=config.settings_test`, and always scope discovery to
+`apps`: `backend/test_deepseek.py` and `backend/test_deepseek_stream.py` match
+Django's `test*.py` pattern and call the live DeepSeek API at import time. The full
+suite takes about ten minutes.
+
+## Project layout
+
+```text
+backend/
+  config/         settings and root URLs
+  apps/           accounts, authoring, classroom, core, learning, pedagogy, regulation
+  ai_services/    LLM helpers, inactive: DEEPSEEK_API_KEY is not defined in settings
+frontend/
+  src/main.jsx    mounts #arena-root, QuizPlayer and SlideViewer
+  dist/           Vite build output, read by django-vite
+logs/             development journal (gitignored)
+```
+
+## Contributing
+
+Operational rules, commands, architecture notes and known pitfalls live in
+[`AGENTS.md`](AGENTS.md), in French. Read it before touching the code: it is more
+current than this file.
+
+## Roadmap
+
+- [x] REST API for the Arena (DRF)
+- [x] Student interface migrated to React
+- [x] Backend and frontend split into two directories
+- [ ] Finish the lifecycle refactor: archive metadata, authorship rule, fork service
+- [ ] Scheduled archiving, with 7-day and 24-hour notice to regulators and designers
+- [ ] Activate the AI endpoints
+- [ ] PWA: service worker, offline mode
+- [ ] CI and frontend tests
+
+## License
+
+No license file yet. Until one is added, treat the code as all rights reserved.
 
 ---
-*Project developed by David Guigui.*
+
+Developed by David Guigui.

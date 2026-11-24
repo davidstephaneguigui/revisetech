@@ -1,0 +1,166 @@
+# Revisetech
+
+Deux applications partagent une seule base Django :
+
+- **Atelier** (`/`, `/designer/`, `/regulation/`) : gabarits Django rendus côté
+  serveur, Bootstrap, pour les enseignants, les concepteurs et les régulateurs.
+- **Arena** (`/eleve/`) : SPA React pour les élèves, montée sur `#arena-root`
+  et empaquetée par django-vite.
+
+## Commandes
+
+Lancer les commandes backend depuis `backend/`, sinon `load_dotenv()` ne trouve
+pas `backend/.env`. Un environnement Linux provisionné existe dans
+`backend/.venv` ; le `.venv` à la racine est un environnement Windows.
+
+```bash
+cd backend && ./.venv/bin/python manage.py migrate
+cd backend && ./.venv/bin/python manage.py runserver
+cd frontend && npm run dev
+```
+
+`./servers.sh` démarre les deux, s'il existe localement (il est ignoré par Git).
+
+### Tests
+
+Toujours `--settings=config.settings_test`, et toujours restreindre la découverte
+à `apps` :
+
+```bash
+cd backend && ./.venv/bin/python manage.py test apps --settings=config.settings_test
+cd backend && ./.venv/bin/python manage.py test \
+  apps.learning.tests.QuizScoringTests.test_all_correct_answers_give_the_full_score \
+  --settings=config.settings_test
+```
+
+**Ne jamais lancer `manage.py test` sans argument** : `backend/test_deepseek.py`
+et `backend/test_deepseek_stream.py` correspondent au motif `test*.py` de Django
+et appellent la vraie API DeepSeek à l'import.
+
+La suite complète prend une dizaine de minutes : `apps/testing.py` crée une
+dizaine d'utilisateurs par test avec le hachage PBKDF2 par défaut. Pendant
+l'itération, ne lancer que l'application ou le module modifié.
+`config/test_settings.py` propose des hachages MD5 mais hérite de la base
+PostgreSQL : ce n'est pas un remplacement de `config.settings_test`.
+
+### Lint et build
+
+Aucune intégration continue, aucun pre-commit, aucun test ni vérificateur de
+types côté frontend n'est configuré.
+
+```bash
+cd backend && ./.venv/bin/ruff check .   # règles I et F seulement, 100 colonnes
+cd frontend && npm run lint              # oxlint
+cd frontend && npm run build             # écrit frontend/dist/manifest.json
+```
+
+## Pièges de mise en place
+
+- `.env` est lu depuis le répertoire courant du processus : `manage.py` doit
+  tourner depuis `backend/`. Il fournit les `DB_*` de la base PostgreSQL par
+  défaut ; la mention SQLite du README est périmée.
+- `requirements.txt` omet `psycopg`, requis par le moteur PostgreSQL de
+  `settings.py`. Il est installé dans `backend/.venv`, mais un
+  `pip install -r requirements.txt` propre ne démarre pas le projet.
+- `ai_services/services.py` lit `settings.DEEPSEEK_API_KEY`, que `settings.py`
+  ne définit jamais. Les points d'entrée d'IA échouent tant que ce réglage n'est
+  pas branché.
+- `DJANGO_VITE` utilise `dev_mode = DEBUG` : en développement, les pages Django
+  chargent leurs assets depuis le serveur Vite. Lancer `npm run dev` même pour
+  les pages Django.
+- Ignorés par Git mais présents localement : `.env`, `logs/`, `misc/`,
+  `servers.sh`, `frontend/dist/`. Ne pas les ajouter aux commits.
+
+## Architecture
+
+### Découpage
+
+Le projet Django est `backend/config`. Les applications métier vivent dans
+`backend/apps/<nom>` et s'importent `apps.<nom>` (par exemple `apps.pedagogy`).
+
+### Rôles
+
+Les rôles sont des Groupes Django aux noms français exacts : `Élève`,
+`Enseignant`, `Concepteur`, `Régulateur`, `Administrateur`.
+`apps/accounts/decorators.py` implémente l'héritage
+(`Administrateur > Régulateur > Concepteur > Enseignant`) : utiliser
+`role_required` / `is_*` plutôt que des vérifications de groupe brutes, et ne
+jamais renommer ces chaînes.
+
+### Cycle de vie d'une séquence
+
+Quatre états (`SequenceStatus`, `apps/pedagogy/models.py`) : `EN_COURS`,
+`SOUMISE`, `VALIDEE`, `ARCHIVEE`. Les huit transitions autorisées sont
+centralisées dans `TRANSITIONS` (`apps/regulation/workflow.py`) :
+
+| Action | De | Vers | Rôle requis |
+|---|---|---|---|
+| `submit_content` | EN_COURS | SOUMISE | Concepteur |
+| `cancel_submission` | SOUMISE | EN_COURS | Concepteur |
+| `request_second_review` | SOUMISE | SOUMISE | Régulateur |
+| `validate_content` | SOUMISE | VALIDEE | Régulateur |
+| `reject_content` | SOUMISE | ARCHIVEE | Régulateur |
+| `invalidate_content` | VALIDEE | EN_COURS | Régulateur |
+| `abandon` | VALIDEE | ARCHIVEE | Régulateur |
+| `auto_archive` | SOUMISE | ARCHIVEE | aucun (`None`) |
+
+Toujours passer par `workflow.apply(sequence, action, user, comment="",
+reason="OTHER")`, jamais par une affectation directe de `sequence.status`.
+`apply()` vérifie le rôle et l'état de départ, met à jour la séquence, rafraîchit
+le statut du chapitre et écrit une ligne `ReviewAction`.
+
+Un rejet archive la séquence : pour retravailler, on forke. Il n'y a plus
+d'étape de publication ; valider une séquence la rend prescriptible.
+
+`refresh_chapter_status()` rend un chapitre visible (`PUBLISHED`) dès qu'une de
+ses séquences est `VALIDEE`, et le repasse en `DRAFT` sinon.
+
+`Chapter`, `Session` et `Activity` conservent l'ancienne liste de dix statuts
+jusqu'au lot 8 : ne pas mélanger les deux échelles dans une même requête.
+
+### Visibilité des élèves
+
+Double verrou dans `apps/classroom/utils.py` : la séquence doit être affectée à
+la classe de l'élève, et chaque séance ou activité doit être retenue
+(`SessionCompletion.is_included=True`, `ActivitySelection.is_used=True`). Une
+séquence `SOUMISE` n'est visible que des classes dont l'enseignant principal en
+est le créateur.
+
+### API élève
+
+Les routes sont sous `/eleve/api/...` (`apps/learning/urls.py`), avec
+authentification par session et sérialiseurs DRF dans
+`apps/learning/serializers.py`.
+
+### Tests applicatifs
+
+Les tests étendent `apps.testing.RevisetechTestCase`. Utiliser ses fabriques
+(`make_sequence`, `make_session`, `make_quiz`, `make_published_quiz`,
+`submit`) plutôt que de construire les objets à la main.
+
+### Frontend
+
+`frontend/src/main.jsx` monte la SPA sur `#arena-root`, ainsi que `QuizPlayer` et
+`SlideViewer` dans des racines présentes sur les pages rendues par Django.
+`frontend/src/app/ArenaApp.jsx` porte le `BrowserRouter basename="/eleve"`. Les
+données initiales de l'élève passent par le script JSON `#student-hub-data`.
+
+## Conventions
+
+Les textes d'interface, les noms de groupes de rôles et les libellés des choix
+de modèle sont en français : les conserver.
+
+## En chantier
+
+Le cycle de vie est en cours de refonte ; le journal est dans
+`logs/weeks/week-2026-48/`. Écarts connus, à ne pas corriger au passage :
+
+- `apply()` conserve deux branches mortes `publish` / `unpublish`, devenues
+  inatteignables depuis la suppression de ces actions.
+- `apply()` ne renseigne ni `archived_at` ni `archive_reason` : un rejet archive
+  sans horodatage ni motif.
+- `invalidate_sequence` affecte `sequence.status` directement, sans passer par
+  `apply()` : ni rafraîchissement du chapitre, ni historique normalisé.
+- La visibilité repose encore sur `Session.status` et `Activity.status`
+  (`navigation.py` filtre `PUBLISHED`) ; le modèle cible s'appuie sur
+  `Session.is_validated` et `SessionActivity.is_validated`.

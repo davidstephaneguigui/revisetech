@@ -174,3 +174,7 @@ Le cycle de vie est en cours de refonte ; le journal est dans
   l'élève ne les verrait plus. Une migration de données devra valider ces liens.
 - Cloner une activité non validée reste possible (`add_existing_activity`) :
   c'est un test en échec attendu dans `apps/classroom/tests.py`.
+- L'onglet `?status=PUBLISHED` du tableau de bord concepteur est un alias de
+  `VALIDEE` (`authoring/views/dashboard.py`), et la carte « Publiées » de
+  l'accueil pointe dessus. Les deux partent ensemble, avec la refonte de
+  l'espace concepteur.

@@ -1,6 +1,5 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -112,26 +111,3 @@ def designer_dashboard(request):
     
     return render(request, 'authoring/designer_home.html', context)
 
-
-@is_designer
-def designer_sequence_statistics(request):
-    """Show aggregate quiz statistics for the designer's validated sequences."""
-    shared_quizzes = Q(
-        sessions__activities__activity_type="QUIZ",
-        sessions__activities__status="PUBLISHED",
-        sessions__activities__is_local=False,
-    )
-    sequences = (
-        Sequence.objects.filter(creator=request.user, status="VALIDEE")
-        .select_related("chapter")
-        .annotate(
-            quiz_submissions=Count(
-                "sessions__activities__results", filter=shared_quizzes, distinct=True
-            ),
-            active_students=Count(
-                "sessions__activities__results__student", filter=shared_quizzes, distinct=True
-            ),
-        )
-        .order_by("name", "pk")
-    )
-    return render(request, "authoring/sequence_statistics.html", {"sequences": sequences})

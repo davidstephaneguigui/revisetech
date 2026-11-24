@@ -1,10 +1,13 @@
 """Consultation des contenus : ce que l'élève voit, intégrité des données."""
-
+from datetime import timedelta
+from io import StringIO
 from unittest import expectedFailure
 
+from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.classroom.models import ActivitySelection, Classe, Suggestion
 from apps.pedagogy.models import Activity, Sequence, Session
@@ -141,3 +144,33 @@ class DataIntegrityTests(RevisetechTestCase):
             pass  # PROTECT est une correction acceptable
         self.assertTrue(Sequence.objects.filter(id=sequence.id).exists())
 
+
+class ArchiveDraftsCommandTests(RevisetechTestCase):
+    def test_archives_a_long_submitted_sequence(self):
+        sequence = self.make_sequence(
+            status="SOUMISE",
+            submitted_at=timezone.now() - timedelta(days=100),
+        )
+        call_command("archive_drafts", stdout=StringIO())
+        sequence.refresh_from_db()
+        self.assertEqual(sequence.status, "ARCHIVEE")
+        self.assertEqual(sequence.archive_reason, "AUTO")
+        self.assertTrue(sequence.review_actions.filter(action_type="AUTO_ARCHIVE").exists())
+
+    def test_leaves_a_recent_submission_alone(self):
+        sequence = self.make_sequence(
+            status="SOUMISE",
+            submitted_at=timezone.now() - timedelta(days=10),
+        )
+        call_command("archive_drafts", stdout=StringIO())
+        sequence.refresh_from_db()
+        self.assertEqual(sequence.status, "SOUMISE")
+
+    def test_leaves_an_old_draft_alone(self):
+        sequence = self.make_sequence(status="EN_COURS")
+        Sequence.objects.filter(pk=sequence.pk).update(
+            created_at=timezone.now() - timedelta(days=100)
+        )
+        call_command("archive_drafts", stdout=StringIO())
+        sequence.refresh_from_db()
+        self.assertEqual(sequence.status, "EN_COURS")

@@ -160,10 +160,9 @@ de modèle sont en français : les conserver.
 Le cycle de vie est en cours de refonte ; le journal est dans
 `logs/weeks/week-2026-48/`. Écarts connus, à ne pas corriger au passage :
 
-- Aucune commande ne déclenche `auto_archive`, et le préavis J-7 puis J-24h
-  n'existe pas. `archive_drafts` archive à la place des `EN_COURS` par un
-  `QuerySet.update()`, donc sans historique ni rafraîchissement du chapitre :
-  à réécrire sur `apply()`, et à réaligner sur la matrice (`SOUMISE`).
+- `archive_drafts` déclenche `auto_archive` sur les séquences `SOUMISE` dont la
+  date de référence (`submitted_at`, à défaut `created_at`) dépasse 90 jours.
+  Le préavis J-7 puis J-24h prévu par le journal n'existe pas encore.
 - `parent_sequence` existe, mais aucun service de fork ne le renseigne : une
   séquence archivée ne peut pas encore être reprise.
 - La visibilité repose encore sur `Session.status` et `Activity.status`

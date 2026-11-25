@@ -39,10 +39,14 @@ class RevisetechUserAdmin(UserAdmin):
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)
         role = form.cleaned_data.get("role")
-        if role and not change:
-            for name in default_roles(role):
-                group, _ = Group.objects.get_or_create(name=name)
-                form.instance.groups.add(group)
+        if not role or change:
+            return
+        if role == "Administrateur":
+            form.instance.is_staff = True
+            form.instance.save(update_fields=["is_staff"])
+        for name in default_roles(role):
+            group, _ = Group.objects.get_or_create(name=name)
+            form.instance.groups.add(group)
 
 
 admin.site.register(User, RevisetechUserAdmin)

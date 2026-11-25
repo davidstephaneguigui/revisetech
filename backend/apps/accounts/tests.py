@@ -1,6 +1,6 @@
 """Rôles : hiérarchie et contrôle d'accès aux espaces réservés."""
 
-from django.contrib.auth.models import AnonymousUser, Group
+from django.contrib.auth.models import AnonymousUser, Group, Permission
 from django.urls import reverse
 
 from apps.accounts.decorators import get_user_roles
@@ -119,3 +119,26 @@ class AdminAccountCreationTests(RevisetechTestCase):
             set(user.groups.values_list("name", flat=True)),
             {"Concepteur", "Enseignant", "Élève"},
         )
+
+    def test_creating_an_administrator_opens_the_admin_site(self):
+        self.client.post(
+            reverse("admin:accounts_user_add"),
+            {
+                "username": "nouvel_admin",
+                "role": "Administrateur",
+                "password1": "un-mot-de-passe-solide-42",
+                "password2": "un-mot-de-passe-solide-42",
+                "_save": "Enregistrer",
+            },
+        )
+        user = User.objects.get(username="nouvel_admin")
+        self.assertTrue(user.is_staff)
+        self.assertFalse(user.is_superuser)
+        self.assertEqual(
+            set(user.groups.values_list("name", flat=True)),
+            {"Administrateur", "Régulateur", "Concepteur", "Enseignant", "Élève"},
+        )
+
+    def test_the_administrator_group_holds_every_permission(self):
+        group = Group.objects.get(name="Administrateur")
+        self.assertEqual(group.permissions.count(), Permission.objects.count())

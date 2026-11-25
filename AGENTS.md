@@ -184,10 +184,9 @@ Le cycle de vie est en cours de refonte ; le journal est dans
 - `archive_drafts` déclenche `auto_archive` sur les séquences `SOUMISE` dont la
   date de référence (`submitted_at`, à défaut `created_at`) dépasse 90 jours.
   Le préavis J-7 puis J-24h prévu par le journal n'existe pas encore.
-- `fork_sequence` (`apps/pedagogy/services.py`) reprend une séquence validée ou
-  archivée : séances, liens `SessionActivity` et `SessionPhase` copiés,
-  activités globales référencées, activités locales écartées. Les
-  `PlannedSession` ne sont pas reprises dans la variante.
+- `fork_sequence` (`apps/pedagogy/services.py`) copie les séances, le plan
+  prévisionnel (`PlannedSession`) et les `SessionPhase` ; les activités globales
+  sont référencées, les activités locales écartées.
 - Le bouton « Reprendre en variante » n'existe que sur la page de la séquence
   d'origine, réservée à son créateur : `create_variant` accepte tout
   concepteur, mais les autres n'ont aucun point d'entrée. Cela viendra avec la

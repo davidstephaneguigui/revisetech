@@ -2,16 +2,16 @@
 
 from django.db import transaction
 
-from .models import Sequence, Session, SessionActivity, SessionPhase
+from .models import PlannedSession, Sequence, Session, SessionActivity, SessionPhase
 
 
 @transaction.atomic
 def fork_sequence(original, author, comment=""):
     """Crée une variante modifiable de `original`, prête à être retravaillée.
 
-    Les séances sont copiées ; les activités sont seulement référencées, car
-    une activité appartient au catalogue et peut servir plusieurs séquences.
-    Les activités locales sont écartées : elles appartiennent à une classe.
+    Les séances et le plan prévisionnel sont copiés ; les activités sont
+    seulement référencées, car une activité appartient au catalogue et peut
+    servir plusieurs séquences.
     """
     variant = Sequence.objects.create(
         name=original.name,
@@ -22,6 +22,17 @@ def fork_sequence(original, author, comment=""):
         modalities=original.modalities,
         parent_sequence=original,
         variant_comment=comment,
+    )
+
+    PlannedSession.objects.bulk_create(
+        PlannedSession(
+            sequence=variant,
+            order=planned.order,
+            name=planned.name,
+            objective=planned.objective,
+            session_type=planned.session_type,
+        )
+        for planned in original.planned_sessions.all()
     )
 
     for session in original.sessions.prefetch_related("session_activities", "phases__activity"):

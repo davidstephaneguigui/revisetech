@@ -10,7 +10,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.classroom.models import ActivitySelection, Classe, SessionCompletion, Suggestion
-from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity, SessionPhase
+from apps.pedagogy.models import (
+    Activity,
+    PlannedSession,
+    Sequence,
+    Session,
+    SessionActivity,
+    SessionPhase,
+)
 from apps.pedagogy.services import fork_sequence
 from apps.testing import RevisetechTestCase
 
@@ -283,3 +290,19 @@ class ForkTests(RevisetechTestCase):
         self.assertEqual(copied.duration_minutes, 10)
         self.assertEqual(copied.instructions, "Projeter la vidéo puis interroger la classe.")
         self.assertEqual(copied.activity, quiz)
+
+    def test_fork_copies_the_planned_sessions(self):
+        original = self.make_sequence(status="VALIDEE")
+        PlannedSession.objects.create(
+            sequence=original,
+            order=1,
+            name="Séance prévue",
+            objective="Découvrir le binaire.",
+            session_type="COURSE",
+        )
+
+        variant = fork_sequence(original, self.other_designer)
+
+        copied = variant.planned_sessions.get()
+        self.assertEqual((copied.order, copied.name), (1, "Séance prévue"))
+        self.assertFalse(original.planned_sessions.filter(pk=copied.pk).exists())

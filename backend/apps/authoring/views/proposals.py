@@ -1,13 +1,13 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_teacher
-from apps.pedagogy.models import (
-    Activity,
-)
+from apps.classroom.models import ActivitySelection
+from apps.pedagogy.models import Activity
 
 from ..models import ActivityProposal
 
@@ -36,6 +36,7 @@ def propose_activity(request, activity_id):
     return redirect(request.META.get('HTTP_REFERER', 'dashboard_home'))
 
 
+@transaction.atomic
 @require_POST
 @login_required
 def handle_proposal(request, proposal_id, action):
@@ -46,14 +47,23 @@ def handle_proposal(request, proposal_id, action):
     
     if action == 'accept':
         activity = proposal.activity
-        
-        # 1. On transforme l'activité locale en activité globale
+        classe = activity.classe
+
+        # 1. L'activité rejoint le référentiel global
         activity.is_local = False
-        activity.classe = None # Elle n'appartient plus à une classe spécifique
-        activity.status = 'PUBLISHED' # On s'assure qu'elle est publiée
-        activity.save()
-        
-        # 2. On valide la proposition
+        activity.classe = None
+        activity.save(update_fields=['is_local', 'classe'])
+
+        # 2. La classe qui l'utilisait la garde : la sélection remplace
+        #    l'appartenance locale qu'on vient d'effacer.
+        if classe is not None:
+            ActivitySelection.objects.get_or_create(
+                classe=classe,
+                activity=activity,
+                defaults={'is_used': True},
+            )
+
+        # 3. On valide la proposition
         proposal.status = 'ACCEPTED'
         proposal.save()
         
@@ -62,6 +72,7 @@ def handle_proposal(request, proposal_id, action):
     elif action == 'reject':
         proposal.status = 'REJECTED'
         proposal.save()
+        
         messages.warning(request, "La proposition a été refusée.")
         
     return redirect('designer_proposals')

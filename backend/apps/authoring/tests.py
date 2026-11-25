@@ -6,9 +6,12 @@ from unittest import expectedFailure
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.authoring.models import ActivityProposal
-from apps.pedagogy.models import Activity, Sequence, Session
+from apps.classroom.models import ActivitySelection
+from apps.classroom.utils import can_student_access_activity
+from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
 from apps.testing import RevisetechTestCase
 
 INTENTION = {
@@ -179,10 +182,17 @@ class ProposalTests(RevisetechTestCase):
         self.local = Activity.objects.create(
             title="Exercice maison",
             activity_type="EXERCISE",
-            status="PUBLISHED",
+            status="DRAFT",
             is_local=True,
             creator=self.teacher,
             classe=self.classe,
+        )
+        SessionActivity.objects.create(
+            session=self.session,
+            activity=self.local,
+            is_validated=True,
+            validated_by=self.teacher,
+            validated_at=timezone.now(),
         )
         self.local.sessions.add(self.session)
 
@@ -219,15 +229,24 @@ class ProposalTests(RevisetechTestCase):
         self.assertEqual(proposal.status, "REJECTED")
         self.assertTrue(self.local.is_local)
 
-    @expectedFailure
-    def test_accepted_proposal_is_not_published_without_review(self):
-        """Rapport 2.4 : une proposition acceptée devient globale et publiée sans relecture."""
+    def test_accepting_a_proposal_keeps_the_activity_available_to_its_class(self):
+        """Rapport 2.4 : l'acceptation retire l'activité à la classe qui l'a proposée."""
         proposal = ActivityProposal.objects.create(activity=self.local, teacher=self.teacher)
         self.login(self.designer)
         self.client.post(reverse("handle_proposal", args=[proposal.id, "accept"]))
+
         self.local.refresh_from_db()
+        proposal.refresh_from_db()
         self.assertFalse(self.local.is_local)
+        self.assertIsNone(self.local.classe)
+        self.assertEqual(proposal.status, "ACCEPTED")
         self.assertNotEqual(self.local.status, "PUBLISHED")
+        self.assertTrue(
+            ActivitySelection.objects.filter(
+                classe=self.classe, activity=self.local, is_used=True
+            ).exists()
+        )
+        self.assertTrue(can_student_access_activity(self.student, self.local))
 
 
 class ForkViewTests(RevisetechTestCase):

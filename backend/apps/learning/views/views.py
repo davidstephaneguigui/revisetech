@@ -7,15 +7,16 @@ from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, JsonRe
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.decorators import can_enroll_as_student, get_user_roles
+from apps.accounts.decorators import can_enroll_as_student
+from apps.accounts.models import User
 from apps.classroom.enrollment import enroll_student
 from apps.classroom.forms import JoinClassForm
 from apps.classroom.models import Classe
 from apps.classroom.utils import can_student_access_activity, get_sequences_available_to_student
+from apps.learning.preview import clear_preview, previewed_student, resolve_subject, set_preview
 from apps.learning.serializers import QuizSerializer, StudentSequenceSerializer
 from apps.pedagogy.models import Activity, Choice, Sequence
 from apps.pedagogy.views.activities import can_view_unpublished
@@ -23,32 +24,62 @@ from apps.pedagogy.views.activities import can_view_unpublished
 from ..models import Badge, Result
 
 
+def arena_data(student):
+    """Les données que la SPA attend dans #student-hub-data."""
+    return {
+        'firstName': student.first_name or student.get_username(),
+        'lastName': student.last_name,
+        'username': student.get_username(),
+        'classes': list(
+            student.student_classes.order_by('name').values_list('name', flat=True)
+        ),
+    }
+
+
 @login_required
 def student_home(request: HttpRequest) -> HttpResponse:
-    user = request.user
-    if user.is_superuser or user.groups.filter(
-        name__in=('Enseignant', 'Concepteur', 'Régulateur', 'Administrateur')
-    ).exists():
-        return redirect('dashboard_redirect')
-    
-    student_data = {
-        'firstName': user.first_name or user.get_username(),
-        'lastName': user.last_name,
-        'username': user.get_username(),
-        'classes': list(user.student_classes.order_by('name').values_list('name', flat=True)),
-    }
-    return render(request, 'learning/arena.html', {'student_data': student_data})
+    subject = previewed_student(request)
+    if subject is None:
+        if request.user.is_superuser or request.user.groups.filter(
+            name__in=('Enseignant', 'Concepteur', 'Régulateur', 'Administrateur')
+        ).exists():
+            return render(request, 'learning/preview_picker.html', {
+                'classes': Classe.objects.filter(
+                    main_teacher=request.user
+                ).prefetch_related('students'),
+            })
+        subject = request.user
+    return render(request, 'learning/arena.html', {
+        'student_data': arena_data(subject),
+        'previewed': subject if subject != request.user else None,
+    })
+
+
+@require_POST
+@login_required
+def preview_start(request, student_id):
+    student = get_object_or_404(
+        User, pk=student_id, student_classes__main_teacher=request.user
+    )
+    set_preview(request, student)
+    return redirect('student_home')
+
+
+@require_POST
+@login_required
+def preview_stop(request):
+    clear_preview(request)
+    return redirect('student_home')
 
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def api_student_sequences(request):
     """Return sequences available to the student through their classes."""
-    if 'Enseignant' in get_user_roles(request.user):
-        raise PermissionDenied()
+    subject = resolve_subject(request)
 
     sequences = (
-        get_sequences_available_to_student(request.user)
+        get_sequences_available_to_student(subject)
         .select_related('chapter__matiere')
         .order_by('chapter__matiere__name', 'chapter__name', 'name', 'pk')
     )
@@ -60,16 +91,15 @@ def api_student_sequences(request):
 @permission_classes([IsAuthenticated])
 def api_student_sequence_activities(request, sequence_id):
     """List the validated activities available to the student in a sequence."""
-    if 'Enseignant' in get_user_roles(request.user):
-        raise PermissionDenied()
+    subject = resolve_subject(request)
 
     sequence = get_object_or_404(
-        get_sequences_available_to_student(request.user),
+        get_sequences_available_to_student(subject),
         pk=sequence_id,
     )
-    student_classes = sequence.classes.filter(students=request.user)
-    preview = sequence.status == "SOUMISE"
-    if preview:
+    student_classes = sequence.classes.filter(students=subject)
+    submitted = sequence.status == "SOUMISE"
+    if submitted:
         student_classes = student_classes.filter(main_teacher_id=sequence.creator_id)
 
     filters = {
@@ -80,7 +110,7 @@ def api_student_sequence_activities(request, sequence_id):
         "session_activities__session__completions__classe__in": student_classes,
         "session_activities__session__completions__is_included": True,
     }
-    if not preview:
+    if not submitted:
         filters["session_activities__session__is_validated"] = True
         filters["session_activities__is_validated"] = True
 
@@ -112,12 +142,11 @@ def api_student_sequence_activities(request, sequence_id):
 @permission_classes([IsAuthenticated])
 def api_student_progression(request):
     """Summarize the student's latest scored attempt for each quiz."""
-    if 'Enseignant' in get_user_roles(request.user):
-        raise PermissionDenied()
+    subject = resolve_subject(request)
 
     attempts = (
         Result.objects
-        .filter(student=request.user, activity__activity_type='QUIZ', max_score__gt=0)
+        .filter(student=subject, activity__activity_type='QUIZ', max_score__gt=0)
         .order_by('activity_id', '-date_attempt', '-pk')
         .values_list('activity_id', 'score', 'max_score')
     )
@@ -132,10 +161,10 @@ def api_student_progression(request):
         average_score = round(sum(grades_by_quiz.values()) / quizzes_done, 1)
 
     visible_sequences = Sequence.objects.filter(
-        classes__students=request.user,
+        classes__students=subject,
         status='VALIDEE',
     ).distinct()
-    badges = Badge.objects.filter(student=request.user)
+    badges = Badge.objects.filter(student=subject)
 
     return Response({
         'quizzes_done': quizzes_done,
@@ -173,6 +202,14 @@ def student_progression(request):
 @require_POST
 @login_required
 def api_submit_quiz(request, activity_id):
+    if previewed_student(request) is not None:
+        return JsonResponse(
+            {
+                "status": "error",
+                "message": "Aperçu en lecture seule : aucune réponse ne peut être enregistrée.",
+            },
+            status=403,
+        )
     try:
         data = json.loads(request.body)
         answers = data.get('answers', {}) 
@@ -240,12 +277,14 @@ def api_submit_quiz(request, activity_id):
 @permission_classes([IsAuthenticated])
 def api_get_quiz(request, activity_id):
     """Return quiz data for the React frontend."""
+    subject = resolve_subject(request)
+
     activity = get_object_or_404(Activity, id=activity_id)
 
     if activity.activity_type != "QUIZ":
         return Response({"error": "Cette activité n’est pas un quiz."}, status=400)
 
-    if not can_view_unpublished(request.user) and not can_student_access_activity(request.user, activity):
+    if not can_view_unpublished(subject) and not can_student_access_activity(subject, activity):
         return Response({"error": "Vous n’avez pas accès à ce quiz."}, status=403)
 
     serializer = QuizSerializer(activity)

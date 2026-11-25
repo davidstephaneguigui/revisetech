@@ -2,10 +2,13 @@
 
 import json
 
+from django.contrib.sessions.middleware import SessionMiddleware
+from django.test import RequestFactory
 from django.urls import reverse
 
 from apps.classroom.models import SessionCompletion
 from apps.learning.models import Badge, Result
+from apps.learning.preview import clear_preview, resolve_subject, set_preview
 from apps.testing import RevisetechTestCase
 
 
@@ -249,3 +252,79 @@ class StudentHomeTests(RevisetechTestCase):
         self.assertEqual(data["average_score"], 0.0)
         self.assertEqual(data["total_sequences"], 1)
 
+class PreviewSubjectTests(RevisetechTestCase):
+    def make_request(self, user):
+        request = RequestFactory().get("/eleve/")
+        request.user = user
+        SessionMiddleware(lambda r: None).process_request(request)
+        return request
+
+    def test_without_preview_the_subject_is_the_user(self):
+        request = self.make_request(self.student)
+        self.assertEqual(resolve_subject(request), self.student)
+
+    def test_a_teacher_previews_a_student_of_their_class(self):
+        request = self.make_request(self.teacher)
+        set_preview(request, self.student)
+        self.assertEqual(resolve_subject(request), self.student)
+
+    def test_a_teacher_cannot_preview_a_student_of_another_class(self):
+        request = self.make_request(self.other_teacher)
+        set_preview(request, self.student)
+        self.assertEqual(resolve_subject(request), self.other_teacher)
+
+    def test_clearing_the_preview_gives_the_user_back(self):
+        request = self.make_request(self.teacher)
+        set_preview(request, self.student)
+        clear_preview(request)
+        self.assertEqual(resolve_subject(request), self.teacher)
+
+class PreviewViewTests(RevisetechTestCase):
+    def test_a_teacher_gets_the_picker_instead_of_a_redirect(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("student_home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "learning/preview_picker.html")
+        self.assertEqual(list(response.context["classes"]), [self.classe])
+
+    def test_a_teacher_previews_a_student_and_sees_the_arena(self):
+        self.login(self.teacher)
+        response = self.client.post(
+            reverse("preview_start", args=[self.student.id]), follow=True
+        )
+        self.assertTemplateUsed(response, "learning/arena.html")
+        self.assertEqual(
+            response.context["student_data"]["username"], self.student.username
+        )
+
+    def test_a_teacher_cannot_preview_a_student_of_another_class(self):
+        self.login(self.other_teacher)
+        response = self.client.post(reverse("preview_start", args=[self.student.id]))
+        self.assertEqual(response.status_code, 404)
+        self.assertNotIn("preview_student", self.client.session)
+
+    def test_leaving_the_preview_returns_to_the_picker(self):
+        self.login(self.teacher)
+        self.client.post(reverse("preview_start", args=[self.student.id]))
+        self.client.post(reverse("preview_stop"))
+        response = self.client.get(reverse("student_home"))
+        self.assertTemplateUsed(response, "learning/preview_picker.html")
+
+    def test_a_preview_reads_the_sequences_of_the_previewed_student(self):
+        self.make_published_quiz()
+        self.login(self.teacher)
+        self.client.post(reverse("preview_start", args=[self.student.id]))
+        response = self.client.get(reverse("api_student_sequences"))
+        self.assertEqual(len(response.json()), 1)
+
+    def test_a_preview_cannot_submit_a_quiz(self):
+        _, _, quiz = self.make_published_quiz()
+        self.login(self.teacher)
+        self.client.post(reverse("preview_start", args=[self.student.id]))
+        response = self.client.post(
+            reverse("api_submit_quiz", args=[quiz.id]),
+            data=json.dumps({"answers": {}}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Result.objects.filter(student=self.student).exists())

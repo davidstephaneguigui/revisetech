@@ -1,0 +1,35 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Aperçu de l'espace élève - Revisetech{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <h1 class="h4 mb-3">Aperçu de l'espace élève</h1>
+    <p class="text-muted">
+        Choisissez un élève : vous verrez son espace, en lecture seule.
+    </p>
+
+    {% for classe in classes %}
+        <h2 class="h6 mt-4">{{ classe.name }}</h2>
+        <ul class="list-group">
+            {% for student in classe.students.all %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>{{ student.get_full_name|default:student.username }}</span>
+                    <form method="post" action="{% url 'preview_start' student.id %}" class="m-0">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                            Voir comme cet élève
+                        </button>
+                    </form>
+                </li>
+            {% empty %}
+                <li class="list-group-item text-muted">Aucun élève dans cette classe.</li>
+            {% endfor %}
+        </ul>
+    {% empty %}
+        <div class="alert alert-info">
+            Aucune classe ne vous est rattachée : il n'y a pas d'élève à prévisualiser.
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

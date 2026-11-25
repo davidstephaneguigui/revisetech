@@ -67,6 +67,10 @@ class DashboardHomeTests(RevisetechTestCase):
                     response = self.client.get(reverse("help_page"))
                     self.assertEqual(response.context["role"], role)
 
+    def test_the_burger_offers_the_student_space_to_a_teacher(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("dashboard_home"))
+        self.assertContains(response, reverse("student_home"))
 
 class GlobalStatisticsTests(RevisetechTestCase):
     def test_regulator_sees_the_statistics(self):

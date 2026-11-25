@@ -208,8 +208,9 @@ Le cycle de vie est en cours de refonte ; le journal est dans
   `VALIDEE` (`authoring/views/dashboard.py`), et la carte « Publiées » de
   l'accueil pointe dessus. Les deux partent ensemble, avec la refonte de
   l'espace concepteur.
-  - La vue élève est fermée aux comptes enseignants : `student_home` les redirige
-  et les API les refusent (`apps/learning/views/views.py`). L'aperçu prévu aura
-  trois sources : l'élève lui-même, un élève de sa classe, ou — pour un compte
-  sans classe, type conseiller pédagogique — un élève fictif voyant tout le
-  référentiel validé.
+- L'aperçu de l'espace élève est livré pour les élèves d'une classe que le
+  compte dirige : `student_home` sert un sélecteur, l'élève choisi vit en
+  session (`apps/learning/preview.py`), et toute écriture est refusée en
+  aperçu. Le troisième cas reste à faire : un compte sans classe — conseiller
+  pédagogique, inspecteur — doit voir un élève fictif et tout le référentiel
+  validé.

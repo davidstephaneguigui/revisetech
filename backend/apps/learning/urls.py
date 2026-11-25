@@ -4,6 +4,8 @@ from . import views
 
 urlpatterns = [
     path('', views.student_home, name='student_home'),
+    path('apercu/<int:student_id>/', views.preview_start, name='preview_start'),
+    path('apercu/quitter/', views.preview_stop, name='preview_stop'),
     re_path(r'^outils/(?:convertisseur|electricite|logique)/?$', views.student_home),
     re_path(r"^classeur(?:/chapitre/[0-9]+(?:/activite/[0-9]+)?)?/?$", views.student_home),
     path('join/', views.join_class, name='join_class'),

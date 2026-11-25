@@ -7,6 +7,18 @@
 {% block navbar %}{% endblock %}
 
 {% block content %}
+    {% if previewed %}
+        <div class="alert alert-warning d-flex justify-content-between align-items-center">
+            <span>
+                Aperçu de {{ previewed.get_full_name|default:previewed.username }} — lecture seule.
+            </span>
+            <form method="post" action="{% url 'preview_stop' %}" class="m-0">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-dark">Quitter l'aperçu</button>
+            </form>
+        </div>
+    {% endif %}
+
     <!-- Le conteneur unique de l'application React -->
     <div id="arena-root"></div>
 

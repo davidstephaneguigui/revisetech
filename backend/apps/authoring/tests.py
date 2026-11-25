@@ -248,6 +248,24 @@ class ProposalTests(RevisetechTestCase):
         )
         self.assertTrue(can_student_access_activity(self.student, self.local))
 
+    def test_student_cannot_propose_an_activity(self):
+        self.login(self.student)
+        response = self.client.post(reverse("propose_activity", args=[self.local.id]))
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ActivityProposal.objects.exists())
+
+    def test_teacher_cannot_open_the_proposals_page(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("designer_proposals"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_regulator_treats_proposals_through_the_designer_role(self):
+        proposal = ActivityProposal.objects.create(activity=self.local, teacher=self.teacher)
+        self.login(self.regulator)
+        self.client.post(reverse("handle_proposal", args=[proposal.id, "reject"]))
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, "REJECTED")
+
 
 class ForkViewTests(RevisetechTestCase):
     def test_designer_forks_a_validated_sequence(self):

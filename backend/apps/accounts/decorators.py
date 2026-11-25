@@ -3,38 +3,27 @@ from functools import wraps
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 
-# Define the role hierarchy.
-# A role inherits all the permissions of the roles listed below it.
-ROLE_HIERARCHY = {
-    'Enseignant': ['Enseignant'],
-    'Concepteur': ['Concepteur', 'Enseignant'],
-    'Régulateur': ['Régulateur', 'Concepteur', 'Enseignant'],
-    'Administrateur': ['Administrateur', 'Régulateur', 'Concepteur', 'Enseignant'],
+# Groupes attribués par défaut à la création d'un compte, selon son rôle.
+# Le cumul est explicite : il est écrit en base, plus déduit à la lecture.
+ROLE_DEFAULTS = {
+    'Administrateur': ['Administrateur', 'Régulateur', 'Concepteur', 'Enseignant', 'Élève'],
+    'Régulateur': ['Régulateur', 'Concepteur', 'Enseignant', 'Élève'],
+    'Concepteur': ['Concepteur', 'Enseignant', 'Élève'],
+    'Enseignant': ['Enseignant', 'Élève'],
+    'Élève': ['Élève'],
 }
 
+def default_roles(role_name):
+    """Groupes à attribuer à un compte créé avec ce rôle."""
+    return ROLE_DEFAULTS.get(role_name, [role_name])
 
 def get_user_roles(user):
-    """
-    Returns a set of all roles the user has, including inherited ones.
-    """
+    """Rôles stockés sur le compte, sans déduction."""
     if not user.is_authenticated:
         return set()
-    
-    # Superusers and Administrators have all roles
-    if user.is_superuser or user.groups.filter(name='Administrateur').exists():
-        return set(ROLE_HIERARCHY['Administrateur'])
-        
-    user_groups = set(user.groups.values_list('name', flat=True))
-    all_roles = set()
-    
-    for group in user_groups:
-        if group in ROLE_HIERARCHY:
-            all_roles.update(ROLE_HIERARCHY[group])
-        else:
-            all_roles.add(group)
-            
-    return all_roles
-
+    if user.is_superuser:
+        return set(ROLE_DEFAULTS['Administrateur'])
+    return set(user.groups.values_list('name', flat=True))
 
 def can_enroll_as_student(user):
     """Return whether the account can be enrolled in a class as a student."""

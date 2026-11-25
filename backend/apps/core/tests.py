@@ -31,41 +31,41 @@ class DashboardHomeTests(RevisetechTestCase):
                 response = self.client.get(reverse("dashboard_home"))
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.context["role"], role)
-def test_student_is_sent_to_the_student_home(self):
-        self.login(self.student)
-        response = self.client.get(reverse("dashboard_home"))
-        self.assertRedirects(response, reverse("student_home"))
+    def test_student_is_sent_to_the_student_home(self):
+            self.login(self.student)
+            response = self.client.get(reverse("dashboard_home"))
+            self.assertRedirects(response, reverse("student_home"))
 
-def test_anonymous_user_is_sent_to_login(self):
-        response = self.client.get(reverse("dashboard_home"))
-        self.assertEqual(response.status_code, 302)
-        self.assertIn(reverse("login"), response.url)
+    def test_anonymous_user_is_sent_to_login(self):
+            response = self.client.get(reverse("dashboard_home"))
+            self.assertEqual(response.status_code, 302)
+            self.assertIn(reverse("login"), response.url)
 
-def test_designer_counters_only_count_own_sequences(self):
-        self.make_sequence(status="EN_COURS")
-        self.make_sequence(status="VALIDEE")
-        self.make_sequence(status="VALIDEE", creator=self.other_designer)
-        self.login(self.designer)
+    def test_designer_counters_only_count_own_sequences(self):
+            self.make_sequence(status="EN_COURS")
+            self.make_sequence(status="VALIDEE")
+            self.make_sequence(status="VALIDEE", creator=self.other_designer)
+            self.login(self.designer)
 
-        # On ajoute follow=True pour suivre la redirection et récupérer le contexte du vrai dashboard
-        response = self.client.get(reverse("dashboard_home"), follow=True)
-        self.assertEqual(response.context["intentions_count"], 1)
-        self.assertEqual(response.context["published_count"], 1)
+            # On ajoute follow=True pour suivre la redirection et récupérer le contexte du vrai dashboard
+            response = self.client.get(reverse("dashboard_home"), follow=True)
+            self.assertEqual(response.context["intentions_count"], 1)
+            self.assertEqual(response.context["published_count"], 1)
 
-def test_teacher_counters_only_count_own_classes(self):
-        self.login(self.teacher)
-        context = self.client.get(reverse("dashboard_home")).context
-        self.assertEqual((context["classes_count"], context["students_count"]), (1, 1))
-        self.login(self.other_teacher)
-        context = self.client.get(reverse("dashboard_home")).context
-        self.assertEqual((context["classes_count"], context["students_count"]), (0, 0))
+    def test_teacher_counters_only_count_own_classes(self):
+            self.login(self.teacher)
+            context = self.client.get(reverse("dashboard_home")).context
+            self.assertEqual((context["classes_count"], context["students_count"]), (1, 1))
+            self.login(self.other_teacher)
+            context = self.client.get(reverse("dashboard_home")).context
+            self.assertEqual((context["classes_count"], context["students_count"]), (0, 0))
 
-def test_help_page_adapts_to_the_role(self):
-        for user, role in ((self.student, "Élève"), (self.regulator2, "Régulateur")):
-            with self.subTest(role=role):
-                self.login(user)
-                response = self.client.get(reverse("help_page"))
-                self.assertEqual(response.context["role"], role)
+    def test_help_page_adapts_to_the_role(self):
+            for user, role in ((self.student, "Élève"), (self.regulator2, "Régulateur")):
+                with self.subTest(role=role):
+                    self.login(user)
+                    response = self.client.get(reverse("help_page"))
+                    self.assertEqual(response.context["role"], role)
 
 
 class GlobalStatisticsTests(RevisetechTestCase):

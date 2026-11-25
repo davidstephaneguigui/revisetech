@@ -98,11 +98,22 @@ Le projet Django est `backend/config`. Les applications métier vivent dans
 ### Rôles
 
 Les rôles sont des Groupes Django aux noms français exacts : `Élève`,
-`Enseignant`, `Concepteur`, `Régulateur`, `Administrateur`.
-`apps/accounts/decorators.py` implémente l'héritage
-(`Administrateur > Régulateur > Concepteur > Enseignant`) : utiliser
-`role_required` / `is_*` plutôt que des vérifications de groupe brutes, et ne
-jamais renommer ces chaînes.
+`Enseignant`, `Concepteur`, `Régulateur`, `Administrateur`. Ne jamais les
+renommer.
+
+Il n'y a plus d'héritage : `get_user_roles` (`apps/accounts/decorators.py`)
+renvoie les groupes réellement stockés. Un compte cumule les groupes de son rôle
+à la création (`ROLE_DEFAULTS`, `default_roles`) : un régulateur est concepteur
+parce que son compte porte le groupe `Concepteur`, pas parce qu'un dictionnaire
+le déduit. Retirer un groupe retire le droit.
+
+Toujours passer par `role_required` / `is_teacher` / `is_designer` /
+`is_regulator`, jamais par `user.groups.filter(...)` : c'est le seul endroit où
+un rôle se lit. Un superutilisateur est traité comme porteur des cinq rôles.
+
+Les comptes se créent dans `/admin/` : le formulaire d'ajout demande un rôle
+unique et attribue les groupes correspondants. La fiche de modification garde
+les cases à cocher, pour les exceptions.
 
 ### Cycle de vie d'une séquence
 
@@ -197,3 +208,8 @@ Le cycle de vie est en cours de refonte ; le journal est dans
   `VALIDEE` (`authoring/views/dashboard.py`), et la carte « Publiées » de
   l'accueil pointe dessus. Les deux partent ensemble, avec la refonte de
   l'espace concepteur.
+  - La vue élève est fermée aux comptes enseignants : `student_home` les redirige
+  et les API les refusent (`apps/learning/views/views.py`). L'aperçu prévu aura
+  trois sources : l'élève lui-même, un élève de sa classe, ou — pour un compte
+  sans classe, type conseiller pédagogique — un élève fictif voyant tout le
+  référentiel validé.

@@ -27,6 +27,7 @@ from django.test import Client, override_settings
 from django.test.utils import setup_test_environment
 from django.urls import reverse
 
+from apps.accounts.decorators import ROLE_DEFAULTS
 from apps.accounts.models import User
 from apps.authoring.models import ActivityProposal
 from apps.classroom.models import ActivitySelection, Classe, SessionCompletion
@@ -35,10 +36,20 @@ from apps.pedagogy.models import Activity, Sequence
 
 SCHEMA_VERSION = 1
 
-STUDENT_GROUP = "Élève"
-TEACHER_GROUP = "Enseignant"
-DESIGNER_GROUP = "Concepteur"
-REGULATOR_GROUP = "Régulateur"
+def users_with_role(role):
+    """Comptes dont l'ensemble des groupes est exactement celui du rôle.
+
+    Sélectionner sur un seul groupe ne suffit plus : tous les comptes ont
+    désormais le groupe Élève.
+    """
+    names = ROLE_DEFAULTS[role]
+    users = User.objects.all()
+    for name in names:
+        users = users.filter(groups__name=name)
+    extra = [name for name in ROLE_DEFAULTS["Administrateur"] if name not in names]
+    if extra:
+        users = users.exclude(groups__name__in=extra)
+    return users
 
 # Statuts dans lesquels un concepteur peut encore modifier la structure.
 # C'est la règle appliquée par `authoring.views.sequences.session_construction_guide`.
@@ -138,30 +149,30 @@ class Command(BaseCommand):
         Les deux concepteurs sont distincts : le second sert à vérifier le
         contrôle d'auteur, pierre angulaire du refactor.
         """
-        designer = self.top_user(DESIGNER_GROUP, "created_sequences")
+        designer = self.top_user("Concepteur", "created_sequences")
         other_designer = self.top_user(
-            DESIGNER_GROUP, "created_sequences", exclude={designer.pk}
+            "Concepteur", "created_sequences", exclude={designer.pk}
         )
         return {
             "student": self.pick_student(student_username),
-            "teacher": self.top_user(TEACHER_GROUP, "main_classes"),
+            "teacher": self.top_user("Enseignant", "main_classes"),
             "designer": designer,
             "other_designer": other_designer,
-            "regulator": self.top_user(REGULATOR_GROUP, "pk"),
+            "regulator": self.top_user("Régulateur", "pk"),
         }
 
-    def top_user(self, group, order_field, exclude=()):
-        users = User.objects.filter(groups__name=group).exclude(pk__in=exclude)
+    def top_user(self, role, order_field, exclude=()):
+        users = users_with_role(role).exclude(pk__in=exclude)
         if order_field == "pk":
             user = users.order_by("pk").first()
         else:
             user = users.annotate(n=Count(order_field)).order_by("-n", "pk").first()
         if user is None:
-            raise CommandError(f"Aucun compte dans le groupe {group!r}.")
+            raise CommandError(f"Aucun compte avec le rôle {role!r}.")
         return user
 
     def pick_student(self, username):
-        students = User.objects.filter(groups__name=STUDENT_GROUP)
+        students = users_with_role("Élève")
         if username:
             student = students.filter(username=username).first()
             if student is None:

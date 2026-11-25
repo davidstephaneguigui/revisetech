@@ -1,8 +1,48 @@
+from django import forms
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.forms import AdminUserCreationForm
+from django.contrib.auth.models import Group
 
+from .decorators import ROLE_DEFAULTS, default_roles
 from .models import User
 
-# We register our custom User model using Django's built-in UserAdmin
-# to keep the password hashing and permissions features working.
-admin.site.register(User, UserAdmin)
+
+class RoleUserCreationForm(AdminUserCreationForm):
+    """Création d'un compte : un rôle unique, déplié en groupes à l'enregistrement."""
+
+    role = forms.ChoiceField(
+        choices=[(name, name) for name in ROLE_DEFAULTS],
+        label="Rôle",
+        help_text="Les groupes de ce rôle seront attribués automatiquement.",
+    )
+
+
+class RevisetechUserAdmin(UserAdmin):
+    add_form = RoleUserCreationForm
+    add_fieldsets = (
+        (
+            None,
+            {
+                "classes": ("wide",),
+                "fields": (
+                    "username",
+                    "role",
+                    "usable_password",
+                    "password1",
+                    "password2",
+                ),
+            },
+        ),
+    )
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        role = form.cleaned_data.get("role")
+        if role and not change:
+            for name in default_roles(role):
+                group, _ = Group.objects.get_or_create(name=name)
+                form.instance.groups.add(group)
+
+
+admin.site.register(User, RevisetechUserAdmin)

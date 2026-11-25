@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from apps.accounts.decorators import is_teacher
+from apps.accounts.decorators import is_designer, is_teacher
 from apps.classroom.models import ActivitySelection
 from apps.pedagogy.models import Activity
 
@@ -13,18 +13,15 @@ from ..models import ActivityProposal
 
 
 @login_required
+@is_designer
 def designer_proposals(request):
-    # Vérifier que c'est bien un concepteur
-    if not request.user.groups.filter(name='Concepteur').exists():
-        messages.error(request, "Vous n'avez pas accès à cette page.")
-        return redirect('dashboard_home')
-        
     proposals = ActivityProposal.objects.filter(status='PENDING').order_by('-created_at')
     return render(request, 'authoring/designer_proposals.html', {'proposals': proposals})
 
 
 @require_POST
 @login_required
+@is_teacher
 def propose_activity(request, activity_id):
     activity = get_object_or_404(Activity, id=activity_id, is_local=True)
     if activity.creator == request.user:
@@ -39,10 +36,8 @@ def propose_activity(request, activity_id):
 @transaction.atomic
 @require_POST
 @login_required
+@is_designer
 def handle_proposal(request, proposal_id, action):
-    if not request.user.groups.filter(name='Concepteur').exists():
-        return redirect('dashboard_home')
-        
     proposal = get_object_or_404(ActivityProposal, id=proposal_id)
     
     if action == 'accept':

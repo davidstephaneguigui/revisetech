@@ -1,6 +1,7 @@
 from django.contrib.auth.models import Group
 from django.test import TestCase
 
+from apps.accounts.decorators import default_roles
 from apps.accounts.models import User
 from apps.classroom.models import ActivitySelection, Classe
 from apps.pedagogy.models import (
@@ -16,18 +17,16 @@ from apps.pedagogy.models import (
 
 ADMIN = 'Administrateur'
 
-
 def make_user(username, role_name=None):
-    # On utilise get_or_create pour éviter l'erreur UNIQUE constraint
     user, created = User.objects.get_or_create(username=username)
     if created:
         user.set_password("password")
         user.save()
     if role_name:
-        group, _ = Group.objects.get_or_create(name=role_name)
-        user.groups.add(group)
+        for name in default_roles(role_name):
+            group, _ = Group.objects.get_or_create(name=name)
+            user.groups.add(group)
     return user
-
 
 class RevisetechTestCase(TestCase):
     def _ensure_users(self):

@@ -1,10 +1,11 @@
 """Rôles : hiérarchie et contrôle d'accès aux espaces réservés."""
 
-from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.models import AnonymousUser, Group
 from django.urls import reverse
 
 from apps.accounts.decorators import get_user_roles
-from apps.testing import ADMIN, RevisetechTestCase, make_user
+from apps.accounts.models import User
+from apps.testing import RevisetechTestCase, make_user
 
 # Tableau de bord de chaque espace, et rôle minimum pour y entrer
 SPACES = {
@@ -14,33 +15,38 @@ SPACES = {
         "regulator_publishing_dashboard": "regulator",
     }
 
-
-class RoleHierarchyTests(RevisetechTestCase):
+class RoleTests(RevisetechTestCase):
     def test_anonymous_user_has_no_role(self):
         self.assertEqual(get_user_roles(AnonymousUser()), set())
 
-    def test_student_has_no_role(self):
+    def test_student_has_only_the_student_role(self):
         self.assertEqual(get_user_roles(self.student), {"Élève"})
 
-    def test_teacher_has_only_teacher_role(self):
-        self.assertEqual(get_user_roles(self.teacher), {"Enseignant"})
+    def test_teacher_is_also_a_student(self):
+        self.assertEqual(get_user_roles(self.teacher), {"Enseignant", "Élève"})
 
-    def test_regulator2_inherits_designer_and_teacher(self):
+    def test_designer_is_also_a_teacher_and_a_student(self):
         self.assertEqual(
-            get_user_roles(self.regulator2), 
-            {"Régulateur", "Concepteur", "Enseignant"}
+            get_user_roles(self.designer),
+            {"Concepteur", "Enseignant", "Élève"},
         )
 
-    def test_regulator_inherits_all_lower_roles(self):
+    def test_regulator_gets_every_role_but_administrator(self):
         self.assertEqual(
             get_user_roles(self.regulator),
-            {"Régulateur", "Concepteur", "Enseignant"},
+            {"Régulateur", "Concepteur", "Enseignant", "Élève"},
         )
 
-    def test_administrator_group_has_every_role(self):
-        admin = make_user("admin", ADMIN)
-        self.assertIn("Régulateur", get_user_roles(admin))
-        self.assertIn("Administrateur", get_user_roles(admin))
+    def test_administrator_gets_every_role(self):
+        self.assertEqual(
+            get_user_roles(self.admin),
+            {"Administrateur", "Régulateur", "Concepteur", "Enseignant", "Élève"},
+        )
+
+    def test_roles_are_not_inherited(self):
+        user = make_user("plain_regulator")
+        user.groups.add(Group.objects.get(name="Régulateur"))
+        self.assertEqual(get_user_roles(user), {"Régulateur"})
 
     def test_superuser_has_every_role(self):
         root = make_user("root")
@@ -87,4 +93,29 @@ class SpaceAccessTests(RevisetechTestCase):
             with self.subTest(space=url_name):
                 self.assertEqual(self.client.get(reverse(url_name)).status_code, 200)
 
-# Create your tests here.
+
+class AdminAccountCreationTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.admin.is_staff = True
+        self.admin.is_superuser = True
+        self.admin.save()
+        self.login(self.admin)
+
+    def test_creating_a_designer_grants_the_three_default_roles(self):
+        response = self.client.post(
+            reverse("admin:accounts_user_add"),
+            {
+                "username": "nouveau_concepteur",
+                "role": "Concepteur",
+                "password1": "un-mot-de-passe-solide-42",
+                "password2": "un-mot-de-passe-solide-42",
+                "_save": "Enregistrer",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        user = User.objects.get(username="nouveau_concepteur")
+        self.assertEqual(
+            set(user.groups.values_list("name", flat=True)),
+            {"Concepteur", "Enseignant", "Élève"},
+        )

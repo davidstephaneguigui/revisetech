@@ -15,8 +15,15 @@ def dashboard_home(request):
     user = request.user
     context = {}
 
-    # 1. Concepteur
-    if user.groups.filter(name='Concepteur').exists():
+    # 1. Régulateur
+    if user.groups.filter(name='Régulateur').exists():
+        context['role'] = 'Régulateur'
+        context['pending_intentions'] = Sequence.objects.filter(status='EN_COURS').count()
+        context['pending_contents'] = Sequence.objects.filter(status='SOUMISE').count()
+        context['published'] = Sequence.objects.filter(status='VALIDEE').count()
+
+    # 2. Concepteur
+    elif user.groups.filter(name='Concepteur').exists():
         context['role'] = 'Concepteur'
         # Les quatre anciennes catégories se replient sur les quatre états :
         # les compteurs seront redéfinis au lot 4.
@@ -24,13 +31,6 @@ def dashboard_home(request):
         context['in_progress_count'] = Sequence.objects.filter(creator=user, status='SOUMISE').count()
         context['validated_count'] = Sequence.objects.filter(creator=user, status='VALIDEE').count()
         context['published_count'] = Sequence.objects.filter(creator=user, status='VALIDEE').count()
-
-    # 2. Régulateur
-    elif user.groups.filter(name='Régulateur').exists():
-        context['role'] = 'Régulateur'
-        context['pending_intentions'] = Sequence.objects.filter(status='EN_COURS').count()
-        context['pending_contents'] = Sequence.objects.filter(status='SOUMISE').count()
-        context['published'] = Sequence.objects.filter(status='VALIDEE').count()
 
     # 3. Enseignant
     elif user.groups.filter(name='Enseignant').exists():

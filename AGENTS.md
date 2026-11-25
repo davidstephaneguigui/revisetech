@@ -1,5 +1,6 @@
 # Revisetech
 
+## Structure
 Deux applications partagent une seule base Django :
 
 - **Atelier** (`/`, `/designer/`, `/regulation/`) : gabarits Django rendus côté
@@ -9,6 +10,7 @@ Deux applications partagent une seule base Django :
 
 ## Commandes
 
+### Serveurs
 Lancer les commandes backend depuis `backend/`, sinon `load_dotenv()` ne trouve
 pas `backend/.env`. Un environnement Linux provisionné existe dans
 `backend/.venv` ; le `.venv` à la racine est un environnement Windows.
@@ -20,6 +22,21 @@ cd frontend && npm run dev
 ```
 
 `./servers.sh` démarre les deux, s'il existe localement (il est ignoré par Git).
+
+### Logs
+`logs/` est ignoré par Git. Ses scripts locaux vivent dans `logs/scripts/` :
+`journal.sh` crée ou reprend le journal du jour en copiant `squelette.tex`,
+`compile.sh` compile le plus récent, `clean.sh` supprime les fichiers
+intermédiaires. Le préambule commun est `base.tex` ; un journal ne contient que
+ses métadonnées, `\input{base.tex}`, son corps et `\end{document}`. Le chemin
+court fonctionne parce que `compile.sh` ajoute `logs/scripts` à `TEXINPUTS` :
+ne pas compter les `..`, leur nombre change avec la profondeur du dossier de
+semaine. `journal.sh` accepte une date `AAAA-MM-JJ` ; sans argument, il applique
+une bascule à 5 h, pour qu'une session commencée la veille garde sa date.
+
+Quand on demande un journal, le contenu fourni commence à
+`\introsection{Synthèse de la période}` et s'arrête avant `\end{document}` :
+`journal.sh` a déjà écrit les métadonnées, l'input et la page de titre.
 
 ### Tests
 

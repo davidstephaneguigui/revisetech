@@ -21,8 +21,6 @@ def get_user_roles(user):
     """Rôles stockés sur le compte, sans déduction."""
     if not user.is_authenticated:
         return set()
-    if user.is_superuser:
-        return set(ROLE_DEFAULTS['Administrateur'])
     return set(user.groups.values_list('name', flat=True))
 
 def can_enroll_as_student(user):

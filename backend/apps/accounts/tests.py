@@ -48,11 +48,11 @@ class RoleTests(RevisetechTestCase):
         user.groups.add(Group.objects.get(name="Régulateur"))
         self.assertEqual(get_user_roles(user), {"Régulateur"})
 
-    def test_superuser_has_every_role(self):
+    def test_superuser_without_groups_has_no_role(self):
         root = make_user("root")
         root.is_superuser = True
         root.save()
-        self.assertIn("Régulateur", get_user_roles(root))
+        self.assertEqual(get_user_roles(root), set())
 
 
 class SpaceAccessTests(RevisetechTestCase):

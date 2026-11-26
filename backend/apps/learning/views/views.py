@@ -2,6 +2,7 @@ import json
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import F, Q
 from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -16,13 +17,32 @@ from apps.classroom.enrollment import enroll_student
 from apps.classroom.forms import JoinClassForm
 from apps.classroom.models import Classe
 from apps.classroom.utils import can_student_access_activity, get_sequences_available_to_student
-from apps.learning.preview import clear_preview, previewed_student, resolve_subject, set_preview
+from apps.learning.catalogue import (
+    can_catalogue_access_activity,
+    catalogue_activities,
+    catalogue_sequences,
+)
+from apps.learning.preview import (
+    can_preview_catalogue,
+    clear_preview,
+    is_catalogue,
+    previewed_student,
+    resolve_subject,
+    set_catalogue,
+    set_preview,
+)
 from apps.learning.serializers import QuizSerializer, StudentSequenceSerializer
 from apps.pedagogy.models import Activity, Choice, Sequence
 from apps.pedagogy.views.activities import can_view_unpublished
 
 from ..models import Badge, Result
 
+CATALOGUE_IDENTITY = {
+    'firstName': 'Catalogue',
+    'lastName': 'élève fictif',
+    'username': 'catalogue',
+    'classes': [],
+}
 
 def arena_data(student):
     """Les données que la SPA attend dans #student-hub-data."""
@@ -38,6 +58,12 @@ def arena_data(student):
 
 @login_required
 def student_home(request: HttpRequest) -> HttpResponse:
+    if is_catalogue(request):
+        return render(request, 'learning/arena.html', {
+            'student_data': CATALOGUE_IDENTITY,
+            'catalogue': True,
+        })
+
     subject = previewed_student(request)
     if subject is None:
         if request.user.is_superuser or request.user.groups.filter(
@@ -47,6 +73,7 @@ def student_home(request: HttpRequest) -> HttpResponse:
                 'classes': Classe.objects.filter(
                     main_teacher=request.user
                 ).prefetch_related('students'),
+                'can_preview_catalogue': can_preview_catalogue(request.user),
             })
         subject = request.user
     return render(request, 'learning/arena.html', {
@@ -72,16 +99,26 @@ def preview_stop(request):
     return redirect('student_home')
 
 
+@require_POST
+@login_required
+def preview_catalogue(request):
+    if not can_preview_catalogue(request.user):
+        raise PermissionDenied()
+    set_catalogue(request)
+    return redirect('student_home')
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def api_student_sequences(request):
     """Return sequences available to the student through their classes."""
-    subject = resolve_subject(request)
+    if is_catalogue(request):
+        sequences = catalogue_sequences()
+    else:
+        sequences = get_sequences_available_to_student(resolve_subject(request))
 
-    sequences = (
-        get_sequences_available_to_student(subject)
-        .select_related('chapter__matiere')
-        .order_by('chapter__matiere__name', 'chapter__name', 'name', 'pk')
+    sequences = sequences.select_related('chapter__matiere').order_by(
+        'chapter__matiere__name', 'chapter__name', 'name', 'pk'
     )
     serializer = StudentSequenceSerializer(sequences, many=True)
     return Response(serializer.data)
@@ -91,6 +128,24 @@ def api_student_sequences(request):
 @permission_classes([IsAuthenticated])
 def api_student_sequence_activities(request, sequence_id):
     """List the validated activities available to the student in a sequence."""
+
+    if is_catalogue(request):
+        sequence = get_object_or_404(catalogue_sequences(), pk=sequence_id)
+        activities = (
+            catalogue_activities(sequence)
+            .values(
+                'id',
+                'title',
+                'activity_type',
+                session_id=F('session_activities__session_id'),
+                session_name=F('session_activities__session__name'),
+                session_order=F('session_activities__session__order'),
+            )
+            .order_by('session_order', 'session_id', 'title', 'pk')
+            .distinct()
+        )
+        return Response(list(activities))
+
     subject = resolve_subject(request)
 
     sequence = get_object_or_404(
@@ -142,6 +197,16 @@ def api_student_sequence_activities(request, sequence_id):
 @permission_classes([IsAuthenticated])
 def api_student_progression(request):
     """Summarize the student's latest scored attempt for each quiz."""
+
+    if is_catalogue(request):
+        return Response({
+            'quizzes_done': 0,
+            'average_score': None,
+            'completed_sequences': 0,
+            'total_sequences': catalogue_sequences().count(),
+            'badges': [],
+        })
+
     subject = resolve_subject(request)
 
     attempts = (
@@ -277,14 +342,20 @@ def api_submit_quiz(request, activity_id):
 @permission_classes([IsAuthenticated])
 def api_get_quiz(request, activity_id):
     """Return quiz data for the React frontend."""
-    subject = resolve_subject(request)
-
     activity = get_object_or_404(Activity, id=activity_id)
 
     if activity.activity_type != "QUIZ":
         return Response({"error": "Cette activité n’est pas un quiz."}, status=400)
 
-    if not can_view_unpublished(subject) and not can_student_access_activity(subject, activity):
+    if is_catalogue(request):
+        allowed = can_catalogue_access_activity(activity)
+    else:
+        subject = resolve_subject(request)
+        allowed = can_view_unpublished(subject) or can_student_access_activity(
+            subject, activity
+        )
+
+    if not allowed:
         return Response({"error": "Vous n’avez pas accès à ce quiz."}, status=403)
 
     serializer = QuizSerializer(activity)

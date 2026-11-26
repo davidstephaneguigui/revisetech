@@ -4,10 +4,22 @@
 
 {% block content %}
 <div class="container py-4">
-    <h1 class="h4 mb-3">Aperçu de l'espace élève</h1>
     <p class="text-muted">
-        Choisissez un élève : vous verrez son espace, en lecture seule.
+        {% if can_preview_catalogue %}
+            Aucune classe ne vous est rattachée : vous pouvez voir le catalogue validé.
+        {% else %}
+            Choisissez un élève : vous verrez son espace, en lecture seule.
+        {% endif %}
     </p>
+
+    {% if can_preview_catalogue %}
+        <form method="post" action="{% url 'preview_catalogue' %}" class="mb-4">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-primary">
+                Voir le catalogue élève
+            </button>
+        </form>
+    {% endif %}
 
     {% for classe in classes %}
         <h2 class="h6 mt-4">{{ classe.name }}</h2>
@@ -27,9 +39,11 @@
             {% endfor %}
         </ul>
     {% empty %}
-        <div class="alert alert-info">
-            Aucune classe ne vous est rattachée : il n'y a pas d'élève à prévisualiser.
-        </div>
+        {% if not can_preview_catalogue %}
+            <div class="alert alert-info">
+                Aucune classe ne vous est rattachée : il n'y a pas d'élève à prévisualiser.
+            </div>
+        {% endif %}
     {% endfor %}
 </div>
 {% endblock %}

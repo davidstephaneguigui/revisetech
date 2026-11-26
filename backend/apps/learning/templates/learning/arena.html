@@ -17,6 +17,16 @@
                 <button type="submit" class="btn btn-sm btn-outline-dark">Quitter l'aperçu</button>
             </form>
         </div>
+    {% elif catalogue %}
+        <div class="alert alert-warning d-flex justify-content-between align-items-center">
+            <span>
+                Catalogue élève — tout le référentiel validé, en lecture seule.
+            </span>
+            <form method="post" action="{% url 'preview_stop' %}" class="m-0">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-dark">Quitter le catalogue</button>
+            </form>
+        </div>
     {% endif %}
 
     <!-- Le conteneur unique de l'application React -->

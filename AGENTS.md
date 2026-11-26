@@ -109,7 +109,11 @@ le déduit. Retirer un groupe retire le droit.
 
 Toujours passer par `role_required` / `is_teacher` / `is_designer` /
 `is_regulator`, jamais par `user.groups.filter(...)` : c'est le seul endroit où
-un rôle se lit. Un superutilisateur est traité comme porteur des cinq rôles.
+un rôle se lit. Un superutilisateur n'a que les groupes stockés, comme tout
+autre compte : son compte doit porter les rôles dont il a besoin. Le groupe
+`Administrateur` porte toutes les permissions, resynchronisées après chaque
+migration (`apps/accounts/apps.py`), et ce rôle pose `is_staff`, ce qui ouvre
+`/admin/`. 
 
 Les comptes se créent dans `/admin/` : le formulaire d'ajout demande un rôle
 unique et attribue les groupes correspondants. La fiche de modification garde

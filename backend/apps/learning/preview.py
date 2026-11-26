@@ -1,21 +1,36 @@
-"""Aperçu de l'espace élève par un compte enseignant.
+"""Aperçu de l'espace élève par un compte privilégié.
 
-Le compte prévisualisé n'est pas celui qui fait la requête : les vues lisent
-l'élève désigné en session, et revérifient à chaque appel qu'il appartient
-toujours à une classe du compte.
+Deux modes, jamais simultanés : un élève réel d'une classe que le compte
+dirige, ou le catalogue validé pour un compte qui ne dirige aucune classe.
+L'autorisation est revérifiée à chaque requête : retirer l'élève de la classe,
+ou confier une classe au compte, referme l'aperçu sans nettoyage.
 """
 
+from apps.accounts.decorators import get_user_roles
 from apps.accounts.models import User
 
 PREVIEW_KEY = "preview_student"
+CATALOGUE_KEY = "preview_catalogue"
+
+# Un élève sans classe ne lit pas le catalogue : son espace vide est la vérité
+# de son compte.
+CATALOGUE_ROLES = {"Enseignant", "Concepteur", "Régulateur", "Administrateur"}
 
 
 def set_preview(request, student):
+    request.session.pop(CATALOGUE_KEY, None)
     request.session[PREVIEW_KEY] = student.pk
+
+
+def set_catalogue(request):
+    """Active l'élève fictif : le référentiel validé, sans classe."""
+    request.session.pop(PREVIEW_KEY, None)
+    request.session[CATALOGUE_KEY] = True
 
 
 def clear_preview(request):
     request.session.pop(PREVIEW_KEY, None)
+    request.session.pop(CATALOGUE_KEY, None)
 
 
 def previewed_student(request):
@@ -32,6 +47,24 @@ def previewed_student(request):
         )
         .distinct()
         .first()
+    )
+
+
+def can_preview_catalogue(user):
+    """Un compte privilégié qui ne dirige aucune classe : inspecteur, conseiller."""
+    if not user.is_authenticated:
+        return False
+    if user.main_classes.exists():
+        return False
+    return bool(get_user_roles(user) & CATALOGUE_ROLES)
+
+
+def is_catalogue(request):
+    """Le mode catalogue, revérifié à chaque requête."""
+    return bool(
+        request.user.is_authenticated
+        and request.session.get(CATALOGUE_KEY)
+        and can_preview_catalogue(request.user)
     )
 
 

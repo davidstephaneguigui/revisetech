@@ -583,5 +583,57 @@ compte ni colonne ni table supplémentaire. Les deux jointures restantes,
 | Objet | Nature | Poids | Geste |
 |---|---|---|---|
 | `pedagogy_matiere_classes` | jointure morte | 1 table, 0 ligne | `RemoveField` de `Matiere.classes` |
-| `pedagogy_activity.status` | colonne sans lecteur | 1 colonne, 9 lignes | `RemoveField` |
+| `pedagogy_activity.status` | colonne figée à `DRAFT` | 1 colonne, 9 lignes, 2 lectures | `RemoveField` + gabarit |
 | `Suggestion.ActivityProposal` | modèle invisible | 1 table, 0 ligne | supprimer la classe, puis `DeleteModel` |
+
+## Ce que le code lit
+
+Relevé le 27/11/2026, hors migrations et hors tests. « Lecteur » : une
+comparaison, un filtre ou un affichage. « Écrivain » : une affectation.
+
+| Objet | Lecteurs py | Gabarits | Écrivains | Verdict |
+|---|---|---|---|---|
+| `Sequence.status` | 22 | 6 fichiers | 2 | vivant |
+| `Chapter.status` | 1 | 0 | 1 | vivant |
+| `ActivityProposal.status` | 4 | 0 | 2 | vivant |
+| `Session.status` | 2 | 1 | 0 | figé |
+| `Activity.status` | 0 | 2 | 0 | figé |
+| `Matiere.classes` | 0 | 0 | 0 | mort |
+| `Suggestion.ActivityProposal` | 0 | 0 | 0 | mort |
+
+Un champ **figé** n'est pas un champ mort : il est lu, mais personne ne
+l'écrit, donc sa valeur ne quitte jamais son défaut. `Session.status` et
+`Activity.status` valent `DRAFT` depuis leur création. Les deux lecteurs de
+`Session.status` (`authoring/views/sessions.py:307`,
+`authoring/views/sequences.py:274`) comparent donc à une constante : la
+condition est toujours vraie. Le gabarit `manage_sequence.html:197` affiche
+un badge qui ne changera jamais ; `manage_session.html:71` fait de même pour
+`Activity.status`.
+
+L'audit se fait **par nom de champ**, jamais par nom de variable :
+`proposal.status` ne trouve rien, alors que
+`ActivityProposal.objects.filter(status='PENDING')` est lu quatre fois.
+
+### Ce que le J2 peut faire
+
+| Geste | Objets | Coût |
+|---|---|---|
+| supprimer | `Matiere.classes`, `Suggestion.ActivityProposal` | nul : 0 ligne, 0 lecteur |
+| simplifier | `Session.status`, `Activity.status` | deux conditions toujours vraies et deux badges à retirer |
+| garder | `Sequence.status`, `Chapter.status`, `ActivityProposal.status` | vivants |
+
+## Les candidats
+
+| Candidat | Preuve | Risque |
+|---|---|---|
+| Une seule échelle de statut | `SequenceStatus` a 4 valeurs ; `STATUS_CHOICES` en propose 10, dont deux seulement sont atteignables (`DRAFT`, `PUBLISHED`) | faible |
+| Une base abstraite pour `PlannedSession` et `Session` | mêmes colonnes à `status` près (6 et 11 colonnes) | moyen |
+| Un seul récit de l'auteur | `creator`, `first_regulator`, `validated_by` d'un côté, `SequenceCollaboration` de l'autre | élevé |
+
+Deux fusions sont **interdites** :
+
+- `SessionCompletion` et `ActivitySelection` ne mesurent pas la même chose :
+  la séance faite pour la classe, l'activité retenue pour la classe.
+- `SessionPhase.activity` et `SessionActivity` ne répondent pas à la même
+  question : où l'activité se place dans la séance, et quelles activités la
+  séance contient.

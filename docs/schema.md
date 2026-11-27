@@ -183,7 +183,7 @@ classDiagram
     User "0..1" --> "*" Session : valide
     User "0..1" --> "*" SessionActivity : valide
     User "0..1" --> "*" Activity : crée
-    note for Suggestion "ActivityProposal imbriquée ici : Django ne l'enregistre pas, aucune table."
+    note for Suggestion "ActivityProposal imbriquée ici : Django l'enregistre, table classroom_activityproposal, 0 ligne."
 ```
 
 ## Légende
@@ -206,7 +206,9 @@ classDiagram
   - `Badge` : `(student, sequence)`
   - `SequenceCollaboration` : `(sequence, user)`
   - `Classe.code_invitation` : unique
-
+- Les listes de champs sont sélectives : elles portent les attributs qui
+  décident du comportement. `Activity.file_upload` n'y figure pas ; la vue
+  physique compte toutes les colonnes.
 
 
 ## Les six planches
@@ -510,3 +512,76 @@ classDiagram
     style Activity fill:#ececec,stroke:#999,color:#555
     style Sequence fill:#ececec,stroke:#999,color:#555
 ```
+
+## Vue physique
+
+Relevée le 27/11/2026 sur la base PostgreSQL de développement. Trois preuves
+qu'elle est à jour : `inspectdb` rend 34 tables, `makemigrations --check`
+répond `No changes detected`, `migrate --check` sort à 0.
+
+### Les tables des modèles
+
+| Table | Modèle | Colonnes | FK | Unique |
+|---|---|---|---|---|
+| accounts_studentactivation | StudentActivation | 4 | 1 | 1 |
+| accounts_user | User | 11 | 0 | 1 |
+| auth_group | Group | 2 | 0 | 1 |
+| authoring_activityproposal | ActivityProposal | 5 | 2 | 0 |
+| authoring_sequencecollaboration | SequenceCollaboration | 7 | 3 | 1 |
+| classroom_activityselection | ActivitySelection | 5 | 2 | 1 |
+| classroom_classe | Classe | 6 | 1 | 1 |
+| classroom_sessioncompletion | SessionCompletion | 7 | 2 | 1 |
+| classroom_suggestion | Suggestion | 7 | 3 | 0 |
+| learning_badge | Badge | 4 | 2 | 1 |
+| learning_result | Result | 6 | 2 | 0 |
+| pedagogy_activity | Activity | 10 | 2 | 0 |
+| pedagogy_chapter | Chapter | 4 | 1 | 0 |
+| pedagogy_choice | Choice | 4 | 1 | 0 |
+| pedagogy_matiere | Matiere | 4 | 1 | 0 |
+| pedagogy_plannedsession | PlannedSession | 6 | 1 | 1 |
+| pedagogy_question | Question | 4 | 1 | 0 |
+| pedagogy_sequence | Sequence | 19 | 4 | 0 |
+| pedagogy_session | Session | 11 | 2 | 1 |
+| pedagogy_sessionactivity | SessionActivity | 6 | 3 | 1 |
+| pedagogy_sessionphase | SessionPhase | 8 | 2 | 1 |
+| regulation_reviewaction | ReviewAction | 7 | 2 | 0 |
+
+Total : 147 colonnes, 38 clés étrangères.
+
+### Les jointures
+
+| Table | Association |
+|---|---|
+| accounts_user_groups | `User.groups` |
+| accounts_user_user_permissions | `User.user_permissions` (auth) |
+| auth_group_permissions | `Group.permissions` (auth) |
+| classroom_classe_students | `Classe.students` |
+| classroom_classe_sequences | `Classe.sequences` |
+| pedagogy_matiere_classes | `Matiere.classes` — 0 ligne, morte |
+
+`auth_permission` (4 colonnes, 1 FK) complète `Group` sans figurer au
+diagramme.
+
+### La vingt-troisième table
+
+`classroom_activityproposal` porte un modèle **enregistré** sous le nom
+`classroom.ActivityProposal`, déclaré à l'intérieur de la classe
+`Suggestion` (`apps/classroom/models.py`, ligne 94). Il est donc invisible à
+l'import — `from apps.classroom.models import ActivityProposal` échoue — mais
+Django l'enregistre, et la migration `classroom/0006` lui a créé sa table.
+Zéro ligne, aucun lecteur : un mort qui pèse une table.
+
+### L'égalité de contrôle
+
+Quarante-deux associations = trente-huit colonnes de clé étrangère + quatre
+tables de jointure. `Activity.sessions` passe par `SessionActivity` : elle ne
+compte ni colonne ni table supplémentaire. Les deux jointures restantes,
+`user_user_permissions` et `group_permissions`, appartiennent à `auth`.
+
+### Les artefacts à traiter au J2
+
+| Objet | Nature | Poids | Geste |
+|---|---|---|---|
+| `pedagogy_matiere_classes` | jointure morte | 1 table, 0 ligne | `RemoveField` de `Matiere.classes` |
+| `pedagogy_activity.status` | colonne sans lecteur | 1 colonne, 9 lignes | `RemoveField` |
+| `Suggestion.ActivityProposal` | modèle invisible | 1 table, 0 ligne | supprimer la classe, puis `DeleteModel` |

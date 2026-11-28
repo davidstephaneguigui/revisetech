@@ -62,7 +62,6 @@ classDiagram
         class Activity {
             +string title
             +string activity_type
-            +string status
             +bool is_local
             +text content
             +url external_url
@@ -191,9 +190,8 @@ classDiagram
   l'autre y sera grisée, pour ne pas être confondue avec une classe propre
   à la vue.
 - Deux échelles de statut cohabitent : `Sequence.status` a quatre valeurs
-  (`SequenceStatus`) ; `Chapter.status`, `Session.status` et
-  `Activity.status` en ont dix (`STATUS_CHOICES`). C'est la dette du
-  lot 8, et `Activity.status` n'a plus aucun lecteur en production.
+  (`SequenceStatus`) ; `Chapter.status` et `Session.status` en ont dix
+  (`STATUS_CHOICES`). C'est la dette du lot 8.
 - Contraintes d'unicité :
   - `PlannedSession` : `(sequence, order)`
   - `Session` : `(sequence, order)`
@@ -531,7 +529,7 @@ répond `No changes detected`, `migrate --check` sort à 0.
 | classroom_suggestion | Suggestion | 7 | 3 | 0 |
 | learning_badge | Badge | 4 | 2 | 1 |
 | learning_result | Result | 6 | 2 | 0 |
-| pedagogy_activity | Activity | 10 | 2 | 0 |
+| pedagogy_activity | Activity | 9 | 2 | 0 |
 | pedagogy_chapter | Chapter | 4 | 1 | 0 |
 | pedagogy_choice | Choice | 4 | 1 | 0 |
 | pedagogy_matiere | Matiere | 4 | 1 | 0 |
@@ -543,7 +541,7 @@ répond `No changes detected`, `migrate --check` sort à 0.
 | pedagogy_sessionphase | SessionPhase | 8 | 2 | 1 |
 | regulation_reviewaction | ReviewAction | 7 | 2 | 0 |
 
-Total : 147 colonnes, 38 clés étrangères.
+Total : 146 colonnes, 38 clés étrangères.
 
 ### Les jointures
 
@@ -565,11 +563,6 @@ tables de jointure. `Activity.sessions` passe par `SessionActivity` : elle ne
 compte ni colonne ni table supplémentaire. Les deux jointures restantes,
 `user_user_permissions` et `group_permissions`, appartiennent à `auth`.
 
-### Les artefacts à traiter au J2
-
-| Objet | Nature | Poids | Geste |
-|---|---|---|---|
-| `pedagogy_activity.status` | colonne figée à `DRAFT` | 1 colonne, 9 lignes, 2 lectures | `RemoveField` + gabarit |
 
 ## Ce que le code lit
 
@@ -582,16 +575,13 @@ comparaison, un filtre ou un affichage. « Écrivain » : une affectation.
 | `Chapter.status` | 1 | 0 | 1 | vivant |
 | `ActivityProposal.status` | 4 | 0 | 2 | vivant |
 | `Session.status` | 2 | 1 | 0 | figé |
-| `Activity.status` | 0 | 2 | 0 | figé |
 
 Un champ **figé** n'est pas un champ mort : il est lu, mais personne ne
-l'écrit, donc sa valeur ne quitte jamais son défaut. `Session.status` et
-`Activity.status` valent `DRAFT` depuis leur création. Les deux lecteurs de
-`Session.status` (`authoring/views/sessions.py:307`,
-`authoring/views/sequences.py:274`) comparent donc à une constante : la
-condition est toujours vraie. Le gabarit `manage_sequence.html:197` affiche
-un badge qui ne changera jamais ; `manage_session.html:71` fait de même pour
-`Activity.status`.
+l'écrit, donc sa valeur ne quitte jamais son défaut. `Session.status` vaut
+`DRAFT` depuis sa création. Ses deux lecteurs
+(`authoring/views/sessions.py:307`, `authoring/views/sequences.py:274`)
+comparent donc à une constante : la condition est toujours vraie. Le
+gabarit `manage_sequence.html:197` affiche un badge qui ne changera jamais.
 
 L'audit se fait **par nom de champ**, jamais par nom de variable :
 `proposal.status` ne trouve rien, alors que
@@ -601,7 +591,7 @@ L'audit se fait **par nom de champ**, jamais par nom de variable :
 
 | Geste | Objets | Coût |
 |---|---|---|
-| simplifier | `Session.status`, `Activity.status` | deux conditions toujours vraies et deux badges à retirer |
+| simplifier | `Session.status` | une condition toujours vraie et un badge à retirer |
 | garder | `Sequence.status`, `Chapter.status`, `ActivityProposal.status` | vivants |
 
 ## Les candidats

@@ -77,9 +77,9 @@ class RevisetechTestCase(TestCase):
             name = f"Séance {order}"
         return Session.objects.create(sequence=sequence, order=order, name=name, objective="Objectif", status=status, **kwargs)
 
-    def make_quiz(self, session, title="Quiz de test", status="DRAFT", questions=1, **kwargs):
+    def make_quiz(self, session, title="Quiz de test", questions=1, **kwargs):
         self._ensure_users()
-        quiz = Activity.objects.create(title=title, activity_type="QUIZ", status=status, **kwargs)
+        quiz = Activity.objects.create(title=title, activity_type="QUIZ", **kwargs)
         quiz.sessions.add(session)
         for i in range(questions):
             q = Question.objects.create(activity=quiz, text=f"Question {i+1}", order=i+1)

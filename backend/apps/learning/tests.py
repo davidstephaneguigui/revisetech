@@ -124,7 +124,7 @@ class BadgeTests(QuizApiMixin, RevisetechTestCase):
         self.assertFalse(Badge.objects.exists())
 
     def test_badge_needs_every_quiz_of_the_sequence(self):
-        self.make_quiz(self.session, status="PUBLISHED", title="Second quiz")
+        self.make_quiz(self.session, title="Second quiz")
         self.submit(self.quiz, self.answers(self.quiz))
         self.assertFalse(Badge.objects.exists())
 

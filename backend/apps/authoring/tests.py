@@ -120,7 +120,6 @@ class ActivityAndQuizTests(RevisetechTestCase):
         )
         activity = Activity.objects.get(title="Cours sur le binaire")
         self.assertEqual(list(activity.sessions.all()), [self.session])
-        self.assertEqual(activity.status, "DRAFT")
 
     def test_designer_adds_a_question_with_its_choices(self):
         quiz = self.make_quiz(self.session, questions=0)
@@ -182,7 +181,6 @@ class ProposalTests(RevisetechTestCase):
         self.local = Activity.objects.create(
             title="Exercice maison",
             activity_type="EXERCISE",
-            status="DRAFT",
             is_local=True,
             creator=self.teacher,
             classe=self.classe,
@@ -240,7 +238,6 @@ class ProposalTests(RevisetechTestCase):
         self.assertFalse(self.local.is_local)
         self.assertIsNone(self.local.classe)
         self.assertEqual(proposal.status, "ACCEPTED")
-        self.assertNotEqual(self.local.status, "PUBLISHED")
         self.assertTrue(
             ActivitySelection.objects.filter(
                 classe=self.classe, activity=self.local, is_used=True

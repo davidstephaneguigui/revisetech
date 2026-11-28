@@ -195,7 +195,6 @@ class Activity(models.Model):
     
     title = models.CharField(max_length=200, verbose_name="Titre de l'activité")
     activity_type = models.CharField(max_length=20, choices=ACTIVITY_TYPES, verbose_name="Type d'activité")
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='DRAFT', verbose_name="Statut")
     sessions = models.ManyToManyField(
         Session,
         through="SessionActivity",

@@ -273,10 +273,9 @@ class SessionPreparationTests(RevisetechTestCase):
         local = Activity.objects.get(title="Rappel de cours")
         link = SessionActivity.objects.get(session=self.session, activity=local)
         self.assertTrue(link.is_validated)
-        self.assertNotEqual(local.status, "PUBLISHED")
 
     def test_moving_an_activity_changes_the_order_for_the_class_only(self):
-        second = self.make_quiz(self.session, status="PUBLISHED", title="Second quiz")
+        second = self.make_quiz(self.session, title="Second quiz")
         self.client.post(
             reverse("move_activity", args=[self.classe.id, self.session.id, second.id, "up"])
         )

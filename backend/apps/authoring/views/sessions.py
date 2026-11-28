@@ -75,7 +75,6 @@ def session_detail_construction_guide(request, session_id):
                         activity_type=activity_data["type"],
                         content=activity_data.get("content", ""),
                         creator=request.user,
-                        status="DRAFT",
                     )
                     activity.sessions.add(session)
 

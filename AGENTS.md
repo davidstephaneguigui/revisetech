@@ -206,6 +206,8 @@ déplacer ou le remplacer. Ne jamais le laisser seul.
 Quand plusieurs lignes sont identiques, l'ancrage se fait par le contexte
 — classe, champ voisin — et pas par le seul numéro de ligne.
 
+Avant de retirer un champ, l'audit compte aussi les tests et l'admin : ce
+sont eux qui cassent à la suppression, pas la production.
 
 ## En chantier
 

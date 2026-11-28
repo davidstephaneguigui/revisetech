@@ -209,6 +209,28 @@ Quand plusieurs lignes sont identiques, l'ancrage se fait par le contexte
 Avant de retirer un champ, l'audit compte aussi les tests et l'admin : ce
 sont eux qui cassent à la suppression, pas la production.
 
+### Sessions de travail
+
+Une session traite **un seul item du plan**, jamais un lot. Son périmètre
+est écrit au départ : ce qui entre, ce qui n'entre pas. Ce qui n'entre pas
+est reporté, pas traité « tant qu'on y est ».
+
+Une session se termine par un commit — ou deux si la règle du schéma
+l'exige, code puis document. Son dernier message est une **clôture**, au
+format fixe :
+
+```text
+Fait    : hash, contenu du commit
+Vérifié : tests, tables, greps, migrations
+Reste   : ce qui est reporté, et pourquoi
+Suivant : titre de la session suivante, périmètre, décision
+```
+
+Après la clôture, la session est finie : aucune commande, aucune nouvelle
+étape, même s'il reste du temps. Un item qui dépasse l'heure se découpe
+**avant** de commencer, pas en route.
+
+
 ## En chantier
 
 Le cycle de vie est en cours de refonte ; le journal est dans
@@ -236,3 +258,4 @@ Le cycle de vie est en cours de refonte ; le journal est dans
   aperçu. Le troisième cas reste à faire : un compte sans classe — conseiller
   pédagogique, inspecteur — doit voir un élève fictif et tout le référentiel
   validé.
+

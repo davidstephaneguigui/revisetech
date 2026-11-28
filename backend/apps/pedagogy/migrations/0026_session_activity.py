@@ -8,7 +8,7 @@ lignes sont recopiées, puis l'ancienne table est supprimée.
 Cette migration est volontairement non réversible : revenir en arrière
 demanderait de reconstruire la table automatique et de reperdre la
 validation portée par `SessionActivity`. La sauvegarde
-`logs/snapshots/pre-lifecycle.sql` joue ce rôle.
+`misc/logs/snapshots/pre-lifecycle.sql` joue ce rôle.
 """
 
 import django.db.models.deletion

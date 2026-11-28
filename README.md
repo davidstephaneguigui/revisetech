@@ -120,13 +120,13 @@ suite takes about ten minutes.
 
 ```text
 backend/
-  config/         settings and root URLs
-  apps/           accounts, authoring, classroom, core, learning, pedagogy, regulation
-  ai_services/    LLM helpers, inactive: DEEPSEEK_API_KEY is not defined in settings
+  config/           settings and root URLs
+  apps/             accounts, authoring, classroom, core, learning, pedagogy, regulation
+  ai_services/      LLM helpers, inactive: DEEPSEEK_API_KEY is not defined in settings
 frontend/
-  src/main.jsx    mounts #arena-root, QuizPlayer and SlideViewer
-  dist/           Vite build output, read by django-vite
-logs/             development journal (gitignored)
+  src/main.jsx      mounts #arena-root, QuizPlayer and SlideViewer
+  dist/             Vite build output, read by django-vite
+misc/logs/          development journal (gitignored)
 ```
 
 ## Contributing

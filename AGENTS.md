@@ -24,12 +24,12 @@ cd frontend && npm run dev
 `./servers.sh` démarre les deux, s'il existe localement (il est ignoré par Git).
 
 ### Logs
-`logs/` est ignoré par Git. Ses scripts locaux vivent dans `logs/scripts/` :
+`misc/logs/` est ignoré par Git. Ses scripts locaux vivent dans `logs/scripts/` :
 `journal.sh` crée ou reprend le journal du jour en copiant `squelette.tex`,
 `compile.sh` compile le plus récent, `clean.sh` supprime les fichiers
 intermédiaires. Le préambule commun est `base.tex` ; un journal ne contient que
 ses métadonnées, `\input{base.tex}`, son corps et `\end{document}`. Le chemin
-court fonctionne parce que `compile.sh` ajoute `logs/scripts` à `TEXINPUTS` :
+court fonctionne parce que `compile.sh` ajoute `misc/logs/scripts` à `TEXINPUTS` :
 ne pas compter les `..`, leur nombre change avec la profondeur du dossier de
 semaine. `journal.sh` accepte une date `AAAA-MM-JJ` ; sans argument, il applique
 une bascule à 5 h, pour qu'une session commencée la veille garde sa date.
@@ -85,7 +85,7 @@ cd frontend && npm run build             # écrit frontend/dist/manifest.json
 - `DJANGO_VITE` utilise `dev_mode = DEBUG` : en développement, les pages Django
   chargent leurs assets depuis le serveur Vite. Lancer `npm run dev` même pour
   les pages Django.
-- Ignorés par Git mais présents localement : `.env`, `logs/`, `misc/`,
+- Ignorés par Git mais présents localement : `.env`, `misc/`,
   `servers.sh`, `frontend/dist/`. Ne pas les ajouter aux commits.
 
 ## Architecture
@@ -194,7 +194,7 @@ de modèle sont en français : les conserver.
 ## En chantier
 
 Le cycle de vie est en cours de refonte ; le journal est dans
-`logs/weeks/week-2026-48/`. Écarts connus, à ne pas corriger au passage :
+`misc/logs/weeks/week-2026-48/`. Écarts connus, à ne pas corriger au passage :
 
 - `archive_drafts` déclenche `auto_archive` sur les séquences `SOUMISE` dont la
   date de référence (`submitted_at`, à défaut `created_at`) dépasse 90 jours.

@@ -59,23 +59,17 @@ cd revisetech/backend
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pip install "psycopg[binary]"   # required by settings.py, missing from requirements.txt
 ```
 
-Create `backend/.env`:
+Create `backend/.env` from the template:
 
-```ini
-SECRET_KEY=change-me
-DEBUG=True
-DB_NAME=revisetech_db
-DB_USER=revisetech_user
-DB_PASSWORD=change-me
-DB_HOST=localhost
-DB_PORT=5432
+```bash
+cp .env.example .env
 ```
 
-`SECRET_KEY` has no default: Django refuses to start without it. The database and
-its role must exist before migrating.
+Replace `SECRET_KEY` and `DB_PASSWORD` with real values. `SECRET_KEY` has no
+default: Django refuses to start without it. The database and its role must
+exist before migrating.
 
 ```bash
 python manage.py migrate

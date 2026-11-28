@@ -18,6 +18,8 @@ jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 openai==3.57.0
 openpyxl==3.1.5
+psycopg==3.3.9
+psycopg-binary==3.3.9
 pydantic==2.14.4
 pydantic_core==2.50.5
 python-dotenv==1.2.4

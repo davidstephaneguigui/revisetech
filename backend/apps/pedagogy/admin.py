@@ -15,7 +15,6 @@ from .models import (
 @admin.register(Matiere)
 class MatiereAdmin(admin.ModelAdmin):
     list_display = ('name', 'creator', 'color_hex')
-    filter_horizontal = ('classes',)
 
 @admin.register(Chapter)
 class ChapterAdmin(admin.ModelAdmin):

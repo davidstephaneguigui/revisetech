@@ -161,7 +161,6 @@ classDiagram
     User "1" --> "*" Classe : principal
     Classe "*" --> "*" User : élèves
     Classe "*" --> "*" Sequence : programme
-    Matiere "*" --> "*" Classe : classes
     Classe "1" --> "*" SessionCompletion
     Session "1" --> "*" SessionCompletion
     Classe "1" --> "*" ActivitySelection
@@ -253,7 +252,6 @@ classDiagram
     User "0..1" --> "*" Sequence : crée
     User "0..1" --> "*" Sequence : premier avis
     Classe "*" --> "*" Sequence : programme
-    Matiere "*" --> "*" Classe : classes
 
     style User fill:#ececec,stroke:#999,color:#555
     style Classe fill:#ececec,stroke:#999,color:#555
@@ -515,8 +513,8 @@ classDiagram
 
 ## Vue physique
 
-Relevée le 27/11/2026 sur la base PostgreSQL de développement. Trois preuves
-qu'elle est à jour : `inspectdb` rend 34 tables, `makemigrations --check`
+Relevée le 28/11/2026 sur la base PostgreSQL de développement. Trois preuves
+qu'elle est à jour : `inspectdb` rend 33 tables, `makemigrations --check`
 répond `No changes detected`, `migrate --check` sort à 0.
 
 ### Les tables des modèles
@@ -557,7 +555,6 @@ Total : 147 colonnes, 38 clés étrangères.
 | auth_group_permissions | `Group.permissions` (auth) |
 | classroom_classe_students | `Classe.students` |
 | classroom_classe_sequences | `Classe.sequences` |
-| pedagogy_matiere_classes | `Matiere.classes` — 0 ligne, morte |
 
 `auth_permission` (4 colonnes, 1 FK) complète `Group` sans figurer au
 diagramme.
@@ -573,7 +570,7 @@ Zéro ligne, aucun lecteur : un mort qui pèse une table.
 
 ### L'égalité de contrôle
 
-Quarante-deux associations = trente-huit colonnes de clé étrangère + quatre
+Quarante et une associations = trente-huit colonnes de clé étrangère + trois
 tables de jointure. `Activity.sessions` passe par `SessionActivity` : elle ne
 compte ni colonne ni table supplémentaire. Les deux jointures restantes,
 `user_user_permissions` et `group_permissions`, appartiennent à `auth`.
@@ -582,7 +579,6 @@ compte ni colonne ni table supplémentaire. Les deux jointures restantes,
 
 | Objet | Nature | Poids | Geste |
 |---|---|---|---|
-| `pedagogy_matiere_classes` | jointure morte | 1 table, 0 ligne | `RemoveField` de `Matiere.classes` |
 | `pedagogy_activity.status` | colonne figée à `DRAFT` | 1 colonne, 9 lignes, 2 lectures | `RemoveField` + gabarit |
 | `Suggestion.ActivityProposal` | modèle invisible | 1 table, 0 ligne | supprimer la classe, puis `DeleteModel` |
 
@@ -598,7 +594,6 @@ comparaison, un filtre ou un affichage. « Écrivain » : une affectation.
 | `ActivityProposal.status` | 4 | 0 | 2 | vivant |
 | `Session.status` | 2 | 1 | 0 | figé |
 | `Activity.status` | 0 | 2 | 0 | figé |
-| `Matiere.classes` | 0 | 0 | 0 | mort |
 | `Suggestion.ActivityProposal` | 0 | 0 | 0 | mort |
 
 Un champ **figé** n'est pas un champ mort : il est lu, mais personne ne
@@ -618,7 +613,7 @@ L'audit se fait **par nom de champ**, jamais par nom de variable :
 
 | Geste | Objets | Coût |
 |---|---|---|
-| supprimer | `Matiere.classes`, `Suggestion.ActivityProposal` | nul : 0 ligne, 0 lecteur |
+| supprimer | `Suggestion.ActivityProposal` | nul : 0 ligne, 0 lecteur |
 | simplifier | `Session.status`, `Activity.status` | deux conditions toujours vraies et deux badges à retirer |
 | garder | `Sequence.status`, `Chapter.status`, `ActivityProposal.status` | vivants |
 

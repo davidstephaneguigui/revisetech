@@ -1,6 +1,6 @@
 from django import forms
 
-from apps.pedagogy.models import Activity, Matiere, Sequence
+from apps.pedagogy.models import Activity, Sequence
 
 from .models import Classe, Suggestion
 
@@ -45,14 +45,6 @@ class JoinClassForm(forms.Form):
         max_length=20, 
         label="Code d'invitation",
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: A1B2C3D4'})
-    )
-
-
-class AddSubjectToClassForm(forms.Form):
-    matiere = forms.ModelChoiceField(
-        queryset=Matiere.objects.none(), # We'll populate this in the view
-        label="Choisir une matière",
-        widget=forms.Select(attrs={'class': 'form-select'})
     )
 
 

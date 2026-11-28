@@ -44,12 +44,6 @@ class Matiere(models.Model):
         related_name="created_subjects", 
         verbose_name="Concepteur"
     )
-    classes = models.ManyToManyField(
-        'classroom.Classe', 
-        related_name="subjects", 
-        blank=True, 
-        verbose_name="Classes associées"
-    )
     
     class Meta:
         verbose_name = "Matière"

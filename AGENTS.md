@@ -191,6 +191,22 @@ données initiales de l'élève passent par le script JSON `#student-hub-data`.
 Les textes d'interface, les noms de groupes de rôles et les libellés des choix
 de modèle sont en français : les conserver.
 
+### Modifications demandées
+
+Chaque modification de code est annoncée par un verbe, un chemin et un
+numéro de ligne :
+
+- **SUPPRIMER** : le bloc est retiré, rien ne le remplace ;
+- **REMPLACER** : le bloc actuel et le bloc final sont donnés tous les deux ;
+- **AJOUTER** : le point d'insertion est nommé et le texte final est donné.
+
+Un extrait sans verbe est ambigu : il ne dit pas s'il faut le retirer, le
+déplacer ou le remplacer. Ne jamais le laisser seul.
+
+Quand plusieurs lignes sont identiques, l'ancrage se fait par le contexte
+— classe, champ voisin — et pas par le seul numéro de ligne.
+
+
 ## En chantier
 
 Le cycle de vie est en cours de refonte ; le journal est dans

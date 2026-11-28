@@ -182,7 +182,6 @@ classDiagram
     User "0..1" --> "*" Session : valide
     User "0..1" --> "*" SessionActivity : valide
     User "0..1" --> "*" Activity : crée
-    note for Suggestion "ActivityProposal imbriquée ici : Django l'enregistre, table classroom_activityproposal, 0 ligne."
 ```
 
 ## Légende
@@ -514,7 +513,7 @@ classDiagram
 ## Vue physique
 
 Relevée le 28/11/2026 sur la base PostgreSQL de développement. Trois preuves
-qu'elle est à jour : `inspectdb` rend 33 tables, `makemigrations --check`
+qu'elle est à jour : `inspectdb` rend 32 tables, `makemigrations --check`
 répond `No changes detected`, `migrate --check` sort à 0.
 
 ### Les tables des modèles
@@ -559,15 +558,6 @@ Total : 147 colonnes, 38 clés étrangères.
 `auth_permission` (4 colonnes, 1 FK) complète `Group` sans figurer au
 diagramme.
 
-### La vingt-troisième table
-
-`classroom_activityproposal` porte un modèle **enregistré** sous le nom
-`classroom.ActivityProposal`, déclaré à l'intérieur de la classe
-`Suggestion` (`apps/classroom/models.py`, ligne 94). Il est donc invisible à
-l'import — `from apps.classroom.models import ActivityProposal` échoue — mais
-Django l'enregistre, et la migration `classroom/0006` lui a créé sa table.
-Zéro ligne, aucun lecteur : un mort qui pèse une table.
-
 ### L'égalité de contrôle
 
 Quarante et une associations = trente-huit colonnes de clé étrangère + trois
@@ -580,7 +570,6 @@ compte ni colonne ni table supplémentaire. Les deux jointures restantes,
 | Objet | Nature | Poids | Geste |
 |---|---|---|---|
 | `pedagogy_activity.status` | colonne figée à `DRAFT` | 1 colonne, 9 lignes, 2 lectures | `RemoveField` + gabarit |
-| `Suggestion.ActivityProposal` | modèle invisible | 1 table, 0 ligne | supprimer la classe, puis `DeleteModel` |
 
 ## Ce que le code lit
 
@@ -594,7 +583,6 @@ comparaison, un filtre ou un affichage. « Écrivain » : une affectation.
 | `ActivityProposal.status` | 4 | 0 | 2 | vivant |
 | `Session.status` | 2 | 1 | 0 | figé |
 | `Activity.status` | 0 | 2 | 0 | figé |
-| `Suggestion.ActivityProposal` | 0 | 0 | 0 | mort |
 
 Un champ **figé** n'est pas un champ mort : il est lu, mais personne ne
 l'écrit, donc sa valeur ne quitte jamais son défaut. `Session.status` et
@@ -613,7 +601,6 @@ L'audit se fait **par nom de champ**, jamais par nom de variable :
 
 | Geste | Objets | Coût |
 |---|---|---|
-| supprimer | `Suggestion.ActivityProposal` | nul : 0 ligne, 0 lecteur |
 | simplifier | `Session.status`, `Activity.status` | deux conditions toujours vraies et deux badges à retirer |
 | garder | `Sequence.status`, `Chapter.status`, `ActivityProposal.status` | vivants |
 

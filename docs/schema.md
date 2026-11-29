@@ -598,7 +598,7 @@ champ figé.
 | Candidat | Preuve | Risque |
 |---|---|---|
 | Une seule échelle de statut | `SequenceStatus` a 4 valeurs ; `STATUS_CHOICES` en propose 10, dont deux seulement sont atteignables (`DRAFT`, `PUBLISHED`) | faible |
-| Une base abstraite pour `PlannedSession` et `Session` | mêmes colonnes à `status` près (6 et 11 colonnes) | moyen |
+| Une base abstraite pour `PlannedSession` et `Session` | cinq colonnes communes (6 et 10 colonnes) | moyen |
 | Un seul récit de l'auteur | `creator`, `first_regulator`, `validated_by` d'un côté, `SequenceCollaboration` de l'autre | élevé |
 
 Deux fusions sont **interdites** :

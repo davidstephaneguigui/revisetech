@@ -4,7 +4,6 @@ import json
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest import expectedFailure
 
 from django.conf import settings
 from django.core.management import call_command
@@ -176,7 +175,6 @@ class VisibilitySnapshotTests(RevisetechTestCase):
 
 
 class SettingsTests(SimpleTestCase):
-    @expectedFailure
     def test_secret_key_is_not_the_one_published_in_the_repository(self):
         """Rapport 2.6 : la clé secrète est écrite en clair dans settings.py."""
         self.assertFalse(settings.SECRET_KEY.startswith("django-insecure-"))

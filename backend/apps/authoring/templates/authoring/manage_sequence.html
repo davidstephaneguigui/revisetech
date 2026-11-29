@@ -194,7 +194,7 @@
                                                                 {{ session.name }}
                                                             </a>
                                                             <span class="d-block small text-muted">
-                                                                {{ session.get_status_display }}
+                                                                {% if session.is_validated %}Validée{% else %}Brouillon{% endif %}
                                                             </span>
                                                         </td>
 

@@ -54,7 +54,6 @@ classDiagram
             +int order
             +string name
             +string session_type
-            +string status
             +bool is_essential
             +bool is_validated
             +datetime validated_at
@@ -190,8 +189,8 @@ classDiagram
   l'autre y sera grisée, pour ne pas être confondue avec une classe propre
   à la vue.
 - Deux échelles de statut cohabitent : `Sequence.status` a quatre valeurs
-  (`SequenceStatus`) ; `Chapter.status` et `Session.status` en ont dix
-  (`STATUS_CHOICES`). C'est la dette du lot 8.
+  (`SequenceStatus`) ; `Chapter.status` en a dix (`STATUS_CHOICES`). C'est
+  la dette du lot 8.
 - Contraintes d'unicité :
   - `PlannedSession` : `(sequence, order)`
   - `Session` : `(sequence, order)`
@@ -270,7 +269,6 @@ classDiagram
         +int order
         +string name
         +string session_type
-        +string status
         +bool is_essential
         +bool is_validated
     }
@@ -536,12 +534,12 @@ répond `No changes detected`, `migrate --check` sort à 0.
 | pedagogy_plannedsession | PlannedSession | 6 | 1 | 1 |
 | pedagogy_question | Question | 4 | 1 | 0 |
 | pedagogy_sequence | Sequence | 19 | 4 | 0 |
-| pedagogy_session | Session | 11 | 2 | 1 |
+| pedagogy_session | Session | 10 | 2 | 1 |
 | pedagogy_sessionactivity | SessionActivity | 6 | 3 | 1 |
 | pedagogy_sessionphase | SessionPhase | 8 | 2 | 1 |
 | regulation_reviewaction | ReviewAction | 7 | 2 | 0 |
 
-Total : 146 colonnes, 38 clés étrangères.
+Total : 145 colonnes, 38 clés étrangères.
 
 ### Les jointures
 
@@ -574,14 +572,13 @@ comparaison, un filtre ou un affichage. « Écrivain » : une affectation.
 | `Sequence.status` | 22 | 6 fichiers | 2 | vivant |
 | `Chapter.status` | 1 | 0 | 1 | vivant |
 | `ActivityProposal.status` | 4 | 0 | 2 | vivant |
-| `Session.status` | 2 | 1 | 0 | figé |
 
 Un champ **figé** n'est pas un champ mort : il est lu, mais personne ne
-l'écrit, donc sa valeur ne quitte jamais son défaut. `Session.status` vaut
-`DRAFT` depuis sa création. Ses deux lecteurs
-(`authoring/views/sessions.py:307`, `authoring/views/sequences.py:274`)
-comparent donc à une constante : la condition est toujours vraie. Le
-gabarit `manage_sequence.html:197` affiche un badge qui ne changera jamais.
+l'écrit, donc sa valeur ne quitte jamais son défaut. `Session.status`
+était de ceux-là : `DRAFT` depuis sa création, deux lecteurs qui
+comparaient à une constante, un badge qui ne changeait jamais. Il a été
+retiré le 29/11/2026 ; les deux gardes lisent désormais `is_validated`,
+et le badge affiche l'état réel.
 
 L'audit se fait **par nom de champ**, jamais par nom de variable :
 `proposal.status` ne trouve rien, alors que
@@ -591,8 +588,10 @@ L'audit se fait **par nom de champ**, jamais par nom de variable :
 
 | Geste | Objets | Coût |
 |---|---|---|
-| simplifier | `Session.status` | une condition toujours vraie et un badge à retirer |
 | garder | `Sequence.status`, `Chapter.status`, `ActivityProposal.status` | vivants |
+
+`Session.status` a été retiré le 29/11/2026 : le schéma ne porte plus de
+champ figé.
 
 ## Les candidats
 

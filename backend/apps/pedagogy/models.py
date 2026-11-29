@@ -158,7 +158,6 @@ class Session(models.Model):
     name = models.CharField(max_length=200, verbose_name="Titre de la séance")
     objective = models.TextField(verbose_name="Objectif de la séance", blank=True)
     session_type = models.CharField(max_length=20, choices=SESSION_TYPES, default='COURSE', verbose_name="Type de séance")
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='DRAFT', verbose_name="Statut")
     is_essential = models.BooleanField(default=True, verbose_name="Séance essentielle", help_text="Si décoché, la séance est considérée comme facultative pour l'enseignant.")
 
     # Validation sélective (lot 1)

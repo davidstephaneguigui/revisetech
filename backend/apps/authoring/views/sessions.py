@@ -303,7 +303,7 @@ def delete_session(request, session_id):
 
     sequence = session.sequence
     
-    if session.status == 'DRAFT':
+    if not session.is_validated:
         session.delete()
         
         # Renumber the remaining sessions

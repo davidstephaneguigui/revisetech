@@ -116,7 +116,6 @@ def construction_guide(request):
                         name=session["name"].strip(),
                         objective=session.get("objective", ""),
                         session_type=session.get("session_type", "COURSE"),
-                        status="DRAFT",
                     )
                     for order, session in enumerate(data["planned_sessions"], start=1)
                 ]
@@ -189,7 +188,6 @@ def session_construction_guide(request, sequence_id):
                         name=item["name"].strip(),
                         objective=item.get("objective", ""),
                         session_type=item.get("session_type", "COURSE"),
-                        status="DRAFT",
                     )
                     for order, item in enumerate(
                         form.cleaned_data["sessions_json"]["sessions"],
@@ -271,7 +269,7 @@ def manage_sequence(request, sequence_id):
             deletable_ids = {
                 str(session.pk)
                 for session in ordered_sessions
-                if session.status == "DRAFT"
+                if not session.is_validated
             }
 
             if (

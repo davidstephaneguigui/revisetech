@@ -87,7 +87,7 @@ class SessionTests(RevisetechTestCase):
         self.assertEqual(orders, [("Séance 2", 1), ("Séance 3", 2)])
 
     def test_validated_session_cannot_be_deleted(self):
-        self.first.status = "PUBLISHED"
+        self.first.is_validated = True
         self.first.save()
         self.client.post(reverse("delete_session", args=[self.first.id]))
         self.assertTrue(Session.objects.filter(id=self.first.id).exists())

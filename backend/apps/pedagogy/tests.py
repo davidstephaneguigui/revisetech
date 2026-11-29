@@ -53,7 +53,7 @@ class StudentVisibilityTests(RevisetechTestCase):
                 self.assertEqual(response.status_code, 404)
 
     def test_sequence_page_lists_only_published_sessions(self):
-        self.make_session(self.sequence, order=2, status="DRAFT")
+        self.make_session(self.sequence, order=2)
         response = self.client.get(reverse("sequence_detail", args=[self.sequence.id]))
         self.assertEqual(list(response.context["sessions"]), [self.session])
 

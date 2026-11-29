@@ -70,12 +70,12 @@ class RevisetechTestCase(TestCase):
         kwargs.setdefault('creator', self.designer)
         return Sequence.objects.create(name=name, status=status, **kwargs)
 
-    def make_session(self, sequence, order=1, name="Séance", status="DRAFT", **kwargs):
+    def make_session(self, sequence, order=1, name="Séance", **kwargs):
         self._ensure_users()
         # Si le nom par défaut est utilisé, on ajoute l'ordre pour qu'ils soient uniques
         if name == "Séance":
             name = f"Séance {order}"
-        return Session.objects.create(sequence=sequence, order=order, name=name, objective="Objectif", status=status, **kwargs)
+        return Session.objects.create(sequence=sequence, order=order, name=name, objective="Objectif", **kwargs)
 
     def make_quiz(self, session, title="Quiz de test", questions=1, **kwargs):
         self._ensure_users()

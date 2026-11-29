@@ -28,8 +28,8 @@ class SequenceAdmin(admin.ModelAdmin):
 
 @admin.register(Session)
 class SessionAdmin(admin.ModelAdmin):
-    list_display = ('name', 'sequence', 'status')
-    list_filter = ('status',)
+    list_display = ('name', 'sequence', 'is_validated')
+    list_filter = ('is_validated',)
 
 class SessionActivityInline(admin.TabularInline):
     model = SessionActivity

@@ -94,9 +94,8 @@ class StudentVisibilityTests(RevisetechTestCase):
         response = self.client.get(reverse("sequence_detail", args=[self.sequence.id]))
         self.assertEqual(response.status_code, 302)
 
-    @expectedFailure
     def test_published_sequence_is_reachable_in_a_partly_published_chapter(self):
-        """Rapport 3.1 : le chapitre reste caché tant qu'une de ses séquences n'est pas publiée."""
+        """Une séquence validée rend son chapitre visible, même partiellement."""
         subject_page = self.client.get(reverse("subject_detail", args=[self.subject.id]))
         self.assertIn(self.chapter, subject_page.context["chapters"])
         chapter_page = self.client.get(reverse("chapter_detail", args=[self.chapter.id]))

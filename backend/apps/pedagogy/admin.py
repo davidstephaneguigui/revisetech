@@ -18,8 +18,8 @@ class MatiereAdmin(admin.ModelAdmin):
 
 @admin.register(Chapter)
 class ChapterAdmin(admin.ModelAdmin):
-    list_display = ('name', 'matiere', 'status')
-    list_filter = ('status', 'matiere')
+    list_display = ('name', 'matiere')
+    list_filter = ('matiere',)
 
 @admin.register(Sequence)
 class SequenceAdmin(admin.ModelAdmin):

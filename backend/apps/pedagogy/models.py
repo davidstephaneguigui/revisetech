@@ -19,22 +19,6 @@ class ArchiveReason(models.TextChoices):
     AUTO = "AUTO", "Archivage automatique"
 
 
-# Contrat de statut hérité, encore utilisé par Chapter, Session et Activity.
-# Il disparaîtra au lot 8 avec ces trois champs.
-STATUS_CHOICES = [
-    ('DRAFT', 'Brouillon'),
-    ('PENDING', 'Intention en attente'),
-    ('VALIDATED', 'Intention validée'),
-    ('CONTENT_PENDING', 'Contenu à valider'),
-    ('CONTENT_VALIDATED', 'Contenu validé'),
-    ('PENDING_PUBLISHING', "Contenu à publier"),
-    ('PUBLISHED', 'Publié'),
-    ('UNPUBLISHED', 'Dépublié'),
-    ('ARCHIVED', 'Archivé'),
-    ('REJECTED', 'Rejeté'),
-]
-
-
 class Matiere(models.Model):
     name = models.CharField(max_length=100, verbose_name="Nom de la matière")
     color_hex = models.CharField(max_length=7, default="#333333", verbose_name="Couleur (hex)")
@@ -55,7 +39,6 @@ class Matiere(models.Model):
 
 class Chapter(models.Model):
     name = models.CharField(max_length=200, verbose_name="Nom du chapitre/module")
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='DRAFT', verbose_name="Statut")
     matiere = models.ForeignKey(Matiere, on_delete=models.CASCADE, related_name="chapters", verbose_name="Matière")
     
     class Meta:

@@ -27,18 +27,6 @@ ARCHIVE_REASONS = {
     "auto_archive": ArchiveReason.AUTO,
 }
 
-def refresh_chapter_status(chapter):
-    """Un chapitre est visible dès qu'il contient une séquence validée.
-
-    Il n'y a plus d'étape de publication : la validation d'une séquence la
-    rend prescriptible, donc son chapitre doit être visible des élèves.
-    """
-    target = "PUBLISHED" if chapter.sequences.filter(status="VALIDEE").exists() else "DRAFT"
-    if chapter.status != target:
-        chapter.status = target
-        chapter.save(update_fields=["status"])
-
-
 def has_content_in_every_session(sequence):
     """Check that the sequence has at least one session and no empty sessions."""
     sessions = sequence.sessions.all()
@@ -94,10 +82,7 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
 
     sequence.save()
 
-    # 4. Le chapitre suit l'état de ses séquences
-    refresh_chapter_status(sequence.chapter)
-
-    # 5. Enregistrement de l'historique
+    # 4. Enregistrement de l'historique
     ReviewAction.objects.create(
         sequence=sequence, 
         user=user, 

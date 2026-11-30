@@ -33,7 +33,6 @@ classDiagram
         }
         class Chapter {
             +string name
-            +string status
         }
         class Sequence {
             +string name
@@ -188,9 +187,9 @@ classDiagram
 - `<<contexte>>` servira aux planches : une classe reprise d'une vue à
   l'autre y sera grisée, pour ne pas être confondue avec une classe propre
   à la vue.
-- Deux échelles de statut cohabitent : `Sequence.status` a quatre valeurs
-  (`SequenceStatus`) ; `Chapter.status` en a dix (`STATUS_CHOICES`). C'est
-  la dette du lot 8.
+- Une seule échelle de statut : `Sequence.status` a quatre valeurs
+  (`SequenceStatus`). La visibilité d'un chapitre se déduit de ses
+  séquences ; il ne porte plus de statut.
 - Contraintes d'unicité :
   - `PlannedSession` : `(sequence, order)`
   - `Session` : `(sequence, order)`
@@ -224,7 +223,6 @@ classDiagram
     }
     class Chapter {
         +string name
-        +string status
     }
     class Sequence {
         +string name
@@ -528,7 +526,7 @@ répond `No changes detected`, `migrate --check` sort à 0.
 | learning_badge | Badge | 4 | 2 | 1 |
 | learning_result | Result | 6 | 2 | 0 |
 | pedagogy_activity | Activity | 9 | 2 | 0 |
-| pedagogy_chapter | Chapter | 4 | 1 | 0 |
+| pedagogy_chapter | Chapter | 3 | 1 | 0 |
 | pedagogy_choice | Choice | 4 | 1 | 0 |
 | pedagogy_matiere | Matiere | 4 | 1 | 0 |
 | pedagogy_plannedsession | PlannedSession | 6 | 1 | 1 |
@@ -539,7 +537,7 @@ répond `No changes detected`, `migrate --check` sort à 0.
 | pedagogy_sessionphase | SessionPhase | 8 | 2 | 1 |
 | regulation_reviewaction | ReviewAction | 7 | 2 | 0 |
 
-Total : 145 colonnes, 38 clés étrangères.
+Total : 144 colonnes, 38 clés étrangères.
 
 ### Les jointures
 
@@ -570,7 +568,6 @@ comparaison, un filtre ou un affichage. « Écrivain » : une affectation.
 | Objet | Lecteurs py | Gabarits | Écrivains | Verdict |
 |---|---|---|---|---|
 | `Sequence.status` | 22 | 6 fichiers | 2 | vivant |
-| `Chapter.status` | 1 | 0 | 1 | vivant |
 | `ActivityProposal.status` | 4 | 0 | 2 | vivant |
 
 Un champ **figé** n'est pas un champ mort : il est lu, mais personne ne
@@ -588,16 +585,16 @@ L'audit se fait **par nom de champ**, jamais par nom de variable :
 
 | Geste | Objets | Coût |
 |---|---|---|
-| garder | `Sequence.status`, `Chapter.status`, `ActivityProposal.status` | vivants |
+| garder | `Sequence.status`, `ActivityProposal.status` | vivants |
 
 `Session.status` a été retiré le 29/11/2026 : le schéma ne porte plus de
-champ figé.
+champ figé. `Chapter.status` a été retiré le 01/12/2026 : la visibilité du
+chapitre se déduit de ses séquences, et une seule échelle de statut reste.
 
 ## Les candidats
 
 | Candidat | Preuve | Risque |
 |---|---|---|
-| Une seule échelle de statut | `SequenceStatus` a 4 valeurs ; `STATUS_CHOICES` en propose 10, dont deux seulement sont atteignables (`DRAFT`, `PUBLISHED`) | faible |
 | Une base abstraite pour `PlannedSession` et `Session` | cinq colonnes communes (6 et 10 colonnes) | moyen |
 | Un seul récit de l'auteur | `creator`, `first_regulator`, `validated_by` d'un côté, `SequenceCollaboration` de l'autre | élevé |
 

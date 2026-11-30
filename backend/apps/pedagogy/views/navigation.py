@@ -22,8 +22,10 @@ def subject_detail(request, subject_id):
     if can_view_unpublished(request.user):
         chapters = subject.chapters.all()
     else:
-        # Students only see published chapters
-        chapters = subject.chapters.filter(status='PUBLISHED')
+        # Students only see chapters with a validated sequence
+        chapters = subject.chapters.filter(
+            sequences__status='VALIDEE'
+        ).distinct()
         
     context = {
         'subject': subject,
@@ -40,15 +42,13 @@ def chapter_detail(request, chapter_id):
     """
     chapter = get_object_or_404(Chapter, id=chapter_id)
     
-    # Security check: Students cannot access unpublished chapters
-    if not can_view_unpublished(request.user) and chapter.status != 'PUBLISHED':
-        raise Http404("Ce chapitre n'est pas encore publié.")
-    
     if can_view_unpublished(request.user):
         sequences = chapter.sequences.all()
     else:
         # Students only see validated sequences
         sequences = chapter.sequences.filter(status='VALIDEE')
+        if not sequences.exists():
+            raise Http404("Ce chapitre n'est pas encore publié.")
         
     context = {
         'chapter': chapter,

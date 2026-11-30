@@ -56,7 +56,7 @@ class RevisetechTestCase(TestCase):
         if not hasattr(self, 'subject') or not self.subject:
             self.subject = Matiere.objects.create(name="Mathématiques", creator=self.designer)
         if not hasattr(self, 'chapter') or not self.chapter:
-            self.chapter = Chapter.objects.create(name="Chapitre 1", matiere=self.subject, status="DRAFT")
+            self.chapter = Chapter.objects.create(name="Chapitre 1", matiere=self.subject)
         if not hasattr(self, 'classe') or not self.classe:
             self.classe = Classe.objects.create(name="6ème A", level="6ème", specialty="Générale", main_teacher=self.teacher)
             self.classe.students.add(self.student)

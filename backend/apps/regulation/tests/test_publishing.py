@@ -6,26 +6,16 @@ from apps.regulation.models import ReviewAction
 from apps.testing import RevisetechTestCase
 
 
-class ChapterVisibilityTests(RevisetechTestCase):
-    def test_chapter_becomes_visible_when_a_sequence_is_validated(self):
+class SequenceVisibilityTests(RevisetechTestCase):
+    def test_a_validated_sequence_appears_in_the_student_api(self):
         sequence = self.make_sequence(status="SOUMISE")
+        self.classe.sequences.add(sequence)
         self.login(self.regulator2)
         self.client.post(reverse("validate_content", args=[sequence.id]))
         self.login(self.student)
-        response = self.client.get(reverse("catalogue_chapter", args=[self.subject.id, self.chapter.id]))
-        self.assertEqual(response.status_code, 200)
+        response = self.client.get(reverse("api_student_sequences"))
+        self.assertEqual([item["id"] for item in response.json()], [sequence.id])
 
-    def test_chapter_stays_hidden_while_no_sequence_is_validated(self):
-        self.make_sequence(status="EN_COURS", name="Pas prête")
-        self.login(self.student)
-        response = self.client.get(reverse("catalogue_chapter", args=[self.subject.id, self.chapter.id]))
-        self.assertEqual(response.status_code, 404)
-
-    def test_subject_page_lists_only_chapters_with_a_validated_sequence(self):
-        self.make_sequence(status="EN_COURS", name="Pas prête")
-        self.login(self.student)
-        response = self.client.get(reverse("catalogue_subject", args=[self.subject.id]))
-        self.assertNotIn(self.chapter, response.context["chapters"])
 
 class SecondReviewTests(RevisetechTestCase):
     def setUp(self):
@@ -86,12 +76,12 @@ class DevalidationTests(RevisetechTestCase):
         self.assertEqual(self.sequence.status, "VALIDEE")
         self.assertEqual(response.status_code, 403)
 
-    def test_devalidation_hides_the_chapter(self):
+    def test_devalidation_hides_the_sequence_from_the_student(self):
         self.login(self.regulator)
         self.client.post(self.url, {"reason": "ERROR", "comment": "Objectifs à revoir."})
         self.login(self.student)
-        response = self.client.get(reverse("catalogue_chapter", args=[self.subject.id, self.chapter.id]))
-        self.assertEqual(response.status_code, 404)
+        response = self.client.get(reverse("api_student_sequences"))
+        self.assertEqual(response.json(), [])
 
 
 class RegulatorPagesTests(RevisetechTestCase):

@@ -1,14 +1,13 @@
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from apps.classroom.models import ActivitySelection, SessionCompletion
+from apps.accounts.decorators import is_designer
 from apps.classroom.utils import can_student_access_activity
 from apps.learning.models import Badge, Result
 
-from ..models import Activity, Chapter, Choice, Matiere, Sequence, Session, SessionActivity
+from ..models import Activity, Chapter, Choice, Matiere, Sequence, Session
 from .activities import can_view_unpublished
 
 
@@ -56,13 +55,10 @@ def _content_trail(subject, chapter=None, sequence=None, session=None):
     return trail
 
 
-@login_required
+@is_designer
 def contents_index(request):
-    """Liste les matières qui portent du contenu visible."""
-    subjects = Matiere.objects.filter(chapters__isnull=False)
-    if not can_view_unpublished(request.user):
-        subjects = subjects.filter(chapters__sequences__status="VALIDEE")
-    subjects = subjects.distinct().order_by("name")
+    """Liste les matières qui portent du contenu."""
+    subjects = Matiere.objects.filter(chapters__isnull=False).distinct().order_by("name")
 
     breadcrumbs = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
@@ -75,21 +71,14 @@ def contents_index(request):
     )
 
 
-@login_required
+@is_designer
 def subject_detail(request, subject_id):
     """
     Display the chapters (modules) of a specific subject.
     """
     subject = get_object_or_404(Matiere, id=subject_id)
-    
-    # Check if the user has the right to see unpublished chapters
-    if can_view_unpublished(request.user):
-        chapters = subject.chapters.all()
-    else:
-        # Students only see chapters with a validated sequence
-        chapters = subject.chapters.filter(
-            sequences__status='VALIDEE'
-        ).distinct()
+    chapters = subject.chapters.all()
+
         
     context = {
         'subject': subject,
@@ -100,7 +89,7 @@ def subject_detail(request, subject_id):
     return render(request, 'pedagogy/subject_detail.html', context)
 
 
-@login_required
+@is_designer
 def chapter_detail(request, subject_id, chapter_id):
     """
     Display the sequences of a specific chapter.
@@ -109,14 +98,7 @@ def chapter_detail(request, subject_id, chapter_id):
     gives a 404.
     """
     chapter = get_object_or_404(Chapter, id=chapter_id, matiere_id=subject_id)
-    
-    if can_view_unpublished(request.user):
-        sequences = chapter.sequences.all()
-    else:
-        # Students only see validated sequences
-        sequences = chapter.sequences.filter(status='VALIDEE')
-        if not sequences.exists():
-            raise Http404("Ce chapitre n'est pas encore publié.")
+    sequences = chapter.sequences.all()
         
     context = {
         'chapter': chapter,
@@ -127,7 +109,7 @@ def chapter_detail(request, subject_id, chapter_id):
     return render(request, 'pedagogy/chapter_detail.html', context)
 
 
-@login_required
+@is_designer
 def sequence_detail(request, subject_id, chapter_id, sequence_id):
     """
     Display the sessions of a specific sequence.
@@ -140,16 +122,7 @@ def sequence_detail(request, subject_id, chapter_id, sequence_id):
         chapter_id=chapter_id,
         chapter__matiere_id=subject_id,
     )
-    
-    # Security check: Students cannot access unvalidated sequences
-    if not can_view_unpublished(request.user) and sequence.status != 'VALIDEE':
-        raise Http404("Cette séquence n'est pas encore validée.")
-    
-    if can_view_unpublished(request.user):
-        sessions = sequence.sessions.all()
-    else:
-        # Students only see published sessions
-        sessions = sequence.sessions.filter(is_validated=True)
+    sessions = sequence.sessions.all()
         
     context = {
         'sequence': sequence,
@@ -164,7 +137,7 @@ def sequence_detail(request, subject_id, chapter_id, sequence_id):
     return render(request, 'pedagogy/sequence_detail.html', context)
 
 
-@login_required
+@is_designer
 def session_detail(request, subject_id, chapter_id, sequence_id, session_id):
     """
     Display the activities of a specific session.
@@ -178,40 +151,7 @@ def session_detail(request, subject_id, chapter_id, sequence_id, session_id):
         sequence__chapter_id=chapter_id,
         sequence__chapter__matiere_id=subject_id,
     )
-    
-    # Security check: Students cannot access unvalidated sessions
-    if not can_view_unpublished(request.user) and not session.is_validated:
-        raise Http404("Cette séance n'est pas encore validée.")
-    
-    if can_view_unpublished(request.user):
-        activities = session.activities.all()
-    else:
-        excluded_class_ids = SessionCompletion.objects.filter(
-            session=session,
-            is_included=False,
-        ).values_list('classe_id', flat=True)
-
-        eligible_classes = request.user.student_classes.filter(
-            sequences=session.sequence,
-        ).exclude(pk__in=excluded_class_ids)
-
-        selected_global_ids = ActivitySelection.objects.filter(
-            classe__in=eligible_classes,
-            is_used=True,
-        ).values_list('activity_id', flat=True)
-
-        validated_activity_ids = SessionActivity.objects.filter(
-            session=session,
-            is_validated=True,
-        ).values_list('activity_id', flat=True)
-
-        activities = session.activities.filter(
-            Q(is_local=True, classe__in=eligible_classes)
-            | (
-                Q(is_local=False, id__in=selected_global_ids)
-                & Q(id__in=validated_activity_ids)
-            )
-        ).distinct()
+    activities = session.activities.all()
         
     context = {
         'session': session,

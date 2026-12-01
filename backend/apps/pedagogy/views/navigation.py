@@ -94,11 +94,19 @@ def sequence_detail(request, subject_id, chapter_id, sequence_id):
 
 
 @login_required
-def session_detail(request, session_id):
+def session_detail(request, subject_id, chapter_id, sequence_id, session_id):
     """
     Display the activities of a specific session.
+
+    The URL carries subject, chapter and sequence: a mismatch gives a 404.
     """
-    session = get_object_or_404(Session, id=session_id)
+    session = get_object_or_404(
+        Session,
+        id=session_id,
+        sequence_id=sequence_id,
+        sequence__chapter_id=chapter_id,
+        sequence__chapter__matiere_id=subject_id,
+    )
     
     # Security check: Students cannot access unvalidated sessions
     if not can_view_unpublished(request.user) and not session.is_validated:
@@ -244,5 +252,19 @@ def sequence_detail_legacy(request, sequence_id):
         subject_id=sequence.chapter.matiere_id,
         chapter_id=sequence.chapter_id,
         sequence_id=sequence.id,
+        permanent=True,
+    )
+
+
+@login_required
+def session_detail_legacy(request, session_id):
+    """Renvoie l'ancienne adresse plate vers l'adresse hiérarchique."""
+    session = get_object_or_404(Session, id=session_id)
+    return redirect(
+        "session_detail",
+        subject_id=session.sequence.chapter.matiere_id,
+        chapter_id=session.sequence.chapter_id,
+        sequence_id=session.sequence_id,
+        session_id=session.id,
         permanent=True,
     )

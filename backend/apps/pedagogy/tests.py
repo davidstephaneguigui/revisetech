@@ -36,7 +36,12 @@ class StudentVisibilityTests(RevisetechTestCase):
             "sequence_detail": [
                 self.subject.id, self.chapter.id, self.sequence.id
             ],
-            "session_detail": [self.session.id],
+            "session_detail": [
+                self.subject.id,
+                self.chapter.id,
+                self.sequence.id,
+                self.session.id,
+            ],
             "activity_detail": [self.quiz.id],
         }
         for url_name, args in pages.items():
@@ -49,7 +54,12 @@ class StudentVisibilityTests(RevisetechTestCase):
             "sequence_detail": [
                 self.subject.id, self.chapter.id, self.draft.id
             ],
-            "session_detail": [self.draft_session.id],
+            "session_detail": [
+                self.subject.id,
+                self.chapter.id,
+                self.draft.id,
+                self.draft_session.id,
+            ],
             "activity_detail": [self.draft_quiz.id],
         }
         for url_name, args in pages.items():
@@ -66,7 +76,17 @@ class StudentVisibilityTests(RevisetechTestCase):
         ActivitySelection.objects.filter(activity=self.quiz).update(is_used=False)
         response = self.client.get(reverse("activity_detail", args=[self.quiz.id]))
         self.assertEqual(response.status_code, 404)
-        session_page = self.client.get(reverse("session_detail", args=[self.session.id]))
+        session_page = self.client.get(
+            reverse(
+                "session_detail",
+                args=[
+                    self.subject.id,
+                    self.chapter.id,
+                    self.sequence.id,
+                    self.session.id,
+                ],
+            )
+        )
         self.assertEqual(list(session_page.context["activities"]), [])
 
     def test_local_activity_is_visible_only_to_its_class(self):
@@ -211,7 +231,12 @@ class ValidatedSessionVisibilityTests(RevisetechTestCase):
         SessionCompletion.objects.create(classe=self.classe, session=session, is_included=True)
         ActivitySelection.objects.create(classe=self.classe, activity=quiz, is_used=True)
         self.login(self.student)
-        response = self.client.get(reverse("session_detail", args=[session.id]))
+        response = self.client.get(
+            reverse(
+                "session_detail",
+                args=[self.subject.id, self.chapter.id, sequence.id, session.id],
+            )
+        )
         self.assertContains(response, quiz.title)   
 
     def test_student_cannot_open_an_unvalidated_activity(self):
@@ -351,3 +376,34 @@ class HierarchicalPathTests(RevisetechTestCase):
                 args=[self.subject.id, self.chapter.id, sequence.id],
             ),
         )
+
+    def test_session_under_another_sequence_is_hidden(self):
+        sequence = self.make_sequence(name="La bonne")
+        other = self.make_sequence(name="L'autre")
+        session = self.make_session(sequence)
+        self.login(self.teacher)
+        url = reverse(
+            "session_detail",
+            args=[self.subject.id, self.chapter.id, other.id, session.id],
+        )
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_old_session_address_redirects_for_good(self):
+        sequence = self.make_sequence()
+        session = self.make_session(sequence)
+        self.login(self.teacher)
+        response = self.client.get(f"/seance/{session.id}/")
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(
+            response["Location"],
+            reverse(
+                "session_detail",
+                args=[
+                    self.subject.id,
+                    self.chapter.id,
+                    sequence.id,
+                    session.id,
+                ],
+            ),
+        )
+        

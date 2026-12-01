@@ -16,10 +16,10 @@ def _content_trail(subject, chapter=None, sequence=None, session=None):
     """Fil d'Ariane des contenus, construit depuis la donnée."""
     trail = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
-        {"label": "Mes contenus", "url": reverse("contents_index")},
+        {"label": "Mes contenus", "url": reverse("catalogue_index")},
         {
             "label": subject.name,
-            "url": reverse("subject_detail", args=[subject.id]),
+            "url": reverse("catalogue_subject", args=[subject.id]),
         },
     ]
     if chapter is None:
@@ -28,7 +28,7 @@ def _content_trail(subject, chapter=None, sequence=None, session=None):
 
     trail.append({
         "label": chapter.name,
-        "url": reverse("chapter_detail", args=[subject.id, chapter.id]),
+        "url": reverse("catalogue_chapter", args=[subject.id, chapter.id]),
     })
     if sequence is None:
         trail[-1]["url"] = None
@@ -37,7 +37,7 @@ def _content_trail(subject, chapter=None, sequence=None, session=None):
     trail.append({
         "label": sequence.name,
         "url": reverse(
-            "sequence_detail",
+            "catalogue_sequence",
             args=[subject.id, chapter.id, sequence.id],
         ),
     })
@@ -48,7 +48,7 @@ def _content_trail(subject, chapter=None, sequence=None, session=None):
     trail.append({
         "label": session.name,
         "url": reverse(
-            "session_detail",
+            "catalogue_session",
             args=[subject.id, chapter.id, sequence.id, session.id],
         ),
     })
@@ -309,11 +309,31 @@ def activity_detail(request, activity_id):
 
 
 @login_required
-def chapter_detail_legacy(request, chapter_id):
-    """Renvoie l'ancienne adresse plate vers l'adresse hiérarchique."""
-    chapter = get_object_or_404(Chapter, id=chapter_id)
+def contents_index_legacy(request):
+    """Renvoie l'ancienne entrée vers le catalogue."""
+    return redirect("catalogue_index", permanent=True)
+
+
+@login_required
+def subject_detail_legacy(request, subject_id):
+    """Renvoie l'ancienne adresse de matière vers le catalogue."""
+    get_object_or_404(Matiere, id=subject_id)
     return redirect(
-        "chapter_detail",
+        "catalogue_subject",
+        subject_id=subject_id,
+        permanent=True,
+    )
+
+
+@login_required
+def chapter_detail_legacy(request, chapter_id, subject_id=None):
+    """Renvoie une ancienne adresse de chapitre vers le catalogue."""
+    filters = {"id": chapter_id}
+    if subject_id is not None:
+        filters["matiere_id"] = subject_id
+    chapter = get_object_or_404(Chapter, **filters)
+    return redirect(
+        "catalogue_chapter",
         subject_id=chapter.matiere_id,
         chapter_id=chapter.id,
         permanent=True,
@@ -321,11 +341,17 @@ def chapter_detail_legacy(request, chapter_id):
 
 
 @login_required
-def sequence_detail_legacy(request, sequence_id):
-    """Renvoie l'ancienne adresse plate vers l'adresse hiérarchique."""
-    sequence = get_object_or_404(Sequence, id=sequence_id)
+def sequence_detail_legacy(request, sequence_id, subject_id=None,
+                           chapter_id=None):
+    """Renvoie une ancienne adresse de séquence vers le catalogue."""
+    filters = {"id": sequence_id}
+    if chapter_id is not None:
+        filters["chapter_id"] = chapter_id
+    if subject_id is not None:
+        filters["chapter__matiere_id"] = subject_id
+    sequence = get_object_or_404(Sequence, **filters)
     return redirect(
-        "sequence_detail",
+        "catalogue_sequence",
         subject_id=sequence.chapter.matiere_id,
         chapter_id=sequence.chapter_id,
         sequence_id=sequence.id,
@@ -334,11 +360,19 @@ def sequence_detail_legacy(request, sequence_id):
 
 
 @login_required
-def session_detail_legacy(request, session_id):
-    """Renvoie l'ancienne adresse plate vers l'adresse hiérarchique."""
-    session = get_object_or_404(Session, id=session_id)
+def session_detail_legacy(request, session_id, subject_id=None,
+                          chapter_id=None, sequence_id=None):
+    """Renvoie une ancienne adresse de séance vers le catalogue."""
+    filters = {"id": session_id}
+    if sequence_id is not None:
+        filters["sequence_id"] = sequence_id
+    if chapter_id is not None:
+        filters["sequence__chapter_id"] = chapter_id
+    if subject_id is not None:
+        filters["sequence__chapter__matiere_id"] = subject_id
+    session = get_object_or_404(Session, **filters)
     return redirect(
-        "session_detail",
+        "catalogue_session",
         subject_id=session.sequence.chapter.matiere_id,
         chapter_id=session.sequence.chapter_id,
         sequence_id=session.sequence_id,

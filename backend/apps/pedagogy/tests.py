@@ -34,10 +34,10 @@ class StudentVisibilityTests(RevisetechTestCase):
 
     def test_published_content_is_visible(self):
         pages = {
-            "sequence_detail": [
+            "catalogue_sequence": [
                 self.subject.id, self.chapter.id, self.sequence.id
             ],
-            "session_detail": [
+            "catalogue_session": [
                 self.subject.id,
                 self.chapter.id,
                 self.sequence.id,
@@ -52,10 +52,10 @@ class StudentVisibilityTests(RevisetechTestCase):
 
     def test_unpublished_content_is_hidden(self):
         pages = {
-            "sequence_detail": [
+            "catalogue_sequence": [
                 self.subject.id, self.chapter.id, self.draft.id
             ],
-            "session_detail": [
+            "catalogue_session": [
                 self.subject.id,
                 self.chapter.id,
                 self.draft.id,
@@ -70,7 +70,7 @@ class StudentVisibilityTests(RevisetechTestCase):
 
     def test_sequence_page_lists_only_published_sessions(self):
         self.make_session(self.sequence, order=2)
-        response = self.client.get(reverse("sequence_detail",args=[self.subject.id, self.chapter.id, self.sequence.id],))
+        response = self.client.get(reverse("catalogue_sequence",args=[self.subject.id, self.chapter.id, self.sequence.id],))
         self.assertEqual(list(response.context["sessions"]), [self.session])
 
     def test_activity_not_selected_by_the_teacher_is_hidden(self):
@@ -79,7 +79,7 @@ class StudentVisibilityTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 404)
         session_page = self.client.get(
             reverse(
-                "session_detail",
+                "catalogue_session",
                 args=[
                     self.subject.id,
                     self.chapter.id,
@@ -117,14 +117,14 @@ class StudentVisibilityTests(RevisetechTestCase):
 
     def test_anonymous_user_is_sent_to_login(self):
         self.client.logout()
-        response = self.client.get(reverse("sequence_detail", args=[self.subject.id, self.chapter.id, self.sequence.id],))
+        response = self.client.get(reverse("catalogue_sequence", args=[self.subject.id, self.chapter.id, self.sequence.id],))
         self.assertEqual(response.status_code, 302)
 
     def test_published_sequence_is_reachable_in_a_partly_published_chapter(self):
         """Une séquence validée rend son chapitre visible, même partiellement."""
-        subject_page = self.client.get(reverse("subject_detail", args=[self.subject.id]))
+        subject_page = self.client.get(reverse("catalogue_subject", args=[self.subject.id]))
         self.assertIn(self.chapter, subject_page.context["chapters"])
-        chapter_page = self.client.get(reverse("chapter_detail", args=[self.subject.id, self.chapter.id]))
+        chapter_page = self.client.get(reverse("catalogue_chapter", args=[self.subject.id, self.chapter.id]))
         self.assertEqual(chapter_page.status_code, 200)
         self.assertEqual(list(chapter_page.context["sequences"]), [self.sequence])
 
@@ -220,7 +220,7 @@ class ValidatedSessionVisibilityTests(RevisetechTestCase):
         self.classe.sequences.add(sequence)
         SessionCompletion.objects.create(classe=self.classe, session=session, is_included=True)
         self.login(self.student)
-        response = self.client.get(reverse("sequence_detail", args=[self.subject.id, self.chapter.id, sequence.id],))
+        response = self.client.get(reverse("catalogue_sequence", args=[self.subject.id, self.chapter.id, sequence.id],))
         self.assertContains(response, session.name)
 
     def test_student_sees_a_validated_activity(self):
@@ -234,7 +234,7 @@ class ValidatedSessionVisibilityTests(RevisetechTestCase):
         self.login(self.student)
         response = self.client.get(
             reverse(
-                "session_detail",
+                "catalogue_session",
                 args=[self.subject.id, self.chapter.id, sequence.id, session.id],
             )
         )
@@ -344,14 +344,14 @@ class HierarchicalPathTests(RevisetechTestCase):
     def test_chapter_is_served_under_its_own_subject(self):
         self.login(self.teacher)
         url = reverse(
-            "chapter_detail", args=[self.subject.id, self.chapter.id]
+            "catalogue_chapter", args=[self.subject.id, self.chapter.id]
         )
         self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_chapter_under_another_subject_is_hidden(self):
         other = Matiere.objects.create(name="Français", creator=self.designer)
         self.login(self.teacher)
-        url = reverse("chapter_detail", args=[other.id, self.chapter.id])
+        url = reverse("catalogue_chapter", args=[other.id, self.chapter.id])
         self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_old_chapter_address_redirects_for_good(self):
@@ -361,7 +361,7 @@ class HierarchicalPathTests(RevisetechTestCase):
         self.assertEqual(
             response["Location"],
             reverse(
-                "chapter_detail", args=[self.subject.id, self.chapter.id]
+                "catalogue_chapter", args=[self.subject.id, self.chapter.id]
             ),
         )
 
@@ -373,7 +373,7 @@ class HierarchicalPathTests(RevisetechTestCase):
         self.assertEqual(
             response["Location"],
             reverse(
-                "sequence_detail",
+                "catalogue_sequence",
                 args=[self.subject.id, self.chapter.id, sequence.id],
             ),
         )
@@ -384,7 +384,7 @@ class HierarchicalPathTests(RevisetechTestCase):
         session = self.make_session(sequence)
         self.login(self.teacher)
         url = reverse(
-            "session_detail",
+            "catalogue_session",
             args=[self.subject.id, self.chapter.id, other.id, session.id],
         )
         self.assertEqual(self.client.get(url).status_code, 404)
@@ -398,7 +398,7 @@ class HierarchicalPathTests(RevisetechTestCase):
         self.assertEqual(
             response["Location"],
             reverse(
-                "session_detail",
+                "catalogue_session",
                 args=[
                     self.subject.id,
                     self.chapter.id,
@@ -415,14 +415,14 @@ class ContentsPagesTests(RevisetechTestCase):
     def test_index_lists_a_subject_that_has_content(self):
         self.make_sequence()
         self.login(self.designer)
-        response = self.client.get(reverse("contents_index"))
+        response = self.client.get(reverse("catalogue_index"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, self.subject.name)
 
     def test_index_hides_a_subject_without_content(self):
         Matiere.objects.create(name="Français", creator=self.designer)
         self.login(self.designer)
-        response = self.client.get(reverse("contents_index"))
+        response = self.client.get(reverse("catalogue_index"))
         self.assertNotContains(response, "Français")
 
     def test_student_only_sees_subjects_with_a_validated_sequence(self):
@@ -431,7 +431,7 @@ class ContentsPagesTests(RevisetechTestCase):
         self.make_sequence(status="VALIDEE")
         self.make_sequence(chapter=other_chapter, name="Brouillon")
         self.login(self.student)
-        response = self.client.get(reverse("contents_index"))
+        response = self.client.get(reverse("catalogue_index"))
         self.assertContains(response, self.subject.name)
         self.assertNotContains(response, "Français")
 
@@ -441,7 +441,7 @@ class ContentsPagesTests(RevisetechTestCase):
         self.login(self.teacher)
         response = self.client.get(
             reverse(
-                "session_detail",
+                "catalogue_session",
                 args=[
                     self.subject.id,
                     self.chapter.id,
@@ -468,7 +468,7 @@ class ContentsPagesTests(RevisetechTestCase):
         self.login(self.teacher)
         response = self.client.get(
             reverse(
-                "session_detail",
+                "catalogue_session",
                 args=[
                     self.subject.id,
                     self.chapter.id,
@@ -479,18 +479,18 @@ class ContentsPagesTests(RevisetechTestCase):
         )
         urls = [step["url"] for step in response.context["breadcrumbs"]]
         self.assertEqual(urls[0], reverse("dashboard_home"))
-        self.assertEqual(urls[1], reverse("contents_index"))
+        self.assertEqual(urls[1], reverse("catalogue_index"))
         self.assertEqual(
-            urls[2], reverse("subject_detail", args=[self.subject.id])
+            urls[2], reverse("catalogue_subject", args=[self.subject.id])
         )
         self.assertEqual(
             urls[3],
-            reverse("chapter_detail", args=[self.subject.id, self.chapter.id]),
+            reverse("catalogue_chapter", args=[self.subject.id, self.chapter.id]),
         )
         self.assertEqual(
             urls[4],
             reverse(
-                "sequence_detail",
+                "catalogue_sequence",
                 args=[self.subject.id, self.chapter.id, sequence.id],
             ),
         )
@@ -499,9 +499,52 @@ class ContentsPagesTests(RevisetechTestCase):
     def test_menu_offers_the_catalogue_to_a_designer(self):
         self.login(self.designer)
         response = self.client.get(reverse("dashboard_home"))
-        self.assertContains(response, reverse("contents_index"))
+        self.assertContains(response, reverse("catalogue_index"))
 
     def test_menu_hides_the_catalogue_from_a_teacher(self):
         self.login(self.teacher)
         response = self.client.get(reverse("dashboard_home"))
-        self.assertNotContains(response, reverse("contents_index"))     
+        self.assertNotContains(response, reverse("catalogue_index"))
+
+
+class LegacyAddressTests(RevisetechTestCase):
+    """Les anciennes adresses mènent au catalogue en un seul saut."""
+
+    def setUp(self):
+        super().setUp()
+        self.sequence = self.make_sequence()
+        self.session = self.make_session(self.sequence)
+        self.login(self.designer)
+
+    def assertPermanentRedirect(self, url, target):
+        response = self.client.get(url)
+        self.assertRedirects(response, target, status_code=301, fetch_redirect_response=False)
+
+    def test_contents_index_goes_to_the_catalogue(self):
+        self.assertPermanentRedirect("/mes-contenus/", reverse("catalogue_index"))
+
+    def test_subject_goes_to_the_catalogue(self):
+        self.assertPermanentRedirect(f"/matiere/{self.subject.id}/", reverse("catalogue_subject", args=[self.subject.id]))
+
+    def test_chapter_goes_to_the_catalogue(self):
+        self.assertPermanentRedirect(f"/matiere/{self.subject.id}/chapitre/{self.chapter.id}/", reverse("catalogue_chapter", args=[self.subject.id, self.chapter.id]))
+
+    def test_sequence_goes_to_the_catalogue(self):
+        self.assertPermanentRedirect(f"/matiere/{self.subject.id}/chapitre/{self.chapter.id}/sequence/{self.sequence.id}/", reverse("catalogue_sequence", args=[self.subject.id, self.chapter.id, self.sequence.id]))
+
+    def test_session_goes_to_the_catalogue(self):
+        self.assertPermanentRedirect(f"/matiere/{self.subject.id}/chapitre/{self.chapter.id}/sequence/{self.sequence.id}/seance/{self.session.id}/", reverse("catalogue_session", args=[self.subject.id, self.chapter.id, self.sequence.id, self.session.id]))
+
+    def test_flat_chapter_goes_straight_to_the_catalogue(self):
+        self.assertPermanentRedirect(f"/chapitre/{self.chapter.id}/", reverse("catalogue_chapter", args=[self.subject.id, self.chapter.id]))
+
+    def test_flat_sequence_goes_straight_to_the_catalogue(self):
+        self.assertPermanentRedirect(f"/sequence/{self.sequence.id}/", reverse("catalogue_sequence", args=[self.subject.id, self.chapter.id, self.sequence.id]))
+
+    def test_flat_session_goes_straight_to_the_catalogue(self):
+        self.assertPermanentRedirect(f"/seance/{self.session.id}/", reverse("catalogue_session", args=[self.subject.id, self.chapter.id, self.sequence.id, self.session.id]))
+
+    def test_a_chapter_under_another_subject_still_404s(self):
+        other = Matiere.objects.create(name="Français", creator=self.designer)
+        response = self.client.get(f"/matiere/{other.id}/chapitre/{self.chapter.id}/")
+        self.assertEqual(response.status_code, 404)

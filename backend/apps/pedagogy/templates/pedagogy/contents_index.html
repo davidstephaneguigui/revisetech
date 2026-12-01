@@ -11,7 +11,7 @@
 
         <div class="d-grid gap-2">
             {% for subject in subjects %}
-                <a href="{% url 'subject_detail' subject.id %}"
+                <a href="{% url 'catalogue_subject' subject.id %}"
                    class="text-decoration-none">
                     <div class="card py-3 px-3 shadow-sm border-0"
                          style="border-left: 6px solid {{ subject.color_hex }};

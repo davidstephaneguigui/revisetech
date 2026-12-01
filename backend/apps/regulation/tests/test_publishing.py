@@ -12,19 +12,19 @@ class ChapterVisibilityTests(RevisetechTestCase):
         self.login(self.regulator2)
         self.client.post(reverse("validate_content", args=[sequence.id]))
         self.login(self.student)
-        response = self.client.get(reverse("chapter_detail", args=[self.subject.id, self.chapter.id]))
+        response = self.client.get(reverse("catalogue_chapter", args=[self.subject.id, self.chapter.id]))
         self.assertEqual(response.status_code, 200)
 
     def test_chapter_stays_hidden_while_no_sequence_is_validated(self):
         self.make_sequence(status="EN_COURS", name="Pas prête")
         self.login(self.student)
-        response = self.client.get(reverse("chapter_detail", args=[self.subject.id, self.chapter.id]))
+        response = self.client.get(reverse("catalogue_chapter", args=[self.subject.id, self.chapter.id]))
         self.assertEqual(response.status_code, 404)
 
     def test_subject_page_lists_only_chapters_with_a_validated_sequence(self):
         self.make_sequence(status="EN_COURS", name="Pas prête")
         self.login(self.student)
-        response = self.client.get(reverse("subject_detail", args=[self.subject.id]))
+        response = self.client.get(reverse("catalogue_subject", args=[self.subject.id]))
         self.assertNotIn(self.chapter, response.context["chapters"])
 
 class SecondReviewTests(RevisetechTestCase):
@@ -90,7 +90,7 @@ class DevalidationTests(RevisetechTestCase):
         self.login(self.regulator)
         self.client.post(self.url, {"reason": "ERROR", "comment": "Objectifs à revoir."})
         self.login(self.student)
-        response = self.client.get(reverse("chapter_detail", args=[self.subject.id, self.chapter.id]))
+        response = self.client.get(reverse("catalogue_chapter", args=[self.subject.id, self.chapter.id]))
         self.assertEqual(response.status_code, 404)
 
 

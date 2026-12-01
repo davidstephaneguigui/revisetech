@@ -69,6 +69,13 @@
                                                             Mon Atelier
                                                         </a>
                                                     </li>
+                                                    <li>
+                                                        <a href="{% url 'contents_index' %}"
+                                                           class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
+                                                            Mes contenus
+                                                        </a>
+                                                    </li>
+
                                                 {% endif %}
 
                                                 {% if regulator or administrator or user.is_superuser %}

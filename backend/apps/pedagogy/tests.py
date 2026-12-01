@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.classroom.models import ActivitySelection, Classe, SessionCompletion, Suggestion
 from apps.pedagogy.models import (
     Activity,
+    Chapter,
     Matiere,
     PlannedSession,
     Sequence,
@@ -406,4 +407,101 @@ class HierarchicalPathTests(RevisetechTestCase):
                 ],
             ),
         )
-        
+
+
+class ContentsPagesTests(RevisetechTestCase):
+    """Mes contenus : de la matière à la séance, un niveau par page."""
+
+    def test_index_lists_a_subject_that_has_content(self):
+        self.make_sequence()
+        self.login(self.designer)
+        response = self.client.get(reverse("contents_index"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.subject.name)
+
+    def test_index_hides_a_subject_without_content(self):
+        Matiere.objects.create(name="Français", creator=self.designer)
+        self.login(self.designer)
+        response = self.client.get(reverse("contents_index"))
+        self.assertNotContains(response, "Français")
+
+    def test_student_only_sees_subjects_with_a_validated_sequence(self):
+        other = Matiere.objects.create(name="Français", creator=self.designer)
+        other_chapter = Chapter.objects.create(name="Chapitre 2", matiere=other)
+        self.make_sequence(status="VALIDEE")
+        self.make_sequence(chapter=other_chapter, name="Brouillon")
+        self.login(self.student)
+        response = self.client.get(reverse("contents_index"))
+        self.assertContains(response, self.subject.name)
+        self.assertNotContains(response, "Français")
+
+    def test_breadcrumb_labels_run_from_subject_to_session(self):
+        sequence = self.make_sequence(name="Binaire")
+        session = self.make_session(sequence)
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse(
+                "session_detail",
+                args=[
+                    self.subject.id,
+                    self.chapter.id,
+                    sequence.id,
+                    session.id,
+                ],
+            )
+        )
+        self.assertEqual(
+            [step["label"] for step in response.context["breadcrumbs"]],
+            [
+                "Accueil",
+                "Mes contenus",
+                self.subject.name,
+                self.chapter.name,
+                "Binaire",
+                session.name,
+            ],
+        )
+
+    def test_breadcrumb_links_walk_back_up_one_level(self):
+        sequence = self.make_sequence()
+        session = self.make_session(sequence)
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse(
+                "session_detail",
+                args=[
+                    self.subject.id,
+                    self.chapter.id,
+                    sequence.id,
+                    session.id,
+                ],
+            )
+        )
+        urls = [step["url"] for step in response.context["breadcrumbs"]]
+        self.assertEqual(urls[0], reverse("dashboard_home"))
+        self.assertEqual(urls[1], reverse("contents_index"))
+        self.assertEqual(
+            urls[2], reverse("subject_detail", args=[self.subject.id])
+        )
+        self.assertEqual(
+            urls[3],
+            reverse("chapter_detail", args=[self.subject.id, self.chapter.id]),
+        )
+        self.assertEqual(
+            urls[4],
+            reverse(
+                "sequence_detail",
+                args=[self.subject.id, self.chapter.id, sequence.id],
+            ),
+        )
+        self.assertIsNone(urls[5])
+
+    def test_menu_offers_the_catalogue_to_a_designer(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("dashboard_home"))
+        self.assertContains(response, reverse("contents_index"))
+
+    def test_menu_hides_the_catalogue_from_a_teacher(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("dashboard_home"))
+        self.assertNotContains(response, reverse("contents_index"))     

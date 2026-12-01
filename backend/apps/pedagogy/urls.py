@@ -3,10 +3,11 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path('mes-contenus/', views.contents_index, name='contents_index'),
     path('matiere/<int:subject_id>/', views.subject_detail, name='subject_detail'),
     path('matiere/<int:subject_id>/chapitre/<int:chapter_id>/', views.chapter_detail, name='chapter_detail'),
     path('matiere/<int:subject_id>/chapitre/<int:chapter_id>/sequence/<int:sequence_id>/', views.sequence_detail, name='sequence_detail'),
-        path(
+    path(
         'matiere/<int:subject_id>/chapitre/<int:chapter_id>'
         '/sequence/<int:sequence_id>/seance/<int:session_id>/',
         views.session_detail,

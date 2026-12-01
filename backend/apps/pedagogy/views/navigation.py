@@ -2,6 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from apps.classroom.models import ActivitySelection, SessionCompletion
 from apps.classroom.utils import can_student_access_activity
@@ -9,6 +10,69 @@ from apps.learning.models import Badge, Result
 
 from ..models import Activity, Chapter, Choice, Matiere, Sequence, Session, SessionActivity
 from .activities import can_view_unpublished
+
+
+def _content_trail(subject, chapter=None, sequence=None, session=None):
+    """Fil d'Ariane des contenus, construit depuis la donnée."""
+    trail = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Mes contenus", "url": reverse("contents_index")},
+        {
+            "label": subject.name,
+            "url": reverse("subject_detail", args=[subject.id]),
+        },
+    ]
+    if chapter is None:
+        trail[-1]["url"] = None
+        return trail
+
+    trail.append({
+        "label": chapter.name,
+        "url": reverse("chapter_detail", args=[subject.id, chapter.id]),
+    })
+    if sequence is None:
+        trail[-1]["url"] = None
+        return trail
+
+    trail.append({
+        "label": sequence.name,
+        "url": reverse(
+            "sequence_detail",
+            args=[subject.id, chapter.id, sequence.id],
+        ),
+    })
+    if session is None:
+        trail[-1]["url"] = None
+        return trail
+
+    trail.append({
+        "label": session.name,
+        "url": reverse(
+            "session_detail",
+            args=[subject.id, chapter.id, sequence.id, session.id],
+        ),
+    })
+    trail[-1]["url"] = None
+    return trail
+
+
+@login_required
+def contents_index(request):
+    """Liste les matières qui portent du contenu visible."""
+    subjects = Matiere.objects.filter(chapters__isnull=False)
+    if not can_view_unpublished(request.user):
+        subjects = subjects.filter(chapters__sequences__status="VALIDEE")
+    subjects = subjects.distinct().order_by("name")
+
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Mes contenus", "url": None},
+    ]
+    return render(
+        request,
+        "pedagogy/contents_index.html",
+        {"subjects": subjects, "breadcrumbs": breadcrumbs},
+    )
 
 
 @login_required
@@ -29,7 +93,8 @@ def subject_detail(request, subject_id):
         
     context = {
         'subject': subject,
-        'chapters': chapters
+        'chapters': chapters,
+        'breadcrumbs': _content_trail(subject),
     }
     
     return render(request, 'pedagogy/subject_detail.html', context)
@@ -55,7 +120,8 @@ def chapter_detail(request, subject_id, chapter_id):
         
     context = {
         'chapter': chapter,
-        'sequences': sequences
+        'sequences': sequences,
+        'breadcrumbs': _content_trail(chapter.matiere, chapter),
     }
     
     return render(request, 'pedagogy/chapter_detail.html', context)
@@ -87,7 +153,12 @@ def sequence_detail(request, subject_id, chapter_id, sequence_id):
         
     context = {
         'sequence': sequence,
-        'sessions': sessions
+        'sessions': sessions,
+        'breadcrumbs': _content_trail(
+            sequence.chapter.matiere,
+            sequence.chapter,
+            sequence,
+        ),
     }
     
     return render(request, 'pedagogy/sequence_detail.html', context)
@@ -144,7 +215,13 @@ def session_detail(request, subject_id, chapter_id, sequence_id, session_id):
         
     context = {
         'session': session,
-        'activities': activities
+        'activities': activities,
+        'breadcrumbs': _content_trail(
+            session.sequence.chapter.matiere,
+            session.sequence.chapter,
+            session.sequence,
+            session,
+        ),
     }
     
     return render(request, 'pedagogy/session_detail.html', context)

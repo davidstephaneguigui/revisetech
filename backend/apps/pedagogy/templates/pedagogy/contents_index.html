@@ -1,0 +1,32 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Mes contenus - Revisetech{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+
+        <h2 class="mb-3">Mes contenus</h2>
+        <p class="text-muted mb-4">Choisissez une matière</p>
+
+        <div class="d-grid gap-2">
+            {% for subject in subjects %}
+                <a href="{% url 'subject_detail' subject.id %}"
+                   class="text-decoration-none">
+                    <div class="card py-3 px-3 shadow-sm border-0"
+                         style="border-left: 6px solid {{ subject.color_hex }};
+                                border-radius: 12px;
+                                background-color: white;">
+                        <span class="text-dark">{{ subject.name }}</span>
+                    </div>
+                </a>
+            {% empty %}
+                <div class="alert alert-info" role="alert">
+                    Aucune matière n'est disponible.
+                </div>
+            {% endfor %}
+        </div>
+
+    </div>
+</div>
+{% endblock %}

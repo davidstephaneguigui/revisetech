@@ -1,7 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.classroom.models import ActivitySelection, SessionCompletion
 from apps.classroom.utils import can_student_access_activity
@@ -36,11 +36,14 @@ def subject_detail(request, subject_id):
 
 
 @login_required
-def chapter_detail(request, chapter_id):
+def chapter_detail(request, subject_id, chapter_id):
     """
     Display the sequences of a specific chapter.
+
+    The URL carries the subject: a chapter asked under another subject
+    gives a 404.
     """
-    chapter = get_object_or_404(Chapter, id=chapter_id)
+    chapter = get_object_or_404(Chapter, id=chapter_id, matiere_id=subject_id)
     
     if can_view_unpublished(request.user):
         sequences = chapter.sequences.all()
@@ -59,11 +62,18 @@ def chapter_detail(request, chapter_id):
 
 
 @login_required
-def sequence_detail(request, sequence_id):
+def sequence_detail(request, subject_id, chapter_id, sequence_id):
     """
     Display the sessions of a specific sequence.
+
+    The URL carries the subject and the chapter: a mismatch gives a 404.
     """
-    sequence = get_object_or_404(Sequence, id=sequence_id)
+    sequence = get_object_or_404(
+        Sequence,
+        id=sequence_id,
+        chapter_id=chapter_id,
+        chapter__matiere_id=subject_id,
+    )
     
     # Security check: Students cannot access unvalidated sequences
     if not can_view_unpublished(request.user) and sequence.status != 'VALIDEE':
@@ -211,3 +221,28 @@ def activity_detail(request, activity_id):
     }
     
     return render(request, 'pedagogy/activity_detail.html', context)
+
+
+@login_required
+def chapter_detail_legacy(request, chapter_id):
+    """Renvoie l'ancienne adresse plate vers l'adresse hiérarchique."""
+    chapter = get_object_or_404(Chapter, id=chapter_id)
+    return redirect(
+        "chapter_detail",
+        subject_id=chapter.matiere_id,
+        chapter_id=chapter.id,
+        permanent=True,
+    )
+
+
+@login_required
+def sequence_detail_legacy(request, sequence_id):
+    """Renvoie l'ancienne adresse plate vers l'adresse hiérarchique."""
+    sequence = get_object_or_404(Sequence, id=sequence_id)
+    return redirect(
+        "sequence_detail",
+        subject_id=sequence.chapter.matiere_id,
+        chapter_id=sequence.chapter_id,
+        sequence_id=sequence.id,
+        permanent=True,
+    )

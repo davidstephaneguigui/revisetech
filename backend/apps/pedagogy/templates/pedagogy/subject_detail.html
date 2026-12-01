@@ -18,7 +18,7 @@
 
         <div class="d-grid gap-2">
             {% for chapter in chapters %}
-                <a href="{% url 'chapter_detail' chapter.id %}" class="text-decoration-none">
+                <a href="{% url 'chapter_detail' subject.id chapter.id %}" class="text-decoration-none">
                     <div class="card py-3 px-3 shadow-sm border-0" 
                          style="border-left: 6px solid {{ subject.color_hex }}; border-radius: 12px; background-color: white;">
                         <span class="text-dark">{{ chapter.name }}</span>

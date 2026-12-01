@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.classroom.models import ActivitySelection, Classe, SessionCompletion, Suggestion
 from apps.pedagogy.models import (
     Activity,
+    Matiere,
     PlannedSession,
     Sequence,
     Session,
@@ -32,29 +33,33 @@ class StudentVisibilityTests(RevisetechTestCase):
 
     def test_published_content_is_visible(self):
         pages = {
-            "sequence_detail": self.sequence,
-            "session_detail": self.session,
-            "activity_detail": self.quiz,
+            "sequence_detail": [
+                self.subject.id, self.chapter.id, self.sequence.id
+            ],
+            "session_detail": [self.session.id],
+            "activity_detail": [self.quiz.id],
         }
-        for url_name, item in pages.items():
+        for url_name, args in pages.items():
             with self.subTest(page=url_name):
-                response = self.client.get(reverse(url_name, args=[item.id]))
+                response = self.client.get(reverse(url_name, args=args))
                 self.assertEqual(response.status_code, 200)
 
     def test_unpublished_content_is_hidden(self):
         pages = {
-            "sequence_detail": self.draft,
-            "session_detail": self.draft_session,
-            "activity_detail": self.draft_quiz,
+            "sequence_detail": [
+                self.subject.id, self.chapter.id, self.draft.id
+            ],
+            "session_detail": [self.draft_session.id],
+            "activity_detail": [self.draft_quiz.id],
         }
-        for url_name, item in pages.items():
+        for url_name, args in pages.items():
             with self.subTest(page=url_name):
-                response = self.client.get(reverse(url_name, args=[item.id]))
+                response = self.client.get(reverse(url_name, args=args))
                 self.assertEqual(response.status_code, 404)
 
     def test_sequence_page_lists_only_published_sessions(self):
         self.make_session(self.sequence, order=2)
-        response = self.client.get(reverse("sequence_detail", args=[self.sequence.id]))
+        response = self.client.get(reverse("sequence_detail",args=[self.subject.id, self.chapter.id, self.sequence.id],))
         self.assertEqual(list(response.context["sessions"]), [self.session])
 
     def test_activity_not_selected_by_the_teacher_is_hidden(self):
@@ -91,14 +96,14 @@ class StudentVisibilityTests(RevisetechTestCase):
 
     def test_anonymous_user_is_sent_to_login(self):
         self.client.logout()
-        response = self.client.get(reverse("sequence_detail", args=[self.sequence.id]))
+        response = self.client.get(reverse("sequence_detail", args=[self.subject.id, self.chapter.id, self.sequence.id],))
         self.assertEqual(response.status_code, 302)
 
     def test_published_sequence_is_reachable_in_a_partly_published_chapter(self):
         """Une séquence validée rend son chapitre visible, même partiellement."""
         subject_page = self.client.get(reverse("subject_detail", args=[self.subject.id]))
         self.assertIn(self.chapter, subject_page.context["chapters"])
-        chapter_page = self.client.get(reverse("chapter_detail", args=[self.chapter.id]))
+        chapter_page = self.client.get(reverse("chapter_detail", args=[self.subject.id, self.chapter.id]))
         self.assertEqual(chapter_page.status_code, 200)
         self.assertEqual(list(chapter_page.context["sequences"]), [self.sequence])
 
@@ -194,7 +199,7 @@ class ValidatedSessionVisibilityTests(RevisetechTestCase):
         self.classe.sequences.add(sequence)
         SessionCompletion.objects.create(classe=self.classe, session=session, is_included=True)
         self.login(self.student)
-        response = self.client.get(reverse("sequence_detail", args=[sequence.id]))
+        response = self.client.get(reverse("sequence_detail", args=[self.subject.id, self.chapter.id, sequence.id],))
         self.assertContains(response, session.name)
 
     def test_student_sees_a_validated_activity(self):
@@ -305,3 +310,44 @@ class ForkTests(RevisetechTestCase):
         copied = variant.planned_sessions.get()
         self.assertEqual((copied.order, copied.name), (1, "Séance prévue"))
         self.assertFalse(original.planned_sessions.filter(pk=copied.pk).exists())
+
+
+class HierarchicalPathTests(RevisetechTestCase):
+    """L'adresse porte ses parents, et l'ancienne adresse renvoie."""
+
+    def test_chapter_is_served_under_its_own_subject(self):
+        self.login(self.teacher)
+        url = reverse(
+            "chapter_detail", args=[self.subject.id, self.chapter.id]
+        )
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_chapter_under_another_subject_is_hidden(self):
+        other = Matiere.objects.create(name="Français", creator=self.designer)
+        self.login(self.teacher)
+        url = reverse("chapter_detail", args=[other.id, self.chapter.id])
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_old_chapter_address_redirects_for_good(self):
+        self.login(self.teacher)
+        response = self.client.get(f"/chapitre/{self.chapter.id}/")
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(
+            response["Location"],
+            reverse(
+                "chapter_detail", args=[self.subject.id, self.chapter.id]
+            ),
+        )
+
+    def test_old_sequence_address_redirects_for_good(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        self.login(self.teacher)
+        response = self.client.get(f"/sequence/{sequence.id}/")
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(
+            response["Location"],
+            reverse(
+                "sequence_detail",
+                args=[self.subject.id, self.chapter.id, sequence.id],
+            ),
+        )

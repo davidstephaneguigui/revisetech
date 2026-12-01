@@ -18,7 +18,7 @@
 
         <div class="d-grid gap-2">
             {% for sequence in sequences %}
-                <a href="{% url 'sequence_detail' sequence.id %}" class="text-decoration-none">
+                <a href="{% url 'sequence_detail' chapter.matiere.id chapter.id sequence.id %}" class="text-decoration-none">
                     <div class="card py-3 px-3 shadow-sm border-0" 
                          style="border-left: 6px solid {{ chapter.matiere.color_hex }}; border-radius: 12px; background-color: white;">
                         <span class="text-dark">{{ sequence.name }}</span>

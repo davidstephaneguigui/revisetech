@@ -8,7 +8,7 @@
         
         <!-- Bouton retour stylisé -->
         <div class="mb-4 mt-2">
-            <a href="{% url 'chapter_detail' sequence.chapter.id %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <a href="{% url 'chapter_detail' sequence.chapter.matiere.id sequence.chapter.id %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
                 &larr; Retour
             </a>
         </div>

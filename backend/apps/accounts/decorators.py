@@ -28,10 +28,10 @@ ROLE_PRIORITY = ('Administrateur', 'Régulateur', 'Concepteur', 'Enseignant', '�
 
 PRIMARY_SPACES = {
     'Administrateur': 'admin:index',
-    'Régulateur': 'regulator_dashboard',
-    'Concepteur': 'designer_dashboard',
-    'Enseignant': 'teacher_dashboard',
-    'Élève': 'student_home',
+    'Régulateur': 'regulator_space_home',
+    'Concepteur': 'designer_space_home',
+    'Enseignant': 'teacher_space_home',
+    'Élève': 'student_space_home',
 }
 
 

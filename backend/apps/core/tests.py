@@ -17,59 +17,94 @@ from apps.testing import RevisetechTestCase
 
 
 class DashboardHomeTests(RevisetechTestCase):
-    def test_each_role_gets_its_own_dashboard(self):
+    def test_each_role_is_sent_to_its_own_space(self):
         expected = {
-            "teacher": "Enseignant",
-            "designer": "Concepteur",
-            "regulator": "Régulateur",
+            "teacher": "teacher_space_home",
+            "designer": "designer_space_home",
+            "regulator": "regulator_space_home",
+            "student": "student_space_home",
         }
-        for attribute, role in expected.items():
-            with self.subTest(role=role):
+        for attribute, name in expected.items():
+            with self.subTest(account=attribute):
                 self.login(getattr(self, attribute))
-                # On vérifie qu'on a bien la page (200) et le bon rôle
                 response = self.client.get(reverse("dashboard_home"))
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.context["role"], role)
-    def test_student_is_sent_to_the_student_home(self):
-            self.login(self.student)
-            response = self.client.get(reverse("dashboard_home"))
-            self.assertRedirects(response, reverse("student_home"))
+                self.assertRedirects(response, reverse(name))
 
     def test_anonymous_user_is_sent_to_login(self):
-            response = self.client.get(reverse("dashboard_home"))
-            self.assertEqual(response.status_code, 302)
-            self.assertIn(reverse("login"), response.url)
+        response = self.client.get(reverse("dashboard_home"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response.url)
 
     def test_designer_counters_only_count_own_sequences(self):
-            self.make_sequence(status="EN_COURS")
-            self.make_sequence(status="VALIDEE")
-            self.make_sequence(status="VALIDEE", creator=self.other_designer)
-            self.login(self.designer)
-
-            # On ajoute follow=True pour suivre la redirection et récupérer le contexte du vrai dashboard
-            response = self.client.get(reverse("dashboard_home"), follow=True)
-            self.assertEqual(response.context["intentions_count"], 1)
-            self.assertEqual(response.context["published_count"], 1)
+        self.make_sequence(status="EN_COURS")
+        self.make_sequence(status="VALIDEE")
+        self.make_sequence(status="VALIDEE", creator=self.other_designer)
+        self.login(self.designer)
+        response = self.client.get(reverse("designer_space_home"))
+        self.assertEqual(response.context["intentions_count"], 1)
+        self.assertEqual(response.context["published_count"], 1)
 
     def test_teacher_counters_only_count_own_classes(self):
-            self.login(self.teacher)
-            context = self.client.get(reverse("dashboard_home")).context
-            self.assertEqual((context["classes_count"], context["students_count"]), (1, 1))
-            self.login(self.other_teacher)
-            context = self.client.get(reverse("dashboard_home")).context
-            self.assertEqual((context["classes_count"], context["students_count"]), (0, 0))
+        self.login(self.teacher)
+        context = self.client.get(reverse("teacher_space_home")).context
+        self.assertEqual((context["classes_count"], context["students_count"]), (1, 1))
+        self.login(self.other_teacher)
+        context = self.client.get(reverse("teacher_space_home")).context
+        self.assertEqual((context["classes_count"], context["students_count"]), (0, 0))
 
     def test_help_page_adapts_to_the_role(self):
-            for user, role in ((self.student, "Élève"), (self.regulator2, "Régulateur")):
-                with self.subTest(role=role):
-                    self.login(user)
-                    response = self.client.get(reverse("help_page"))
-                    self.assertEqual(response.context["role"], role)
+        for user, role in ((self.student, "Élève"), (self.regulator2, "Régulateur")):
+            with self.subTest(role=role):
+                self.login(user)
+                response = self.client.get(reverse("help_page"))
+                self.assertEqual(response.context["role"], role)
 
     def test_the_burger_offers_the_student_space_to_a_teacher(self):
         self.login(self.teacher)
-        response = self.client.get(reverse("dashboard_home"))
+        response = self.client.get(reverse("teacher_space_home"))
         self.assertContains(response, reverse("student_home"))
+
+
+class SpaceHomeRoutesTests(RevisetechTestCase):
+    """Chaque espace a son accueil, ouvert aux comptes qui en portent le rôle."""
+
+    def test_every_space_home_opens_for_its_role(self):
+        pages = {
+            "designer": "designer_space_home",
+            "teacher": "teacher_space_home",
+            "regulator2": "regulator_space_home",
+            "student": "student_space_home",
+        }
+        for attribute, name in pages.items():
+            with self.subTest(account=attribute):
+                self.login(getattr(self, attribute))
+                self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+
+    def test_each_space_home_names_its_space(self):
+        pages = {
+            "designer": ("designer_space_home", "Concepteur"),
+            "teacher": ("teacher_space_home", "Enseignant"),
+            "regulator2": ("regulator_space_home", "Régulateur"),
+            "student": ("student_space_home", "Élève"),
+        }
+        for attribute, (name, role) in pages.items():
+            with self.subTest(account=attribute):
+                self.login(getattr(self, attribute))
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.context["role"], role)
+
+    def test_a_teacher_cannot_open_the_designer_home(self):
+        self.login(self.teacher)
+        self.assertEqual(self.client.get(reverse("designer_space_home")).status_code, 403)
+
+    def test_a_designer_opens_the_teacher_home(self):
+        self.login(self.designer)
+        self.assertEqual(self.client.get(reverse("teacher_space_home")).status_code, 200)
+
+    def test_the_student_home_opens_the_arena(self):
+        self.login(self.student)
+        response = self.client.get(reverse("student_space_home"))
+        self.assertContains(response, f'href="{reverse("student_home")}"')
 
 
 class SpaceHomeTests(RevisetechTestCase):
@@ -133,22 +168,22 @@ class MenuTests(RevisetechTestCase):
         menu = self.menu(self.student, "join_class")
         self.assertNotIn("Espace élève", menu)
         self.assertNotIn("Espace enseignant", menu)
-        self.assertIn(f'href="{reverse("student_home")}"', menu)
+        self.assertIn(f'href="{reverse("student_space_home")}"', menu)
 
     def test_an_administrator_sees_five_spaces(self):
         self.admin.is_staff = True
         self.admin.save()
-        menu = self.menu(self.admin, "dashboard_home")
+        menu = self.menu(self.admin, "designer_space_home")
         for name in ("student_home", "teacher_dashboard", "designer_dashboard", "regulator_dashboard", "admin:index"):
             self.assertIn(f'href="{reverse(name)}"', menu)
 
     def test_the_home_entry_follows_the_highest_role(self):
         expected = {
-            "admin": ("dashboard_home", "admin:index"),
-            "regulator2": ("regulator_dashboard", "regulator_dashboard"),
-            "designer": ("designer_dashboard", "designer_dashboard"),
-            "teacher": ("teacher_dashboard", "teacher_dashboard"),
-            "student": ("join_class", "student_home"),
+            "admin": ("designer_space_home", "admin:index"),
+            "regulator2": ("regulator_space_home", "regulator_space_home"),
+            "designer": ("designer_space_home", "designer_space_home"),
+            "teacher": ("teacher_space_home", "teacher_space_home"),
+            "student": ("join_class", "student_space_home"),
         }
         for attribute, (page, name) in expected.items():
             with self.subTest(account=attribute):

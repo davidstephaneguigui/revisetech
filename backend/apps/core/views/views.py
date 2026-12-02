@@ -1,30 +1,37 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
-from apps.accounts.decorators import primary_role
+from apps.accounts.decorators import get_user_roles, primary_role, primary_space
 from apps.learning.models import Result
 from apps.pedagogy.models import Chapter, Sequence
 
 
 @login_required
 def dashboard_home(request):
-    """
-    Affiche la page d'accueil et calcule les statistiques selon le rôle.
-    """
+    """Renvoie le compte vers l'accueil de son espace principal."""
+    return redirect(primary_space(request.user))
+
+
+@login_required
+def space_home(request, space):
+    """Affiche l'accueil d'un espace, si le compte en porte le rôle."""
+    if space not in get_user_roles(request.user):
+        raise PermissionDenied
+
     user = request.user
-    role = primary_role(user)
-    context = {'role': role}
+    context = {'role': space}
 
     # 1. Régulateur
-    if role == 'Régulateur':
+    if space == 'Régulateur':
         context['pending_intentions'] = Sequence.objects.filter(status='EN_COURS').count()
         context['pending_contents'] = Sequence.objects.filter(status='SOUMISE').count()
         context['published'] = Sequence.objects.filter(status='VALIDEE').count()
 
     # 2. Concepteur
-    elif role == 'Concepteur':
+    elif space == 'Concepteur':
         # Les quatre anciennes catégories se replient sur les quatre états :
         # les compteurs seront redéfinis au lot 4.
         context['intentions_count'] = Sequence.objects.filter(creator=user, status='EN_COURS').count()
@@ -33,19 +40,14 @@ def dashboard_home(request):
         context['published_count'] = Sequence.objects.filter(creator=user, status='VALIDEE').count()
 
     # 3. Enseignant
-    elif role == 'Enseignant':
+    elif space == 'Enseignant':
         from apps.classroom.models import Classe
-        from apps.learning.models import Result
 
         classes = Classe.objects.filter(main_teacher=user)
         context['classes_count'] = classes.count()
         context['students_count'] = sum(c.students.count() for c in classes)
         # Compte les résultats des élèves qui sont dans les classes de ce prof
         context['results_count'] = Result.objects.filter(student__student_classes__in=classes).distinct().count()
-
-    # 4. Élève
-    elif role == 'Élève':
-        return redirect('student_home')
 
     return render(request, 'core/dashboard_home.html', context)
 
@@ -55,24 +57,8 @@ def help_page(request):
     """
     Affiche le centre d'aide adapté au rôle de l'utilisateur.
     """
-    user = request.user
-    role = "Visiteur"
-
-    # On détermine le rôle pour adapter le template (help.html)
-    if user.groups.filter(name='Régulateur').exists():
-        role = "Régulateur"
-    elif user.groups.filter(name='Concepteur').exists():
-        role = "Concepteur"
-    elif user.groups.filter(name='Enseignant').exists():
-        role = "Enseignant"
-    elif user.groups.filter(name='Élève').exists():
-        role = "Élève"
-
-    # On choisit la destination du lien "Accueil" selon le rôle
-    if role == "Élève":
-        home_url = '/eleve/' # Ou reverse('student_home') si tu as le nom d'URL exact
-    else:
-        home_url = reverse('dashboard_home')
+    role = primary_role(request.user)
+    home_url = reverse(primary_space(request.user))
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': home_url},

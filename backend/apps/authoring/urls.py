@@ -1,10 +1,13 @@
 from django.urls import path
 
+from apps.core.views import space_home
+
 from . import views
 from .views.sequences import session_construction_guide
 from .views.sessions import session_detail_construction_guide
 
 urlpatterns = [
+    path('home/', space_home, {'space': 'Concepteur'}, name='designer_space_home'),
     path('', views.designer_dashboard, name='designer_dashboard'),
     path('schemas-et-prompts/', views.construction_guide, name="construction_guide"),
     path('sequence/<int:sequence_id>/', views.manage_sequence, name='manage_sequence'),

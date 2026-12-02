@@ -1,9 +1,10 @@
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from apps.accounts.decorators import is_designer
+from apps.accounts.decorators import get_user_roles, is_designer
 from apps.classroom.utils import can_student_access_activity
 from apps.learning.models import Badge, Result
 
@@ -299,10 +300,20 @@ def activity_detail(request, activity_id):
     return render(request, 'pedagogy/activity_detail.html', context)
 
 
+def _catalogue_route(name, user):
+    """Route du catalogue ouverte à ce compte, selon son espace."""
+    roles = get_user_roles(user)
+    if "Concepteur" in roles:
+        return f"catalogue_{name}"
+    if "Enseignant" in roles:
+        return f"teacher_catalogue_{name}"
+    raise PermissionDenied
+
+
 @login_required
 def contents_index_legacy(request):
     """Renvoie l'ancienne entrée vers le catalogue."""
-    return redirect("catalogue_index", permanent=True)
+    return redirect(_catalogue_route("index", request.user), permanent=True)
 
 
 @login_required
@@ -310,7 +321,7 @@ def subject_detail_legacy(request, subject_id):
     """Renvoie l'ancienne adresse de matière vers le catalogue."""
     get_object_or_404(Matiere, id=subject_id)
     return redirect(
-        "catalogue_subject",
+        _catalogue_route("subject", request.user),
         subject_id=subject_id,
         permanent=True,
     )
@@ -324,7 +335,7 @@ def chapter_detail_legacy(request, chapter_id, subject_id=None):
         filters["matiere_id"] = subject_id
     chapter = get_object_or_404(Chapter, **filters)
     return redirect(
-        "catalogue_chapter",
+        _catalogue_route("chapter", request.user),
         subject_id=chapter.matiere_id,
         chapter_id=chapter.id,
         permanent=True,
@@ -342,7 +353,7 @@ def sequence_detail_legacy(request, sequence_id, subject_id=None,
         filters["chapter__matiere_id"] = subject_id
     sequence = get_object_or_404(Sequence, **filters)
     return redirect(
-        "catalogue_sequence",
+        _catalogue_route("sequence", request.user),
         subject_id=sequence.chapter.matiere_id,
         chapter_id=sequence.chapter_id,
         sequence_id=sequence.id,
@@ -363,7 +374,7 @@ def session_detail_legacy(request, session_id, subject_id=None,
         filters["sequence__chapter__matiere_id"] = subject_id
     session = get_object_or_404(Session, **filters)
     return redirect(
-        "catalogue_session",
+        _catalogue_route("session", request.user),
         subject_id=session.sequence.chapter.matiere_id,
         chapter_id=session.sequence.chapter_id,
         sequence_id=session.sequence_id,

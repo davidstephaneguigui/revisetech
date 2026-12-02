@@ -281,7 +281,7 @@ class HierarchicalPathTests(RevisetechTestCase):
         self.assertEqual(
             response["Location"],
             reverse(
-                "catalogue_chapter", args=[self.subject.id, self.chapter.id]
+                "teacher_catalogue_chapter", args=[self.subject.id, self.chapter.id]
             ),
         )
 
@@ -293,7 +293,7 @@ class HierarchicalPathTests(RevisetechTestCase):
         self.assertEqual(
             response["Location"],
             reverse(
-                "catalogue_sequence",
+                "teacher_catalogue_sequence",
                 args=[self.subject.id, self.chapter.id, sequence.id],
             ),
         )
@@ -318,7 +318,7 @@ class HierarchicalPathTests(RevisetechTestCase):
         self.assertEqual(
             response["Location"],
             reverse(
-                "catalogue_session",
+                "teacher_catalogue_session",
                 args=[
                     self.subject.id,
                     self.chapter.id,
@@ -558,6 +558,36 @@ class LegacyAddressTests(RevisetechTestCase):
 
     def test_flat_session_goes_straight_to_the_catalogue(self):
         self.assertPermanentRedirect(f"/seance/{self.session.id}/", reverse("catalogue_session", args=[self.subject.id, self.chapter.id, self.sequence.id, self.session.id]))
+
+    def test_a_teacher_lands_in_the_teacher_catalogue(self):
+        self.login(self.teacher)
+        self.assertPermanentRedirect(
+            "/mes-contenus/",
+            reverse("teacher_catalogue_index"),
+        )
+
+    def test_a_teacher_lands_on_the_teacher_sequence(self):
+        self.login(self.teacher)
+        self.assertPermanentRedirect(
+            f"/sequence/{self.sequence.id}/",
+            reverse(
+                "teacher_catalogue_sequence",
+                args=[self.subject.id, self.chapter.id, self.sequence.id],
+            ),
+        )
+
+    def test_a_double_account_keeps_the_designer_catalogue(self):
+        """Un concepteur porte aussi Enseignant ; l'ancienne adresse reste concepteur."""
+        self.login(self.designer)
+        self.assertPermanentRedirect(
+            "/mes-contenus/",
+            reverse("catalogue_index"),
+        )
+
+    def test_a_student_gets_403_on_a_legacy_address(self):
+        self.login(self.student)
+        response = self.client.get("/mes-contenus/")
+        self.assertEqual(response.status_code, 403)
 
     def test_a_chapter_under_another_subject_still_404s(self):
         other = Matiere.objects.create(name="Français", creator=self.designer)

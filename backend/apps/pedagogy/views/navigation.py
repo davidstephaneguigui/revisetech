@@ -55,10 +55,12 @@ def _content_trail(subject, chapter=None, sequence=None, session=None):
     return trail
 
 
-@is_designer
-def contents_index(request):
+def _contents_index(request, sequence_scope=None):
     """Liste les matières qui portent du contenu."""
-    subjects = Matiere.objects.filter(chapters__isnull=False).distinct().order_by("name")
+    subjects = Matiere.objects.filter(chapters__isnull=False)
+    if sequence_scope is not None:
+        subjects = subjects.filter(chapters__sequences__in=sequence_scope)
+    subjects = subjects.distinct().order_by("name")
 
     breadcrumbs = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
@@ -71,26 +73,25 @@ def contents_index(request):
     )
 
 
-@is_designer
-def subject_detail(request, subject_id):
+def _subject_detail(request, subject_id, sequence_scope=None):
     """
     Display the chapters (modules) of a specific subject.
     """
     subject = get_object_or_404(Matiere, id=subject_id)
     chapters = subject.chapters.all()
+    if sequence_scope is not None:
+        chapters = chapters.filter(sequences__in=sequence_scope).distinct()
 
-        
     context = {
         'subject': subject,
         'chapters': chapters,
         'breadcrumbs': _content_trail(subject),
     }
-    
+
     return render(request, 'pedagogy/subject_detail.html', context)
 
 
-@is_designer
-def chapter_detail(request, subject_id, chapter_id):
+def _chapter_detail(request, subject_id, chapter_id, sequence_scope=None):
     """
     Display the sequences of a specific chapter.
 
@@ -99,31 +100,35 @@ def chapter_detail(request, subject_id, chapter_id):
     """
     chapter = get_object_or_404(Chapter, id=chapter_id, matiere_id=subject_id)
     sequences = chapter.sequences.all()
-        
+    if sequence_scope is not None:
+        sequences = sequences.filter(pk__in=sequence_scope)
+
     context = {
         'chapter': chapter,
         'sequences': sequences,
         'breadcrumbs': _content_trail(chapter.matiere, chapter),
     }
-    
+
     return render(request, 'pedagogy/chapter_detail.html', context)
 
 
-@is_designer
-def sequence_detail(request, subject_id, chapter_id, sequence_id):
+def _sequence_detail(request, subject_id, chapter_id, sequence_id, sequence_scope=None):
     """
     Display the sessions of a specific sequence.
 
     The URL carries the subject and the chapter: a mismatch gives a 404.
     """
+    sequences = Sequence.objects.all()
+    if sequence_scope is not None:
+        sequences = sequences.filter(pk__in=sequence_scope)
     sequence = get_object_or_404(
-        Sequence,
+        sequences,
         id=sequence_id,
         chapter_id=chapter_id,
         chapter__matiere_id=subject_id,
     )
     sessions = sequence.sessions.all()
-        
+
     context = {
         'sequence': sequence,
         'sessions': sessions,
@@ -133,26 +138,28 @@ def sequence_detail(request, subject_id, chapter_id, sequence_id):
             sequence,
         ),
     }
-    
+
     return render(request, 'pedagogy/sequence_detail.html', context)
 
 
-@is_designer
-def session_detail(request, subject_id, chapter_id, sequence_id, session_id):
+def _session_detail(request, subject_id, chapter_id, sequence_id, session_id, sequence_scope=None):
     """
     Display the activities of a specific session.
 
     The URL carries subject, chapter and sequence: a mismatch gives a 404.
     """
+    sessions = Session.objects.all()
+    if sequence_scope is not None:
+        sessions = sessions.filter(sequence__in=sequence_scope)
     session = get_object_or_404(
-        Session,
+        sessions,
         id=session_id,
         sequence_id=sequence_id,
         sequence__chapter_id=chapter_id,
         sequence__chapter__matiere_id=subject_id,
     )
     activities = session.activities.all()
-        
+
     context = {
         'session': session,
         'activities': activities,
@@ -163,8 +170,33 @@ def session_detail(request, subject_id, chapter_id, sequence_id, session_id):
             session,
         ),
     }
-    
+
     return render(request, 'pedagogy/session_detail.html', context)
+
+
+@is_designer
+def contents_index(request):
+    return _contents_index(request)
+
+
+@is_designer
+def subject_detail(request, subject_id):
+    return _subject_detail(request, subject_id)
+
+
+@is_designer
+def chapter_detail(request, subject_id, chapter_id):
+    return _chapter_detail(request, subject_id, chapter_id)
+
+
+@is_designer
+def sequence_detail(request, subject_id, chapter_id, sequence_id):
+    return _sequence_detail(request, subject_id, chapter_id, sequence_id)
+
+
+@is_designer
+def session_detail(request, subject_id, chapter_id, sequence_id, session_id):
+    return _session_detail(request, subject_id, chapter_id, sequence_id, session_id)
 
 
 @login_required

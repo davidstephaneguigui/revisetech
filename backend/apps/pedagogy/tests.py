@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.classroom.models import ActivitySelection, Classe, SessionCompletion, Suggestion
 from apps.pedagogy.models import (
     Activity,
+    Chapter,
     Matiere,
     PlannedSession,
     Sequence,
@@ -430,6 +431,53 @@ class ContentsPagesTests(RevisetechTestCase):
         self.login(self.teacher)
         response = self.client.get(reverse("dashboard_home"))
         self.assertNotContains(response, reverse("catalogue_index"))
+
+
+class TeacherCatalogueTests(RevisetechTestCase):
+    """La pile enseignant ne montre que les séquences affectables."""
+
+    def setUp(self):
+        super().setUp()
+        self.sequence, self.session, self.quiz = self.make_published_quiz()
+        self.login(self.teacher)
+
+    def teacher_pages(self, sequence, session):
+        return {
+            "teacher_catalogue_index": [],
+            "teacher_catalogue_subject": [self.subject.id],
+            "teacher_catalogue_chapter": [self.subject.id, self.chapter.id],
+            "teacher_catalogue_sequence": [self.subject.id, self.chapter.id, sequence.id],
+            "teacher_catalogue_session": [self.subject.id, self.chapter.id, sequence.id, session.id],
+        }
+
+    def test_an_assignable_sequence_opens_at_every_level(self):
+        for url_name, args in self.teacher_pages(self.sequence, self.session).items():
+            with self.subTest(page=url_name):
+                self.assertEqual(self.client.get(reverse(url_name, args=args)).status_code, 200)
+
+    def test_another_designers_draft_stays_out_of_the_teacher_stack(self):
+        private = Matiere.objects.create(name="Français", creator=self.other_designer)
+        private_chapter = Chapter.objects.create(name="Chapitre privé", matiere=private)
+        draft = self.make_sequence(status="EN_COURS", name="Brouillon d'autrui", creator=self.other_designer, chapter=private_chapter)
+        draft_session = self.make_session(draft)
+        index_page = self.client.get(reverse("teacher_catalogue_index"))
+        self.assertNotContains(index_page, "Français")
+        subject_page = self.client.get(reverse("teacher_catalogue_subject", args=[private.id]))
+        self.assertEqual(list(subject_page.context["chapters"]), [])
+        self.assertEqual(self.client.get(reverse("teacher_catalogue_sequence", args=[private.id, private_chapter.id, draft.id])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("teacher_catalogue_session", args=[private.id, private_chapter.id, draft.id, draft_session.id])).status_code, 404)
+
+    def test_a_teacher_sees_their_own_submitted_sequence(self):
+        submitted = self.make_sequence(status="SOUMISE", name="Ma soumission", creator=self.teacher)
+        session = self.make_session(submitted)
+        self.assertEqual(self.client.get(reverse("teacher_catalogue_sequence", args=[self.subject.id, self.chapter.id, submitted.id])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("teacher_catalogue_session", args=[self.subject.id, self.chapter.id, submitted.id, session.id])).status_code, 200)
+
+    def test_a_student_cannot_open_the_teacher_stack(self):
+        self.login(self.student)
+        for url_name, args in self.teacher_pages(self.sequence, self.session).items():
+            with self.subTest(page=url_name):
+                self.assertEqual(self.client.get(reverse(url_name, args=args)).status_code, 403)
 
 
 class LegacyAddressTests(RevisetechTestCase):

@@ -30,6 +30,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('designer/contenus/', include('apps.pedagogy.catalogue_urls')),
     path('designer/', include('apps.authoring.urls')),
+    path('teacher/contenus/', include('apps.pedagogy.teacher_urls')),    
     path('eleve/', include('apps.learning.urls')),
     path('', include('apps.accounts.urls')),
     path('', include('apps.classroom.urls')),

@@ -78,6 +78,14 @@
 
                                                 {% endif %}
 
+                                                {% if teacher %}
+                                                    <li>
+                                                        <a href="{% url 'teacher_catalogue_index' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
+                                                            Catalogue enseignant
+                                                        </a>
+                                                    </li>
+                                                {% endif %}
+
                                                 {% if regulator or administrator or user.is_superuser %}
                                                     <li>
                                                         <a href="{% url 'regulator_dashboard' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">

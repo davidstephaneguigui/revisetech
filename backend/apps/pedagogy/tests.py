@@ -432,6 +432,27 @@ class ContentsPagesTests(RevisetechTestCase):
         response = self.client.get(reverse("dashboard_home"))
         self.assertNotContains(response, reverse("catalogue_index"))
 
+    def test_menu_offers_the_teacher_catalogue_to_a_teacher(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("dashboard_home"))
+        self.assertContains(response, reverse("teacher_catalogue_index"))
+
+    def test_menu_offers_both_catalogues_to_a_designer(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("dashboard_home"))
+        self.assertContains(response, reverse("catalogue_index"))
+        self.assertContains(response, reverse("teacher_catalogue_index"))
+
+    def test_menu_hides_the_teacher_catalogue_from_a_student(self):
+        self.login(self.student)
+        response = self.client.get(reverse("help_page"))
+        self.assertNotContains(response, reverse("teacher_catalogue_index"))
+
+    def test_the_designer_index_keeps_its_title(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("catalogue_index"))
+        self.assertContains(response, '<h2 class="mb-3">Mes contenus</h2>')
+
 
 class TeacherCatalogueTests(RevisetechTestCase):
     """La pile enseignant ne montre que les séquences affectables."""
@@ -478,6 +499,27 @@ class TeacherCatalogueTests(RevisetechTestCase):
         for url_name, args in self.teacher_pages(self.sequence, self.session).items():
             with self.subTest(page=url_name):
                 self.assertEqual(self.client.get(reverse(url_name, args=args)).status_code, 403)
+
+    def test_the_teacher_stack_keeps_its_own_links(self):
+        index_page = self.client.get(reverse("teacher_catalogue_index"))
+        self.assertContains(index_page, f"/teacher/contenus/matiere/{self.subject.id}/")
+        self.assertNotContains(index_page, "/designer/contenus/")
+        session_page = self.client.get(
+            reverse(
+                "teacher_catalogue_session",
+                args=[self.subject.id, self.chapter.id, self.sequence.id, self.session.id],
+            )
+        )
+        urls = [step["url"] for step in session_page.context["breadcrumbs"]]
+        self.assertEqual(urls[1], reverse("teacher_catalogue_index"))
+        self.assertEqual(urls[2], reverse("teacher_catalogue_subject", args=[self.subject.id]))
+        self.assertEqual(urls[3], reverse("teacher_catalogue_chapter", args=[self.subject.id, self.chapter.id]))
+        self.assertEqual(urls[4], reverse("teacher_catalogue_sequence", args=[self.subject.id, self.chapter.id, self.sequence.id]))
+        self.assertIsNone(urls[5])
+
+    def test_the_teacher_index_has_its_own_title(self):
+        response = self.client.get(reverse("teacher_catalogue_index"))
+        self.assertContains(response, '<h2 class="mb-3">Catalogue enseignant</h2>')
 
 
 class LegacyAddressTests(RevisetechTestCase):

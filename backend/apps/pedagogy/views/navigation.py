@@ -11,15 +11,28 @@ from ..models import Activity, Chapter, Choice, Matiere, Sequence, Session
 from .activities import can_view_unpublished
 
 
-def _content_trail(subject, chapter=None, sequence=None, session=None):
+def _catalogue_context(prefix, label):
+    """Routes et libellé du catalogue pour un espace donné."""
+    return {
+        "index": f"{prefix}_index",
+        "subject": f"{prefix}_subject",
+        "chapter": f"{prefix}_chapter",
+        "sequence": f"{prefix}_sequence",
+        "session": f"{prefix}_session",
+        "label": label,
+    }
+
+
+DESIGNER_CATALOGUE = _catalogue_context("catalogue", "Mes contenus")
+TEACHER_CATALOGUE = _catalogue_context("teacher_catalogue", "Catalogue enseignant")
+
+
+def _content_trail(subject, chapter=None, sequence=None, session=None, catalogue=DESIGNER_CATALOGUE):
     """Fil d'Ariane des contenus, construit depuis la donnée."""
     trail = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
-        {"label": "Mes contenus", "url": reverse("catalogue_index")},
-        {
-            "label": subject.name,
-            "url": reverse("catalogue_subject", args=[subject.id]),
-        },
+        {"label": catalogue["label"], "url": reverse(catalogue["index"])},
+        {"label": subject.name, "url": reverse(catalogue["subject"], args=[subject.id])},
     ]
     if chapter is None:
         trail[-1]["url"] = None
@@ -27,7 +40,7 @@ def _content_trail(subject, chapter=None, sequence=None, session=None):
 
     trail.append({
         "label": chapter.name,
-        "url": reverse("catalogue_chapter", args=[subject.id, chapter.id]),
+        "url": reverse(catalogue["chapter"], args=[subject.id, chapter.id]),
     })
     if sequence is None:
         trail[-1]["url"] = None
@@ -36,7 +49,7 @@ def _content_trail(subject, chapter=None, sequence=None, session=None):
     trail.append({
         "label": sequence.name,
         "url": reverse(
-            "catalogue_sequence",
+            catalogue["sequence"],
             args=[subject.id, chapter.id, sequence.id],
         ),
     })
@@ -47,7 +60,7 @@ def _content_trail(subject, chapter=None, sequence=None, session=None):
     trail.append({
         "label": session.name,
         "url": reverse(
-            "catalogue_session",
+            catalogue["session"],
             args=[subject.id, chapter.id, sequence.id, session.id],
         ),
     })
@@ -55,7 +68,7 @@ def _content_trail(subject, chapter=None, sequence=None, session=None):
     return trail
 
 
-def _contents_index(request, sequence_scope=None):
+def _contents_index(request, sequence_scope=None, catalogue=DESIGNER_CATALOGUE):
     """Liste les matières qui portent du contenu."""
     subjects = Matiere.objects.filter(chapters__isnull=False)
     if sequence_scope is not None:
@@ -64,16 +77,16 @@ def _contents_index(request, sequence_scope=None):
 
     breadcrumbs = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
-        {"label": "Mes contenus", "url": None},
+        {"label": catalogue["label"], "url": None},
     ]
     return render(
         request,
         "pedagogy/contents_index.html",
-        {"subjects": subjects, "breadcrumbs": breadcrumbs},
+        {"subjects": subjects, "breadcrumbs": breadcrumbs, "catalogue": catalogue},
     )
 
 
-def _subject_detail(request, subject_id, sequence_scope=None):
+def _subject_detail(request, subject_id, sequence_scope=None, catalogue=DESIGNER_CATALOGUE):
     """
     Display the chapters (modules) of a specific subject.
     """
@@ -85,13 +98,14 @@ def _subject_detail(request, subject_id, sequence_scope=None):
     context = {
         'subject': subject,
         'chapters': chapters,
-        'breadcrumbs': _content_trail(subject),
+        'breadcrumbs': _content_trail(subject, catalogue=catalogue),
+        'catalogue': catalogue,
     }
 
     return render(request, 'pedagogy/subject_detail.html', context)
 
 
-def _chapter_detail(request, subject_id, chapter_id, sequence_scope=None):
+def _chapter_detail(request, subject_id, chapter_id, sequence_scope=None, catalogue=DESIGNER_CATALOGUE):
     """
     Display the sequences of a specific chapter.
 
@@ -106,13 +120,14 @@ def _chapter_detail(request, subject_id, chapter_id, sequence_scope=None):
     context = {
         'chapter': chapter,
         'sequences': sequences,
-        'breadcrumbs': _content_trail(chapter.matiere, chapter),
+        'breadcrumbs': _content_trail(chapter.matiere, chapter, catalogue=catalogue),
+        'catalogue': catalogue,
     }
 
     return render(request, 'pedagogy/chapter_detail.html', context)
 
 
-def _sequence_detail(request, subject_id, chapter_id, sequence_id, sequence_scope=None):
+def _sequence_detail(request, subject_id, chapter_id, sequence_id, sequence_scope=None, catalogue=DESIGNER_CATALOGUE):
     """
     Display the sessions of a specific sequence.
 
@@ -136,13 +151,15 @@ def _sequence_detail(request, subject_id, chapter_id, sequence_id, sequence_scop
             sequence.chapter.matiere,
             sequence.chapter,
             sequence,
+            catalogue=catalogue,
         ),
+        'catalogue': catalogue,
     }
 
     return render(request, 'pedagogy/sequence_detail.html', context)
 
 
-def _session_detail(request, subject_id, chapter_id, sequence_id, session_id, sequence_scope=None):
+def _session_detail(request, subject_id, chapter_id, sequence_id, session_id, sequence_scope=None, catalogue=DESIGNER_CATALOGUE):
     """
     Display the activities of a specific session.
 
@@ -168,7 +185,9 @@ def _session_detail(request, subject_id, chapter_id, sequence_id, session_id, se
             session.sequence.chapter,
             session.sequence,
             session,
+            catalogue=catalogue,
         ),
+        'catalogue': catalogue,
     }
 
     return render(request, 'pedagogy/session_detail.html', context)

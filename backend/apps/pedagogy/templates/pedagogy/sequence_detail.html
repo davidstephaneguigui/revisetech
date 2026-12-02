@@ -11,12 +11,7 @@
 
         <div class="d-grid gap-2">
             {% for session in sessions %}
-                <a href="{% url 'catalogue_session'
-                           sequence.chapter.matiere.id
-                           sequence.chapter.id
-                           sequence.id
-                           session.id %}"
-                   class="text-decoration-none">
+                <a href="{% url catalogue.session sequence.chapter.matiere.id sequence.chapter.id sequence.id session.id %}" class="text-decoration-none">
                     <div class="card py-3 px-3 shadow-sm border-0" 
                          style="border-left: 6px solid {{ sequence.chapter.matiere.color_hex }}; border-radius: 12px; background-color: white;">
                         <span class="text-dark">{{ session.name }}</span>

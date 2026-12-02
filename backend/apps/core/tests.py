@@ -100,6 +100,79 @@ class SpaceHomeTests(RevisetechTestCase):
         )
 
 
+class MenuTests(RevisetechTestCase):
+    """Le déroulant mène aux espaces, pas aux pages de travail."""
+
+    def menu(self, user, page):
+        self.login(user)
+        html = self.client.get(reverse(page)).content.decode()
+        return html.split('id="dashboardMenu"', 1)[1].split("</nav>", 1)[0]
+
+    def test_a_designer_sees_three_spaces_and_no_catalogue(self):
+        menu = self.menu(self.designer, "designer_dashboard")
+        for name in ("student_home", "teacher_dashboard", "designer_dashboard"):
+            self.assertIn(f'href="{reverse(name)}"', menu)
+        self.assertNotIn(f'href="{reverse("regulator_dashboard")}"', menu)
+        self.assertNotIn(f'href="{reverse("admin:index")}"', menu)
+        self.assertNotIn(f'href="{reverse("catalogue_index")}"', menu)
+        self.assertNotIn(f'href="{reverse("teacher_catalogue_index")}"', menu)
+
+    def test_a_teacher_sees_two_spaces(self):
+        menu = self.menu(self.teacher, "teacher_dashboard")
+        self.assertIn(f'href="{reverse("student_home")}"', menu)
+        self.assertIn(f'href="{reverse("teacher_dashboard")}"', menu)
+        self.assertNotIn(f'href="{reverse("designer_dashboard")}"', menu)
+
+    def test_a_regulator_sees_four_spaces(self):
+        menu = self.menu(self.regulator2, "regulator_dashboard")
+        for name in ("student_home", "teacher_dashboard", "designer_dashboard", "regulator_dashboard"):
+            self.assertIn(f'href="{reverse(name)}"', menu)
+        self.assertNotIn(f'href="{reverse("admin:index")}"', menu)
+
+    def test_a_student_gets_no_space_entries(self):
+        menu = self.menu(self.student, "join_class")
+        self.assertNotIn("Espace élève", menu)
+        self.assertNotIn("Espace enseignant", menu)
+        self.assertIn(f'href="{reverse("student_home")}"', menu)
+
+    def test_an_administrator_sees_five_spaces(self):
+        self.admin.is_staff = True
+        self.admin.save()
+        menu = self.menu(self.admin, "dashboard_home")
+        for name in ("student_home", "teacher_dashboard", "designer_dashboard", "regulator_dashboard", "admin:index"):
+            self.assertIn(f'href="{reverse(name)}"', menu)
+
+    def test_the_home_entry_follows_the_highest_role(self):
+        expected = {
+            "admin": ("dashboard_home", "admin:index"),
+            "regulator2": ("regulator_dashboard", "regulator_dashboard"),
+            "designer": ("designer_dashboard", "designer_dashboard"),
+            "teacher": ("teacher_dashboard", "teacher_dashboard"),
+            "student": ("join_class", "student_home"),
+        }
+        for attribute, (page, name) in expected.items():
+            with self.subTest(account=attribute):
+                menu = self.menu(getattr(self, attribute), page)
+                first_href = menu.split('href="', 1)[1].split('"', 1)[0]
+                self.assertEqual(first_href, reverse(name))
+
+    def test_the_active_space_is_highlighted(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("designer_dashboard"))
+        html = response.content.decode()
+        self.assertEqual(html.count("text-primary fw-bold d-block"), 1)
+        self.assertIn(
+            f'href="{reverse("designer_dashboard")}" class="text-primary fw-bold d-block',
+            html,
+        )
+
+    def test_the_cartouche_names_the_account_and_its_role(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("designer_dashboard"))
+        self.assertContains(response, '<div class="fw-semibold text-break">design</div>')
+        self.assertContains(response, '<div class="small text-muted">Concepteur</div>')
+
+
 class GlobalStatisticsTests(RevisetechTestCase):
     def test_regulator_sees_the_statistics(self):
         _, _, quiz = self.make_published_quiz()

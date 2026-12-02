@@ -48,7 +48,8 @@
                                 >
                                     <ul class="list-unstyled d-flex flex-column gap-2 mb-0 py-3">
                                         <li>
-                                            <a href="{% url 'dashboard_home' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
+                                            {% user_space user as space %}
+                                            <a href="{% url space %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
                                                 Accueil
                                             </a>
                                         </li>
@@ -57,56 +58,56 @@
                                             {% with teacher=user|has_group:"Enseignant" designer=user|has_group:"Concepteur" regulator=user|has_group:"Régulateur" administrator=user|has_group:"Administrateur" %}
                                                 {% if teacher or designer or regulator or administrator or user.is_superuser %}
                                                     <li>
-                                                        <a href="{% url 'student_home' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
+                                                        <a href="{% url 'student_home' %}" class="{% if request.path|startswith:'/eleve/' %}text-primary fw-bold{% else %}text-body{% endif %} d-block px-4 py-2 text-decoration-none border-bottom">
                                                             Espace élève
+                                                        </a>
+                                                    </li>
+                                                {% endif %}
+
+                                                {% if teacher %}
+                                                    <li>
+                                                        <a href="{% url 'teacher_dashboard' %}" class="{% if request.path|startswith:'/teacher/' %}text-primary fw-bold{% else %}text-body{% endif %} d-block px-4 py-2 text-decoration-none border-bottom">
+                                                            Espace enseignant
                                                         </a>
                                                     </li>
                                                 {% endif %}
 
                                                 {% if designer or regulator or administrator or user.is_superuser %}
                                                     <li>
-                                                        <a href="{% url 'designer_dashboard' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
-                                                            Mon Atelier
-                                                        </a>
-                                                    </li>
-                                                    <li>
-                                                        <a href="{% url 'catalogue_index' %}"
-                                                           class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
-                                                            Mes contenus
-                                                        </a>
-                                                    </li>
-
-                                                {% endif %}
-
-                                                {% if teacher %}
-                                                    <li>
-                                                        <a href="{% url 'teacher_catalogue_index' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
-                                                            Catalogue enseignant
+                                                        <a href="{% url 'designer_dashboard' %}" class="{% if request.path|startswith:'/designer/' %}text-primary fw-bold{% else %}text-body{% endif %} d-block px-4 py-2 text-decoration-none border-bottom">
+                                                            Espace concepteur
                                                         </a>
                                                     </li>
                                                 {% endif %}
 
                                                 {% if regulator or administrator or user.is_superuser %}
                                                     <li>
-                                                        <a href="{% url 'regulator_dashboard' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
+                                                        <a href="{% url 'regulator_dashboard' %}" class="{% if request.path|startswith:'/regulation/' %}text-primary fw-bold{% else %}text-body{% endif %} d-block px-4 py-2 text-decoration-none border-bottom">
                                                             Espace régulateur
-                                                        </a>
-                                                    </li>
-                                                    <li>
-                                                        <a href="{% url 'regulator_publishing_dashboard' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
-                                                            Publication
                                                         </a>
                                                     </li>
                                                 {% endif %}
 
                                                 {% if user.is_staff %}
                                                     <li>
-                                                        <a href="{% url 'admin:index' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
-                                                            Administration
+                                                        <a href="{% url 'admin:index' %}" class="{% if request.path|startswith:'/admin/' %}text-primary fw-bold{% else %}text-body{% endif %} d-block px-4 py-2 text-decoration-none border-bottom">
+                                                            Espace administrateur
                                                         </a>
                                                     </li>
                                                 {% endif %}
                                             {% endwith %}
+                                        {% endif %}
+
+                                        {% if user.is_authenticated %}
+                                            {% get_unread_suggestions_count user as unread_count %}
+                                            <li>
+                                                <a href="{% url 'suggestion_list' %}" class="d-flex justify-content-between align-items-center gap-2 px-4 py-2 text-body text-decoration-none border-bottom">
+                                                    Notifications
+                                                    {% if unread_count %}
+                                                        <span class="badge rounded-pill bg-danger">{{ unread_count }}</span>
+                                                    {% endif %}
+                                                </a>
+                                            </li>
                                         {% endif %}
 
                                         <li class="d-flex justify-content-between align-items-center gap-2 px-4 py-2 border-bottom">
@@ -136,25 +137,13 @@
                                                     EN
                                                 </button>
                                             </form>
-                                        </li>
-
-                                        {% if user.is_authenticated %}
-                                            {% get_unread_suggestions_count user as unread_count %}
-                                            <li>
-                                                <a href="{% url 'suggestion_list' %}" class="d-flex justify-content-between align-items-center gap-2 px-4 py-2 text-body text-decoration-none border-bottom">
-                                                    Notifications
-                                                    {% if unread_count %}
-                                                        <span class="badge rounded-pill bg-danger">{{ unread_count }}</span>
-                                                    {% endif %}
-                                                </a>
-                                            </li>
-                                        {% endif %}
+                                        </li>                                        
 
                                         <li>
                                             <a href="{% url 'help_page' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
                                                 {% trans "Aide" %}
                                             </a>
-                                        </li>
+                                        </li>                                        
 
                                         {% if user.is_authenticated %}
                                             <li>
@@ -172,7 +161,10 @@
                         </div>
 
                         {% if user.is_authenticated %}
-                            <span class="fw-semibold text-break text-end">{{ user.username }}</span>
+                            <div class="text-end lh-sm">
+                                <div class="fw-semibold text-break">{{ user.username }}</div>
+                                <div class="small text-muted">{% user_role user %}</div>
+                            </div>
                         {% endif %}
                     </div>
                 </div>

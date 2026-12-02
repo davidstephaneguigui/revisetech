@@ -422,32 +422,6 @@ class ContentsPagesTests(RevisetechTestCase):
         )
         self.assertIsNone(urls[5])
 
-    def test_menu_offers_the_catalogue_to_a_designer(self):
-        self.login(self.designer)
-        response = self.client.get(reverse("dashboard_home"))
-        self.assertContains(response, reverse("catalogue_index"))
-
-    def test_menu_hides_the_catalogue_from_a_teacher(self):
-        self.login(self.teacher)
-        response = self.client.get(reverse("dashboard_home"))
-        self.assertNotContains(response, reverse("catalogue_index"))
-
-    def test_menu_offers_the_teacher_catalogue_to_a_teacher(self):
-        self.login(self.teacher)
-        response = self.client.get(reverse("dashboard_home"))
-        self.assertContains(response, reverse("teacher_catalogue_index"))
-
-    def test_menu_offers_both_catalogues_to_a_designer(self):
-        self.login(self.designer)
-        response = self.client.get(reverse("dashboard_home"))
-        self.assertContains(response, reverse("catalogue_index"))
-        self.assertContains(response, reverse("teacher_catalogue_index"))
-
-    def test_menu_hides_the_teacher_catalogue_from_a_student(self):
-        self.login(self.student)
-        response = self.client.get(reverse("help_page"))
-        self.assertNotContains(response, reverse("teacher_catalogue_index"))
-
     def test_the_designer_index_keeps_its_title(self):
         self.login(self.designer)
         response = self.client.get(reverse("catalogue_index"))

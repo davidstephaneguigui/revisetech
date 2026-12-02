@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
+from apps.accounts.decorators import primary_role
 from apps.learning.models import Result
 from apps.pedagogy.models import Chapter, Sequence
 
@@ -13,18 +14,17 @@ def dashboard_home(request):
     Affiche la page d'accueil et calcule les statistiques selon le rôle.
     """
     user = request.user
-    context = {}
+    role = primary_role(user)
+    context = {'role': role}
 
     # 1. Régulateur
-    if user.groups.filter(name='Régulateur').exists():
-        context['role'] = 'Régulateur'
+    if role == 'Régulateur':
         context['pending_intentions'] = Sequence.objects.filter(status='EN_COURS').count()
         context['pending_contents'] = Sequence.objects.filter(status='SOUMISE').count()
         context['published'] = Sequence.objects.filter(status='VALIDEE').count()
 
     # 2. Concepteur
-    elif user.groups.filter(name='Concepteur').exists():
-        context['role'] = 'Concepteur'
+    elif role == 'Concepteur':
         # Les quatre anciennes catégories se replient sur les quatre états :
         # les compteurs seront redéfinis au lot 4.
         context['intentions_count'] = Sequence.objects.filter(creator=user, status='EN_COURS').count()
@@ -33,11 +33,10 @@ def dashboard_home(request):
         context['published_count'] = Sequence.objects.filter(creator=user, status='VALIDEE').count()
 
     # 3. Enseignant
-    elif user.groups.filter(name='Enseignant').exists():
-        context['role'] = 'Enseignant'
+    elif role == 'Enseignant':
         from apps.classroom.models import Classe
         from apps.learning.models import Result
-        
+
         classes = Classe.objects.filter(main_teacher=user)
         context['classes_count'] = classes.count()
         context['students_count'] = sum(c.students.count() for c in classes)
@@ -45,12 +44,8 @@ def dashboard_home(request):
         context['results_count'] = Result.objects.filter(student__student_classes__in=classes).distinct().count()
 
     # 4. Élève
-    elif user.groups.filter(name='Élève').exists():
+    elif role == 'Élève':
         return redirect('student_home')
-
-    # 5. Admin / Autres
-    else:
-        context['role'] = 'Administrateur'
 
     return render(request, 'core/dashboard_home.html', context)
 

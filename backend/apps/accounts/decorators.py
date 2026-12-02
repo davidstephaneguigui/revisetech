@@ -23,6 +23,34 @@ def get_user_roles(user):
         return set()
     return set(user.groups.values_list('name', flat=True))
 
+# Du plus large au plus étroit : le compte lit son rôle le plus haut.
+ROLE_PRIORITY = ('Administrateur', 'Régulateur', 'Concepteur', 'Enseignant', 'Élève')
+
+PRIMARY_SPACES = {
+    'Administrateur': 'admin:index',
+    'Régulateur': 'regulator_dashboard',
+    'Concepteur': 'designer_dashboard',
+    'Enseignant': 'teacher_dashboard',
+    'Élève': 'student_home',
+}
+
+
+def primary_role(user):
+    """Libellé du rôle le plus haut porté par le compte."""
+    if not user.is_authenticated:
+        return ''
+    roles = get_user_roles(user)
+    for role in ROLE_PRIORITY:
+        if role in roles:
+            return role
+    return 'Administrateur'
+
+
+def primary_space(user):
+    """Nom d'URL de l'espace principal du compte."""
+    return PRIMARY_SPACES.get(primary_role(user), 'dashboard_home')
+
+
 def can_enroll_as_student(user):
     """Return whether the account can be enrolled in a class as a student."""
     return (

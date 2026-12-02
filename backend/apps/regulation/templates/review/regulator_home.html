@@ -4,6 +4,12 @@
 {% block title %}Espace Régulateur - Revisetech{% endblock %}
 
 {% block content %}
+    <div class="d-flex justify-content-end mb-3">
+        <a href="{% url 'regulator_publishing_dashboard' %}" class="btn btn-outline-primary rounded-pill px-3">
+            Publication
+        </a>
+    </div>
+
     <!-- Les Onglets des Chapitres -->
     <ul class="nav nav-tabs mb-4" id="regulatorChaptersTab" role="tablist">
         {% for tab in chapter_tabs %}

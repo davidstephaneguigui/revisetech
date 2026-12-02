@@ -71,6 +71,35 @@ class DashboardHomeTests(RevisetechTestCase):
         response = self.client.get(reverse("dashboard_home"))
         self.assertContains(response, reverse("student_home"))
 
+
+class SpaceHomeTests(RevisetechTestCase):
+    """Chaque accueil d'espace ouvre les pages de son espace."""
+
+    def test_the_designer_home_opens_the_catalogue(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("designer_dashboard"))
+        self.assertContains(
+            response,
+            f'href="{reverse("catalogue_index")}" class="btn btn-outline-primary rounded-pill px-3"',
+        )
+
+    def test_the_teacher_home_opens_the_teacher_catalogue(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher_dashboard"))
+        self.assertContains(
+            response,
+            f'href="{reverse("teacher_catalogue_index")}" class="btn btn-outline-primary rounded-pill px-3"',
+        )
+
+    def test_the_regulator_home_opens_publication(self):
+        self.login(self.regulator2)
+        response = self.client.get(reverse("regulator_dashboard"))
+        self.assertContains(
+            response,
+            f'href="{reverse("regulator_publishing_dashboard")}" class="btn btn-outline-primary rounded-pill px-3"',
+        )
+
+
 class GlobalStatisticsTests(RevisetechTestCase):
     def test_regulator_sees_the_statistics(self):
         _, _, quiz = self.make_published_quiz()

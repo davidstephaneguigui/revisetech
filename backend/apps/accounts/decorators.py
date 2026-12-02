@@ -34,6 +34,15 @@ PRIMARY_SPACES = {
     'Élève': 'student_space_home',
 }
 
+# Préfixes d'URL : l'espace courant se lit dans l'adresse de la page.
+SPACE_PREFIXES = (
+    ('/designer/', 'Concepteur'),
+    ('/teacher/', 'Enseignant'),
+    ('/eleve/', 'Élève'),
+    ('/regulation/', 'Régulateur'),
+    ('/admin/', 'Administrateur'),
+)
+
 
 def primary_role(user):
     """Libellé du rôle le plus haut porté par le compte."""
@@ -46,9 +55,22 @@ def primary_role(user):
     return 'Administrateur'
 
 
+def home_url_name(space):
+    """Nom d'URL de l'accueil d'un espace."""
+    return PRIMARY_SPACES.get(space, 'dashboard_home')
+
+
 def primary_space(user):
     """Nom d'URL de l'espace principal du compte."""
-    return PRIMARY_SPACES.get(primary_role(user), 'dashboard_home')
+    return home_url_name(primary_role(user))
+
+
+def space_from_path(path):
+    """Espace dont l'URL porte le préfixe, ou None hors des espaces."""
+    for prefix, space in SPACE_PREFIXES:
+        if path.startswith(prefix):
+            return space
+    return None
 
 
 def can_enroll_as_student(user):
@@ -58,6 +80,7 @@ def can_enroll_as_student(user):
         and not user.is_staff
         and 'Enseignant' not in get_user_roles(user)
     )
+
 
 def role_required(allowed_roles):
     """

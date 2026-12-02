@@ -1,6 +1,7 @@
 from django import template
+from django.urls import reverse
 
-from apps.accounts.decorators import primary_role, primary_space
+from apps.accounts.decorators import home_url_name, primary_role, space_from_path
 from apps.classroom.models import Suggestion
 
 register = template.Library()
@@ -30,12 +31,12 @@ def user_role(user):
 
 
 @register.simple_tag
-def user_space(user):
-    """Nom d'URL de l'espace principal, pour l'Accueil du menu."""
-    return primary_space(user)
+def current_space(user, path):
+    """Espace de la page courante, à défaut l'espace principal du compte."""
+    return space_from_path(path) or primary_role(user)
 
 
-@register.filter(name='startswith')
-def startswith(value, prefix):
-    """Vrai si la valeur commence par le préfixe, pour l'espace actif."""
-    return value.startswith(prefix)
+@register.simple_tag
+def space_home_url(user, path):
+    """URL de l'accueil de l'espace courant, pour le bandeau et l'Accueil."""
+    return reverse(home_url_name(current_space(user, path)))

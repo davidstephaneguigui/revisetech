@@ -37,7 +37,7 @@
                                 <span aria-hidden="true">☰</span>
                             </button>
 
-                            <a href="{% url 'dashboard_home' %}" class="fs-4 fw-bold text-decoration-none" style="color: #6a1b9a;">
+                            <a href="{% space_home_url user request.path %}" class="fs-4 fw-bold text-decoration-none" style="color: #6a1b9a;">
                                 Revisetech
                             </a>
                             <div id="dashboardMenu" class="collapse position-absolute top-100 start-0 mt-2" style="width: 19rem; max-width: calc(100vw - 3rem);">
@@ -46,10 +46,10 @@
                                     style="max-height: calc(100dvh - 5rem);"
                                     aria-label="Navigation principale"
                                 >
+                                    {% current_space user request.path as current %}
                                     <ul class="list-unstyled d-flex flex-column gap-2 mb-0 py-3">
                                         <li>
-                                            {% user_space user as space %}
-                                            <a href="{% url space %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
+                                            <a href="{% space_home_url user request.path %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
                                                 Accueil
                                             </a>
                                         </li>
@@ -57,43 +57,53 @@
                                         {% if user.is_authenticated %}
                                             {% with teacher=user|has_group:"Enseignant" designer=user|has_group:"Concepteur" regulator=user|has_group:"Régulateur" administrator=user|has_group:"Administrateur" %}
                                                 {% if teacher or designer or regulator or administrator or user.is_superuser %}
-                                                    <li>
-                                                        <a href="{% url 'student_home' %}" class="{% if request.path|startswith:'/eleve/' %}text-primary fw-bold{% else %}text-body{% endif %} d-block px-4 py-2 text-decoration-none border-bottom">
-                                                            Espace élève
-                                                        </a>
-                                                    </li>
+                                                    {% if current != 'Élève' %}
+                                                        <li>
+                                                            <a href="{% url 'student_space_home' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
+                                                                Espace élève
+                                                            </a>
+                                                        </li>
+                                                    {% endif %}
                                                 {% endif %}
 
                                                 {% if teacher %}
-                                                    <li>
-                                                        <a href="{% url 'teacher_dashboard' %}" class="{% if request.path|startswith:'/teacher/' %}text-primary fw-bold{% else %}text-body{% endif %} d-block px-4 py-2 text-decoration-none border-bottom">
-                                                            Espace enseignant
-                                                        </a>
-                                                    </li>
+                                                    {% if current != 'Enseignant' %}
+                                                        <li>
+                                                            <a href="{% url 'teacher_space_home' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
+                                                                Espace enseignant
+                                                            </a>
+                                                        </li>
+                                                    {% endif %}
                                                 {% endif %}
 
                                                 {% if designer or regulator or administrator or user.is_superuser %}
-                                                    <li>
-                                                        <a href="{% url 'designer_dashboard' %}" class="{% if request.path|startswith:'/designer/' %}text-primary fw-bold{% else %}text-body{% endif %} d-block px-4 py-2 text-decoration-none border-bottom">
-                                                            Espace concepteur
-                                                        </a>
-                                                    </li>
+                                                    {% if current != 'Concepteur' %}
+                                                        <li>
+                                                            <a href="{% url 'designer_space_home' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
+                                                                Espace concepteur
+                                                            </a>
+                                                        </li>
+                                                    {% endif %}
                                                 {% endif %}
 
                                                 {% if regulator or administrator or user.is_superuser %}
-                                                    <li>
-                                                        <a href="{% url 'regulator_dashboard' %}" class="{% if request.path|startswith:'/regulation/' %}text-primary fw-bold{% else %}text-body{% endif %} d-block px-4 py-2 text-decoration-none border-bottom">
-                                                            Espace régulateur
-                                                        </a>
-                                                    </li>
+                                                    {% if current != 'Régulateur' %}
+                                                        <li>
+                                                            <a href="{% url 'regulator_space_home' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
+                                                                Espace régulateur
+                                                            </a>
+                                                        </li>
+                                                    {% endif %}
                                                 {% endif %}
 
                                                 {% if user.is_staff %}
-                                                    <li>
-                                                        <a href="{% url 'admin:index' %}" class="{% if request.path|startswith:'/admin/' %}text-primary fw-bold{% else %}text-body{% endif %} d-block px-4 py-2 text-decoration-none border-bottom">
-                                                            Espace administrateur
-                                                        </a>
-                                                    </li>
+                                                    {% if current != 'Administrateur' %}
+                                                        <li>
+                                                            <a href="{% url 'admin:index' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
+                                                                Espace administrateur
+                                                            </a>
+                                                        </li>
+                                                    {% endif %}
                                                 {% endif %}
                                             {% endwith %}
                                         {% endif %}

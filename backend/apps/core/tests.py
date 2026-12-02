@@ -144,55 +144,60 @@ class MenuTests(RevisetechTestCase):
         html = self.client.get(reverse(page)).content.decode()
         return html.split('id="dashboardMenu"', 1)[1].split("</nav>", 1)[0]
 
-    def test_a_designer_sees_the_other_spaces_and_no_catalogue(self):
+    def test_a_designer_sees_his_three_spaces(self):
         menu = self.menu(self.designer, "designer_dashboard")
-        self.assertIn("Espace élève", menu)
-        self.assertIn("Espace enseignant", menu)
-        self.assertNotIn("Espace concepteur", menu)
+        for name in ("student_space_home", "teacher_space_home", "designer_space_home"):
+            self.assertIn(f'href="{reverse(name)}"', menu)
         self.assertNotIn("Espace régulateur", menu)
         self.assertNotIn("Espace administrateur", menu)
+        self.assertNotIn(f'href="{reverse("designer_dashboard")}"', menu)
         self.assertNotIn(f'href="{reverse("catalogue_index")}"', menu)
         self.assertNotIn(f'href="{reverse("teacher_catalogue_index")}"', menu)
 
-    def test_a_teacher_sees_the_student_space_only(self):
+    def test_a_teacher_sees_his_two_spaces(self):
         menu = self.menu(self.teacher, "teacher_dashboard")
-        self.assertIn("Espace élève", menu)
-        self.assertNotIn("Espace enseignant", menu)
+        for name in ("student_space_home", "teacher_space_home"):
+            self.assertIn(f'href="{reverse(name)}"', menu)
         self.assertNotIn("Espace concepteur", menu)
+        self.assertNotIn(f'href="{reverse("teacher_dashboard")}"', menu)
 
-    def test_a_regulator_sees_three_other_spaces(self):
+    def test_a_regulator_sees_his_four_spaces(self):
         menu = self.menu(self.regulator2, "regulator_dashboard")
-        for label in ("Espace élève", "Espace enseignant", "Espace concepteur"):
-            self.assertIn(label, menu)
-        self.assertNotIn("Espace régulateur", menu)
+        for name in ("student_space_home", "teacher_space_home", "designer_space_home", "regulator_space_home"):
+            self.assertIn(f'href="{reverse(name)}"', menu)
         self.assertNotIn("Espace administrateur", menu)
 
     def test_a_student_gets_no_space_entries(self):
         menu = self.menu(self.student, "join_class")
         self.assertNotIn("Espace élève", menu)
         self.assertNotIn("Espace enseignant", menu)
-        self.assertIn(f'href="{reverse("student_space_home")}"', menu)
+        self.assertIn("Notifications", menu)
 
-    def test_an_administrator_sees_the_four_other_spaces(self):
+    def test_an_administrator_sees_five_spaces(self):
         self.admin.is_staff = True
         self.admin.save()
         menu = self.menu(self.admin, "designer_space_home")
-        for label in ("Espace élève", "Espace enseignant", "Espace régulateur", "Espace administrateur"):
-            self.assertIn(label, menu)
-        self.assertNotIn("Espace concepteur", menu)
+        for name in ("student_space_home", "teacher_space_home", "designer_space_home", "regulator_space_home", "admin:index"):
+            self.assertIn(f'href="{reverse(name)}"', menu)
 
-    def test_the_home_entry_follows_the_current_space(self):
-        cases = (
-            (self.designer, "designer_dashboard", "designer_space_home"),
-            (self.designer, "teacher_space_home", "teacher_space_home"),
-            (self.admin, "teacher_space_home", "teacher_space_home"),
-            (self.student, "join_class", "student_space_home"),
+    def test_the_menu_keeps_no_home_entry(self):
+        for user, page in ((self.designer, "designer_space_home"), (self.teacher, "teacher_space_home")):
+            with self.subTest(account=user.username):
+                self.assertNotIn("Accueil", self.menu(user, page))
+
+    def test_the_current_space_is_highlighted(self):
+        menu = self.menu(self.designer, "designer_dashboard")
+        self.assertEqual(menu.count("text-primary fw-bold"), 1)
+        self.assertIn(
+            f'href="{reverse("designer_space_home")}" class="text-primary fw-bold',
+            menu,
         )
-        for user, page, name in cases:
-            with self.subTest(page=page, account=user.username):
-                menu = self.menu(user, page)
-                first_href = menu.split('href="', 1)[1].split('"', 1)[0]
-                self.assertEqual(first_href, reverse(name))
+        menu = self.menu(self.designer, "teacher_space_home")
+        self.assertEqual(menu.count("text-primary fw-bold"), 1)
+        self.assertIn(
+            f'href="{reverse("teacher_space_home")}" class="text-primary fw-bold',
+            menu,
+        )
 
     def test_the_banner_follows_the_current_space(self):
         self.login(self.designer)

@@ -19,7 +19,7 @@ def suggestion_list(request):
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Préparations', 'url': reverse('teacher_preparations')},
+        {'label': 'Mes Préparations', 'url': reverse('teacher_contents')},
         {'label': 'Suggestions', 'url': None}
     ]
     

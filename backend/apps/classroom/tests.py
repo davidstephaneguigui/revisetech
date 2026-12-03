@@ -254,6 +254,12 @@ class ClassTests(RevisetechTestCase):
                     reverse(new_name, args=[self.classe.id]),
                 )
 
+    def test_old_preparations_url_redirects_to_contents(self):
+        self.login(self.teacher)
+        response = self.client.get("/teacher/preparations/")
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(response["Location"], reverse("teacher_contents"))
+
 
 class SessionPreparationTests(RevisetechTestCase):
     def setUp(self):

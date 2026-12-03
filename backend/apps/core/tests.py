@@ -127,7 +127,7 @@ class SpaceHomeTests(RevisetechTestCase):
 
     def test_the_teacher_catalogue_is_offered_from_preparations(self):
         self.login(self.teacher)
-        response = self.client.get(reverse("teacher_preparations"))
+        response = self.client.get(reverse("teacher_contents"))
         self.assertContains(
             response,
             f'href="{reverse("teacher_catalogue_index")}"',

@@ -37,5 +37,6 @@ urlpatterns = [
     path('class/<int:class_id>/sequence/<int:sequence_id>/session/<int:session_id>/move/<str:direction>/', views.move_session, name='move_session'),
     path('activity/<int:activity_id>/import/', views.import_global_activity, name='import_global_activity'),
     path('class/<int:class_id>/session/<int:session_id>/add-existing/', views.add_existing_activity, name='add_existing_activity'),
-    path('teacher/preparations/', views.teacher_preparations, name='teacher_preparations'),
+    path('teacher/contents/', views.teacher_preparations, name='teacher_contents'),
+    path('teacher/preparations/', RedirectView.as_view(pattern_name='teacher_contents', permanent=True), name='teacher_contents_legacy'),
 ]

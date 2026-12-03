@@ -9,7 +9,7 @@ from apps.testing import RevisetechTestCase, make_user
 
 # Tableau de bord de chaque espace, et rôle minimum pour y entrer
 SPACES = {
-        "teacher_dashboard": "teacher",
+        "teacher_classes": "teacher",
         "designer_dashboard": "designer",
         "regulator_dashboard": "regulator2",       
         "regulator_publishing_dashboard": "regulator",

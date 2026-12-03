@@ -45,7 +45,7 @@ def prepare_session(request, class_id, session_id):
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': reverse('teacher_dashboard')},
+        {'label': 'Mes Classes', 'url': reverse('teacher_classes')},
         {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])},
         {'label': session.sequence.name, 'url': reverse('class_sequence_detail', args=[classe.id, session.sequence.id])},
         {'label': session.name, 'url': None}

@@ -25,11 +25,11 @@ def teacher_dashboard(request):
             classe = form.save(commit=False)
             classe.main_teacher = request.user
             classe.save()
-            return redirect('teacher_dashboard')
+            return redirect('teacher_classes')
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Espace Enseignant', 'url': None}
+        {'label': 'Mes Classes', 'url': None}
     ]
 
     context = {

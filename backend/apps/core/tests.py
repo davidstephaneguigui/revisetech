@@ -56,7 +56,7 @@ class DashboardHomeTests(RevisetechTestCase):
     def test_teacher_home_offers_classes_and_results(self):
         self.login(self.teacher)
         response = self.client.get(reverse("teacher_space_home"))
-        self.assertContains(response, f'href="{reverse("teacher_dashboard")}"')
+        self.assertContains(response, f'href="{reverse("teacher_classes")}"')
         self.assertContains(response, f'href="{reverse("teacher_results")}"')
 
     def test_help_page_adapts_to_the_role(self):
@@ -125,13 +125,15 @@ class SpaceHomeTests(RevisetechTestCase):
             f'href="{reverse("catalogue_index")}" class="btn btn-outline-primary rounded-pill px-3"',
         )
 
-    def test_the_teacher_home_opens_the_teacher_catalogue(self):
+    def test_the_teacher_catalogue_is_offered_from_preparations(self):
         self.login(self.teacher)
-        response = self.client.get(reverse("teacher_dashboard"))
+        response = self.client.get(reverse("teacher_preparations"))
         self.assertContains(
             response,
-            f'href="{reverse("teacher_catalogue_index")}" class="btn btn-outline-primary rounded-pill px-3"',
+            f'href="{reverse("teacher_catalogue_index")}"',
         )
+        response = self.client.get(reverse("teacher_classes"))
+        self.assertNotContains(response, reverse("teacher_catalogue_index"))
 
     def test_the_regulator_home_opens_publication(self):
         self.login(self.regulator2)
@@ -161,11 +163,11 @@ class MenuTests(RevisetechTestCase):
         self.assertNotIn(f'href="{reverse("teacher_catalogue_index")}"', menu)
 
     def test_a_teacher_sees_his_two_spaces(self):
-        menu = self.menu(self.teacher, "teacher_dashboard")
+        menu = self.menu(self.teacher, "teacher_classes")
         for name in ("student_space_home", "teacher_space_home"):
             self.assertIn(f'href="{reverse(name)}"', menu)
         self.assertNotIn("Espace concepteur", menu)
-        self.assertNotIn(f'href="{reverse("teacher_dashboard")}"', menu)
+        self.assertNotIn(f'href="{reverse("teacher_classes")}"', menu)
 
     def test_a_regulator_sees_his_four_spaces(self):
         menu = self.menu(self.regulator2, "regulator_dashboard")

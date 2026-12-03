@@ -6,7 +6,8 @@ from apps.core.views import space_home
 from . import views
 
 urlpatterns = [
-    path('teacher/', views.teacher_dashboard, name='teacher_dashboard'),
+    path('teacher/classes/', views.teacher_dashboard, name='teacher_classes'),
+    path('teacher/', RedirectView.as_view(pattern_name='teacher_classes', permanent=True), name='teacher_legacy'),
     path('teacher/home/', space_home, {'space': 'Enseignant'}, name='teacher_space_home'),
     path('teacher/classe/<int:class_id>/', views.class_detail, name='class_detail'),
     path('teacher/classe/<int:class_id>/sequences/', views.class_detail, {'manage_sequences': True}, name='class_sequences'),

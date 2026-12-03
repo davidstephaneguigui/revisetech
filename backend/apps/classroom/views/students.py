@@ -102,7 +102,7 @@ def student_results(request, student_id):
     
     if not classe:
         messages.error(request, "Vous n'avez pas accès aux résultats de cet élève.")
-        return redirect('teacher_dashboard')
+        return redirect('teacher_classes')
 
     results = Result.objects.filter(student=student).order_by('-date_attempt')
     

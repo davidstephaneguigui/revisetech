@@ -25,7 +25,7 @@ class ClassTests(RevisetechTestCase):
     def test_teacher_creates_a_class_with_an_invitation_code(self):
         self.login(self.teacher)
         self.client.post(
-            reverse("teacher_dashboard"),
+            reverse("teacher_classes"),
             {"name": "1re B", "level": "Première", "specialty": "STI2D"},
         )
         classe = Classe.objects.get(name="1re B")
@@ -222,6 +222,20 @@ class ClassTests(RevisetechTestCase):
         student = self.classe.students.get(username="elodienoel")
         self.assertEqual(student.first_name, "Élodie")
         self.assertEqual(student.last_name, "Noël")
+
+    def test_the_class_grid_offers_creation_and_each_class(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher_classes"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.classe.name)
+        self.assertContains(response, "+ Nouvelle classe")
+        self.assertContains(response, "1 élève")
+
+    def test_old_teacher_url_redirects_to_the_class_grid(self):
+        self.login(self.teacher)
+        response = self.client.get("/teacher/")
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(response["Location"], reverse("teacher_classes"))
 
 
 class SessionPreparationTests(RevisetechTestCase):

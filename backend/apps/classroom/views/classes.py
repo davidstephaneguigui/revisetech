@@ -99,7 +99,7 @@ def class_detail(request, class_id, *, manage_sequences=False):
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': reverse('teacher_dashboard')},
+        {'label': 'Mes Classes', 'url': reverse('teacher_classes')},
         {'label': classe.name, 'url': None},
     ]
 
@@ -188,7 +188,7 @@ def class_students(request, class_id):
                 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': reverse('teacher_dashboard')},
+        {'label': 'Mes Classes', 'url': reverse('teacher_classes')},
         {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])},
         {'label': 'Élèves', 'url': None}
     ]
@@ -231,7 +231,7 @@ def class_sequence_detail(request, class_id, sequence_id):
     
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': reverse('teacher_dashboard')},
+        {'label': 'Mes Classes', 'url': reverse('teacher_classes')},
         {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])},
         {'label': sequence.name, 'url': None}
     ]
@@ -268,7 +268,7 @@ def class_results(request, class_id):
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': reverse('teacher_dashboard')},
+        {'label': 'Mes Classes', 'url': reverse('teacher_classes')},
         {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])}, # <-- ICI
         {'label': 'Résultats', 'url': None}
     ]

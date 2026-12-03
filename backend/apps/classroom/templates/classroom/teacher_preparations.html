@@ -36,11 +36,16 @@
 
         <!-- Mes séances préparées -->
         <div class="col-12 col-md-4">
-            <div class="card shadow-sm border-0 h-100 text-center py-5" style="border-radius: 16px; background-color: #f8f9fa;">
-                <div class="fs-1 mb-3">🛠️</div>
-                <h4 class="fw-bold text-muted mb-2">Mes séances préparées</h4>
-                <p class="text-muted px-4">Retrouvez ici l'historique de vos séances modifiées et adaptées pour vos classes (Bientôt disponible).</p>
-            </div>
+            <a href="{% url 'teacher_sessions' %}" class="text-decoration-none">
+                <div class="card shadow-sm border-0 h-100 text-center py-5" style="border-radius: 16px; background-color: #f8f9fa; transition: transform 0.2s;">
+                    <div class="fs-1 mb-3">🛠️</div>
+                    <h4 class="fw-bold text-muted mb-2">Mes séances préparées</h4>
+                    {% if prepared_sessions_count %}
+                        <span class="badge bg-primary rounded-pill">{{ prepared_sessions_count }} séance{{ prepared_sessions_count|pluralize }}</span>
+                    {% else %}
+                        <p class="text-muted px-4 mb-0">Aucune séance préparée pour le moment.</p>
+                    {% endif %}
+                </div>
+            </a>
         </div>
-    </div>
 {% endblock %}

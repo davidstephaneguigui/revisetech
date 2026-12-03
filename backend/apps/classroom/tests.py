@@ -499,3 +499,35 @@ class NewPreparationTests(RevisetechTestCase):
             response,
             reverse("class_sequences", args=[self.classe.id]),
         )
+
+
+class PreparedSessionsTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence, self.session, self.quiz = self.make_published_quiz()
+
+    def test_the_contents_hub_links_to_prepared_sessions(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher_contents"))
+        self.assertContains(
+            response,
+            f'href="{reverse("teacher_sessions")}"',
+        )
+
+    def test_prepared_sessions_list_only_the_teachers_classes(self):
+        other = Classe.objects.create(
+            name="2nde B", level="Seconde", specialty="SNT",
+            main_teacher=self.other_teacher,
+        )
+        SessionCompletion.objects.create(classe=other, session=self.session)
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher_sessions"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.classe.name)
+        self.assertContains(response, self.sequence.name)
+        self.assertContains(response, self.session.name)
+        self.assertContains(
+            response,
+            reverse("prepare_session", args=[self.classe.id, self.session.id]),
+        )
+        self.assertNotContains(response, other.name)

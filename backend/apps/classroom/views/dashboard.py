@@ -7,7 +7,7 @@ from apps.accounts.decorators import is_teacher
 from ..forms import (
     ClasseForm,
 )
-from ..models import Classe
+from ..models import Classe, SessionCompletion
 
 
 @login_required
@@ -49,8 +49,13 @@ def teacher_preparations(request):
         {'label': 'Mes préparations', 'url': None} # Dernier élément, non cliquable
     ]
     
+    prepared_sessions_count = SessionCompletion.objects.filter(
+        classe__main_teacher=request.user,
+        is_included=True,
+    ).count()
     context = {
-        'breadcrumbs': breadcrumbs
+        'breadcrumbs': breadcrumbs,
+        'prepared_sessions_count': prepared_sessions_count,
     }
     return render(request, 'classroom/teacher_preparations.html', context)
 
@@ -70,3 +75,25 @@ def teacher_preparation_new(request):
         'breadcrumbs': breadcrumbs,
     }
     return render(request, 'classroom/teacher_preparation_new.html', context)
+
+
+@login_required
+@is_teacher
+def teacher_sessions(request):
+    """Séances préparées par l'enseignant, toutes classes confondues."""
+    completions = (
+        SessionCompletion.objects
+        .filter(classe__main_teacher=request.user, is_included=True)
+        .select_related('classe', 'session', 'session__sequence')
+        .order_by('classe__name', 'session__sequence__name', 'session__order')
+    )
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Mes préparations', 'url': reverse('teacher_contents')},
+        {'label': 'Séances préparées', 'url': None},
+    ]
+    context = {
+        'completions': completions,
+        'breadcrumbs': breadcrumbs,
+    }
+    return render(request, 'classroom/teacher_sessions.html', context)

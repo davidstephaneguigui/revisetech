@@ -46,6 +46,7 @@ urlpatterns = [
 
     # Preparations: contents hub and new preparation.
     path('teacher/contents/', views.teacher_preparations, name='teacher_contents'),
+    path('teacher/contents/sessions/', views.teacher_sessions, name='teacher_sessions'),  
     path('teacher/contents/sessions/new/', views.teacher_preparation_new, name='teacher_preparation_new'),
     path('teacher/preparations/', RedirectView.as_view(pattern_name='teacher_contents', permanent=True), name='teacher_contents_legacy'),
 

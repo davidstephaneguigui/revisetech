@@ -6,7 +6,7 @@
             <h2 class="h3 fw-bold mb-0">Séquences de {{ classe.name }}</h2>
             <button type="button" class="btn btn-primary rounded-pill px-3"
                     data-bs-toggle="modal" data-bs-target="#addSequencesModal">
-                <span aria-hidden="true">+</span> Ajouter des séquences
+                <span aria-hidden="true">+</span> Choisir une séquence
             </button>
         </div>
 
@@ -48,7 +48,7 @@
                 {% csrf_token %}
 
                 <div class="modal-header">
-                    <h3 class="modal-title h5" id="addSequencesTitle">Ajouter des séquences</h3>
+                    <h3 class="modal-title h5" id="addSequencesTitle">Choisir une séquence</h3>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"
                             aria-label="Fermer"></button>
                 </div>

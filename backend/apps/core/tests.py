@@ -132,6 +132,7 @@ class SpaceHomeTests(RevisetechTestCase):
             response,
             f'href="{reverse("teacher_catalogue_index")}"',
         )
+        self.assertContains(response, "Bibliothèque de séquences")
         response = self.client.get(reverse("teacher_classes"))
         self.assertNotContains(response, reverse("teacher_catalogue_index"))
 

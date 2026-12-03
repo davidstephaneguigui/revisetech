@@ -84,6 +84,7 @@ class ClassTests(RevisetechTestCase):
 
         self.assertContains(self.client.get(hub_url), f'href="{sequences_url}"')
         response = self.client.get(sequences_url)
+        self.assertContains(response, "Choisir une séquence")
         self.assertContains(response, 'name="add_sequences"')
         self.assertContains(response, f'name="sequences" value="{sequence.id}"')
 

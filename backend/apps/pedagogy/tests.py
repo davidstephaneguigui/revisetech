@@ -493,7 +493,7 @@ class TeacherCatalogueTests(RevisetechTestCase):
 
     def test_the_teacher_index_has_its_own_title(self):
         response = self.client.get(reverse("teacher_catalogue_index"))
-        self.assertContains(response, '<h2 class="mb-3">Catalogue enseignant</h2>')
+        self.assertContains(response, '<h2 class="mb-3">Bibliothèque de séquences</h2>')
 
 
 class LegacyAddressTests(RevisetechTestCase):

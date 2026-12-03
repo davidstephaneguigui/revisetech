@@ -25,7 +25,7 @@ def _catalogue_context(prefix, label):
 
 
 DESIGNER_CATALOGUE = _catalogue_context("catalogue", "Mes contenus")
-TEACHER_CATALOGUE = _catalogue_context("teacher_catalogue", "Catalogue enseignant")
+TEACHER_CATALOGUE = _catalogue_context("teacher_catalogue", "Bibliothèque de séquences")
 
 
 def _content_trail(subject, chapter=None, sequence=None, session=None, catalogue=DESIGNER_CATALOGUE):

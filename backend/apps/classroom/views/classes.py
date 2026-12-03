@@ -117,12 +117,14 @@ def student_enrollment(request, class_id=None):
         class_choices = []
         selected_class = get_object_or_404(classes, pk=class_id)
         return_url = reverse('class_students', args=[selected_class.pk])
+    students = selected_class.students.all().order_by('username') if selected_class else []
 
     return render(request, 'classroom/student_enrollment.html', {
         'selected_class': selected_class,
         'class_choices': class_choices,
         'show_class_selector': show_class_selector,
         'student_form': AddStudentForm(),
+        'students': students,
         'return_url': return_url,
     })
 

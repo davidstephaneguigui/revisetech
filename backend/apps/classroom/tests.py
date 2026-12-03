@@ -93,6 +93,20 @@ class ClassTests(RevisetechTestCase):
         )
         self.assertNotIn(self.other_teacher, self.classe.students.all())
 
+    def test_the_enrollment_page_lists_the_class_students(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("student_enrollment"),
+            {"class_id": self.classe.id},
+        )
+        content = response.content.decode()
+        self.assertContains(response, self.student.username)
+        self.assertContains(response, "Élèves déjà dans la classe (1)")
+        self.assertLess(
+            content.index(self.student.username),
+            content.index("Ajouter l’élève"),
+        )
+
     def test_csv_import_skips_an_account_rejected_by_the_enrollment_rule(self):
         """Verify that CSV imports respect the shared enrollment rule."""
         self.login(self.teacher)

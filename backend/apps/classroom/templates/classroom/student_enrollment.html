@@ -40,14 +40,28 @@
     <div class="row g-4">
         <section class="col-lg-6">
             <div class="card h-100 border-0 shadow-sm">
-                <div class="card-body p-4">
+                <div class="card-body p-4 d-flex flex-column">
                     <h3 class="h5 mb-3">Ajouter un élève</h3>
-                    <form method="post" action="{% url 'class_students' selected_class.pk %}">
+                    <form method="post" action="{% url 'class_students' selected_class.pk %}" class="d-flex flex-column flex-grow-1">
                         {% csrf_token %}
                         {{ student_form.as_p }}
-                        <button type="submit" name="add_student" value="1" class="btn btn-primary">
-                            Ajouter l’élève
-                        </button>
+                        <div class="mt-3">
+                            <h4 class="h6 fw-bold mb-2">Élèves déjà dans la classe ({{ students|length }})</h4>
+                            {% if students %}
+                                <ul class="list-unstyled small mb-0" style="max-height: 16rem; overflow-y: auto;">
+                                    {% for student in students %}
+                                        <li>{{ student.username }}</li>
+                                    {% endfor %}
+                                </ul>
+                            {% else %}
+                                <p class="text-muted small mb-0">Aucun élève dans cette classe pour le moment.</p>
+                            {% endif %}
+                        </div>
+                        <div class="mt-auto pt-4">
+                            <button type="submit" name="add_student" value="1" class="btn btn-primary">
+                                Ajouter l’élève
+                            </button>
+                        </div>
                     </form>
                 </div>
             </div>

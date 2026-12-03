@@ -253,6 +253,27 @@ class ClassTests(RevisetechTestCase):
         response = self.client.get(f"/class/{self.classe.id}/sequence/1/")
         self.assertEqual(response.status_code, 404)
 
+    def test_old_student_urls_redirect_to_the_plural_tree(self):
+        self.login(self.teacher)
+        legacy = {
+            "student_profile_legacy": "student_profile",
+            "student_results_legacy": "student_results",
+            "generate_student_activation_legacy": "generate_student_activation",
+        }
+        for old_name, new_name in legacy.items():
+            with self.subTest(page=old_name):
+                response = self.client.get(reverse(old_name, args=[self.student.id]))
+                self.assertEqual(response.status_code, 301)
+                self.assertEqual(
+                    response["Location"],
+                    reverse(new_name, args=[self.student.id]),
+                )
+
+    def test_old_results_url_gains_a_trailing_slash(self):
+        self.login(self.teacher)
+        response = self.client.get("/teacher/results")
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(response["Location"], reverse("teacher_results"))
 
 class SessionPreparationTests(RevisetechTestCase):
     def setUp(self):

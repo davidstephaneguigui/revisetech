@@ -34,16 +34,20 @@ urlpatterns = [
     path('teacher/classes/<int:class_id>/students/import/', views.import_students_csv, name='import_students_csv'),
 
     # Results: global grid and one class.
-    path('teacher/results', views.teacher_results, name='teacher_results'),
+    path('teacher/results/', views.teacher_results, name='teacher_results'),
+    path('teacher/results', RedirectView.as_view(pattern_name='teacher_results', permanent=True), name='teacher_results_legacy'),
     path('teacher/classes/<int:class_id>/results/', views.class_results, name='class_results'),
 
     # Student directory and profiles.
     path('teacher/students/', views.student_directory, name='student_directory'),
     path('teacher/students/add/', views.student_enrollment, name='student_enrollment'),
-    path('teacher/student/<int:student_id>/', views.student_profile, name='student_profile'),
-    path('teacher/student/<int:student_id>/results/', views.student_results, name='student_results'),
-    path('teacher/student/<int:student_id>/activation/', views.generate_student_activation, name='generate_student_activation'),
-
+    path('teacher/students/<int:student_id>/', views.student_profile, name='student_profile'),
+    path('teacher/students/<int:student_id>/results/', views.student_results, name='student_results'),
+    path('teacher/students/<int:student_id>/activation/', views.generate_student_activation, name='generate_student_activation'),
+    path('teacher/student/<int:student_id>/', RedirectView.as_view(pattern_name='student_profile', permanent=True), name='student_profile_legacy'),
+    path('teacher/student/<int:student_id>/results/', RedirectView.as_view(pattern_name='student_results', permanent=True), name='student_results_legacy'),
+    path('teacher/student/<int:student_id>/activation/', RedirectView.as_view(pattern_name='generate_student_activation', permanent=True), name='generate_student_activation_legacy'),
+    
     # Preparations: contents hub, prepared sessions and the activity bank.
     path('teacher/contents/', views.teacher_preparations, name='teacher_contents'),
     path('teacher/contents/sessions/', views.teacher_sessions, name='teacher_sessions'),

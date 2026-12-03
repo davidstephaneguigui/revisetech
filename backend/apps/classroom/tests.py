@@ -474,3 +474,28 @@ class TeacherResultsTests(RevisetechTestCase):
             response["Location"],
             reverse("class_results", args=[self.classe.id]),
         )
+
+
+class NewPreparationTests(RevisetechTestCase):
+    def test_the_contents_hub_offers_a_new_preparation(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher_contents"))
+        self.assertContains(
+            response,
+            f'href="{reverse("teacher_preparation_new")}"',
+        )
+
+    def test_the_new_preparation_page_lists_only_the_teachers_classes(self):
+        other = Classe.objects.create(
+            name="2nde B", level="Seconde", specialty="SNT",
+            main_teacher=self.other_teacher,
+        )
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher_preparation_new"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.classe.name)
+        self.assertNotContains(response, other.name)
+        self.assertContains(
+            response,
+            reverse("class_sequences", args=[self.classe.id]),
+        )

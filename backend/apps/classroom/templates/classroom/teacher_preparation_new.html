@@ -1,0 +1,39 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Nouvelle préparation - Revisetech{% endblock %}
+
+{% block content %}
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="mb-0 fw-bold text-muted">Nouvelle préparation</h3>
+    </div>
+
+    <p class="text-muted mb-4">
+        Choisissez la classe pour laquelle vous préparez. Vous retrouverez
+        ensuite ses séquences, ses séances et ses activités.
+    </p>
+
+    <div class="row g-4">
+        {% for classe in classes %}
+            <div class="col-12 col-md-6 col-lg-4">
+                <a href="{% url 'class_sequences' classe.id %}" class="text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center p-4" style="border-radius: 16px; transition: transform 0.2s;">
+                        <div class="fs-1 mb-2">🏫</div>
+                        <h5 class="fw-bold text-dark">{{ classe.name }}</h5>
+                        <p class="text-muted small mb-0">{{ classe.level }} - {{ classe.specialty }}</p>
+                        {% with total=classe.students.count %}
+                            <span class="badge bg-primary rounded-pill mt-3">{{ total }} élève{{ total|pluralize }}</span>
+                        {% endwith %}
+                        <span class="btn btn-sm btn-outline-primary rounded-pill mt-3">Préparer dans cette classe</span>
+                    </div>
+                </a>
+            </div>
+        {% empty %}
+            <div class="col-12">
+                <div class="alert alert-info">
+                    Vous n'avez aucune classe.
+                    <a href="{% url 'teacher_classes' %}">Créez-en une depuis « Mes classes »</a>.
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% endblock %}

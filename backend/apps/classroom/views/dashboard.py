@@ -53,3 +53,20 @@ def teacher_preparations(request):
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/teacher_preparations.html', context)
+
+
+@login_required
+@is_teacher
+def teacher_preparation_new(request):
+    """Choisir la classe dans laquelle préparer une séance ou une activité."""
+    classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Mes préparations', 'url': reverse('teacher_contents')},
+        {'label': 'Nouvelle préparation', 'url': None},
+    ]
+    context = {
+        'classes': classes,
+        'breadcrumbs': breadcrumbs,
+    }
+    return render(request, 'classroom/teacher_preparation_new.html', context)

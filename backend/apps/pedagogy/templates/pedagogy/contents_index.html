@@ -9,20 +9,22 @@
         <h2 class="mb-3">{{ catalogue.label }}</h2>
         <p class="text-muted mb-4">Choisissez une matière</p>
 
-        <div class="d-grid gap-2">
+        <div class="row g-4">
             {% for subject in subjects %}
-                <a href="{% url catalogue.subject subject.id %}{{ class_query }}"
-                   class="text-decoration-none">
-                    <div class="card py-3 px-3 shadow-sm border-0"
-                         style="border-left: 6px solid {{ subject.color_hex }};
-                                border-radius: 12px;
-                                background-color: white;">
-                        <span class="text-dark">{{ subject.name }}</span>
-                    </div>
-                </a>
+                <div class="col-12 col-md-6 col-lg-4">
+                    <a href="{% url catalogue.subject subject.id %}{{ class_query }}"
+                       class="text-decoration-none">
+                        <div class="card shadow-sm border-0 h-100 text-center p-4"
+                             style="border-radius: 16px; border-top: 6px solid {{ subject.color_hex }}; transition: transform 0.2s;">
+                            <h5 class="fw-bold text-dark mb-0">{{ subject.name }}</h5>
+                        </div>
+                    </a>
+                </div>
             {% empty %}
-                <div class="alert alert-info" role="alert">
-                    Aucune matière n'est disponible.
+                <div class="col-12">
+                    <div class="alert alert-info" role="alert">
+                        Aucune matière n'est disponible.
+                    </div>
                 </div>
             {% endfor %}
         </div>

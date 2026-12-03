@@ -237,28 +237,21 @@ class ClassTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 301)
         self.assertEqual(response["Location"], reverse("teacher_classes"))
 
-    def test_old_class_urls_redirect_to_the_new_tree(self):
-        self.login(self.teacher)
-        legacy = {
-            "class_detail_legacy": "class_detail",
-            "class_sequences_legacy": "class_sequences",
-            "class_students_legacy": "class_students",
-            "class_student_enrollment_legacy": "class_student_enrollment",
-        }
-        for old_name, new_name in legacy.items():
-            with self.subTest(page=old_name):
-                response = self.client.get(reverse(old_name, args=[self.classe.id]))
-                self.assertEqual(response.status_code, 301)
-                self.assertEqual(
-                    response["Location"],
-                    reverse(new_name, args=[self.classe.id]),
-                )
-
     def test_old_preparations_url_redirects_to_contents(self):
         self.login(self.teacher)
         response = self.client.get("/teacher/preparations/")
         self.assertEqual(response.status_code, 301)
         self.assertEqual(response["Location"], reverse("teacher_contents"))
+
+    def test_class_work_lives_under_the_teacher_tree(self):
+        self.assertEqual(
+            reverse("prepare_session", args=[self.classe.id, 1]),
+            f"/teacher/classes/{self.classe.id}/sessions/1/prepare/",
+        )
+
+    def test_the_old_class_root_no_longer_exists(self):
+        response = self.client.get(f"/class/{self.classe.id}/sequence/1/")
+        self.assertEqual(response.status_code, 404)
 
 
 class SessionPreparationTests(RevisetechTestCase):
@@ -465,15 +458,6 @@ class TeacherResultsTests(RevisetechTestCase):
         self.assertContains(response, "Toutes les classes")
         self.assertContains(response, other.name)
         self.assertContains(response, reverse("class_results", args=[other.id]))
-
-    def test_old_class_results_url_redirects_permanently(self):
-        self.login(self.teacher)
-        response = self.client.get(f"/teacher/class/{self.classe.id}/")
-        self.assertEqual(response.status_code, 301)
-        self.assertEqual(
-            response["Location"],
-            reverse("class_results", args=[self.classe.id]),
-        )
 
 
 class NewPreparationTests(RevisetechTestCase):

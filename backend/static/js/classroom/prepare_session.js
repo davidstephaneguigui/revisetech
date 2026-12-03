@@ -36,11 +36,10 @@ document.addEventListener("DOMContentLoaded", function() {
     // Gestion des switchs d'activation
     toggleSwitches.forEach(switchBtn => {
         switchBtn.addEventListener('change', function() {
-            const classId = this.dataset.class;
-            const activityId = this.dataset.activity;
+            const url = this.dataset.url;
             const row = this.closest('.activity-row');
             
-            fetch(`/class/${classId}/activity/${activityId}/toggle-usage/`, {
+            fetch(url, {
                 method: 'POST',
                 headers: {
                     'X-CSRFToken': csrfToken,

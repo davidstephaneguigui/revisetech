@@ -73,7 +73,7 @@
                             <!-- Interrupteur -->
                             <div class="form-check form-switch fs-4 mb-0">
                                 <input class="form-check-input toggle-activity-btn" type="checkbox" role="switch" 
-                                    data-class="{{ classe.id }}" data-activity="{{ activity.id }}"
+                                    data-url="{% url 'toggle_activity_usage' classe.id activity.id %}"
                                     {% if activity.id in selected_activity_ids %}checked{% endif %}>
                             </div>
                         </div>

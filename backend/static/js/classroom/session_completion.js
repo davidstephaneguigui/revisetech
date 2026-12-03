@@ -1,14 +1,13 @@
 document.addEventListener("DOMContentLoaded", function() {
     const toggleButtons = document.querySelectorAll('.toggle-session-btn');
     const csrfToken = document.querySelector('input[name="csrfmiddlewaretoken"]').value;
-    
+
     toggleButtons.forEach(button => {
         button.addEventListener('click', function(e) {
             e.preventDefault();
-            const classId = this.dataset.class;
-            const sessionId = this.dataset.session;
-            
-            fetch(`/class/${classId}/session/${sessionId}/toggle/`, {
+            const url = this.dataset.url;
+
+            fetch(url, {
                 method: 'POST',
                 headers: {
                     'X-CSRFToken': csrfToken,

@@ -82,8 +82,7 @@
 
                                     <!-- Session completion button -->
                                     <button class="btn btn-sm {% if session.class_completion.is_completed %}btn-success{% else %}btn-outline-secondary{% endif %} toggle-session-btn"
-                                            data-class="{{ classe.id }}"
-                                            data-session="{{ session.id }}"
+                                            data-url="{% url 'toggle_session_completion' classe.id session.id %}"
                                             {% if not session.class_completion.is_included %}disabled{% endif %}>
                                         {% if session.class_completion.is_completed %}
                                             <i class="bi bi-check-circle-fill"></i> Réalisée
@@ -109,5 +108,5 @@
 
     <!-- CSRF pour le JS -->
     <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
-    <script src="{% static 'js/classroom/class_results.js' %}"></script>
+    <script src="{% static 'js/classroom/session_completion.js' %}"></script>
 {% endblock %}

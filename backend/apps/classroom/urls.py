@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from apps.core.views import space_home
 
@@ -12,7 +13,8 @@ urlpatterns = [
     path('teacher/student/<int:student_id>/results/', views.student_results, name='student_results'),
     path('suggestions/', views.suggestion_list, name='suggestion_list'),
     path('teacher/results', views.teacher_results, name='teacher_results'),
-    path('teacher/class/<int:class_id>/', views.class_results, name='class_results'),
+    path('teacher/classes/<int:class_id>/results/', views.class_results, name='class_results'),
+    path('teacher/class/<int:class_id>/', RedirectView.as_view(pattern_name='class_results', permanent=True), name='class_results_legacy'),
     path('teacher/students/', views.student_directory, name='student_directory'),
     path('teacher/student/<int:student_id>/', views.student_profile, name='student_profile'),
     path('teacher/student/<int:student_id>/activation/', views.generate_student_activation, name='generate_student_activation'),

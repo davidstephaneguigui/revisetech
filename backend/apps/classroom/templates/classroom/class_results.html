@@ -4,9 +4,14 @@
 {% block title %}Classe {{ classe.name }} - Revisetech{% endblock %}
 
 {% block content %}
-    <!-- Section : Suivi des élèves -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3 class="mb-0 fw-bold text-muted">Élèves de la classe {{ classe.name }}</h3>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <h3 class="mb-0 fw-bold text-muted">Résultats de la classe {{ classe.name }}</h3>
+        <div class="d-flex flex-wrap gap-2 justify-content-end">
+            <a href="{% url 'teacher_results' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Toutes les classes</a>
+            {% for item in classes %}
+                <a href="{% url 'class_results' item.id %}" class="btn btn-sm rounded-pill px-3 {% if item.id == classe.id %}btn-primary{% else %}btn-outline-primary{% endif %}"{% if item.id == classe.id %} aria-current="page"{% endif %}>{{ item.name }}</a>
+            {% endfor %}
+        </div>
     </div>
 
     <div class="card shadow-sm border-0" style="border-radius: 12px;">

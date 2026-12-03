@@ -17,23 +17,54 @@ from ..enrollment import enroll_student
 from ..forms import AddStudentForm, ImportStudentsCSVForm
 from ..models import Classe, SessionCompletion
 from ..student_import import read_student_workbook
-from ..utils import get_assignable_sequences, get_student_global_score
+from ..utils import get_assignable_sequences, get_student_global_score, score_color
 
 
 @login_required
 @is_teacher
 def teacher_results(request):
+    """Résultats de toutes les classes de l'enseignant."""
     classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
-    
-    # Préparation du fil d'Ariane
+
+    class_data = []
+    total_students = 0
+    all_scores = []
+    for classe in classes:
+        scores = []
+        without_score = 0
+        for student in classe.students.all():
+            score, _ = get_student_global_score(student)
+            if score is None:
+                without_score += 1
+            else:
+                scores.append(score)
+                all_scores.append(score)
+        total_students += len(scores) + without_score
+        average = round(sum(scores) / len(scores), 1) if scores else None
+        class_data.append({
+            'classe': classe,
+            'students_count': len(scores) + without_score,
+            'average': average,
+            'color': score_color(average) if average is not None else None,
+            'without_score': without_score,
+        })
+
+    general_average = (
+        round(sum(all_scores) / len(all_scores), 1) if all_scores else None
+    )
+
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': None} # Dernier élément, non cliquable
+        {'label': 'Résultats', 'url': None},
     ]
-    
+
     context = {
-        'classes': classes,
-        'breadcrumbs': breadcrumbs
+        'class_data': class_data,
+        'classes_count': len(class_data),
+        'students_count': total_students,
+        'general_average': general_average,
+        'general_color': score_color(general_average) if general_average is not None else None,
+        'breadcrumbs': breadcrumbs,
     }
     return render(request, 'classroom/teacher_results.html', context)
 
@@ -68,7 +99,7 @@ def class_detail(request, class_id, *, manage_sequences=False):
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': reverse('teacher_results')},
+        {'label': 'Mes Classes', 'url': reverse('teacher_dashboard')},
         {'label': classe.name, 'url': None},
     ]
 
@@ -157,7 +188,7 @@ def class_students(request, class_id):
                 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': reverse('teacher_results')},
+        {'label': 'Mes Classes', 'url': reverse('teacher_dashboard')},
         {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])},
         {'label': 'Élèves', 'url': None}
     ]
@@ -200,7 +231,7 @@ def class_sequence_detail(request, class_id, sequence_id):
     
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': reverse('teacher_results')},
+        {'label': 'Mes Classes', 'url': reverse('teacher_dashboard')},
         {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])},
         {'label': sequence.name, 'url': None}
     ]
@@ -232,17 +263,19 @@ def class_results(request, class_id):
             'score': score,
             'color': color
         })
-        
+
+    classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': reverse('teacher_results')},
+        {'label': 'Mes Classes', 'url': reverse('teacher_dashboard')},
         {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])}, # <-- ICI
         {'label': 'Résultats', 'url': None}
     ]
     
     context = {
         'classe': classe,
+        'classes': classes,
         'student_data': student_data,
         'breadcrumbs': breadcrumbs
     }

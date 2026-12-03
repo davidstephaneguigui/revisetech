@@ -74,7 +74,7 @@ def student_profile(request, student_id):
     # Fil d'Ariane
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Élèves', 'url': reverse('teacher_results')},
+        {'label': 'Mes Élèves', 'url': reverse('student_directory')},
         {'label': classe.name, 'url': reverse('class_results', args=[classe.id])},
         {'label': student.username, 'url': None}
     ]
@@ -120,7 +120,7 @@ def student_results(request, student_id):
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Élèves', 'url': reverse('teacher_results')},
+        {'label': 'Mes Élèves', 'url': reverse('student_directory')},
         {'label': classe.name, 'url': reverse('class_results', args=[classe.id])},
         {'label': f'Résultats : {student.username}', 'url': None}
     ]

@@ -380,3 +380,60 @@ class StatisticsTests(RevisetechTestCase):
         score, _ = get_student_global_score(self.student)
         self.assertEqual(score, 10.0)
 
+
+class TeacherResultsTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence, self.session, self.quiz = self.make_published_quiz(questions=2)
+
+    def result(self, student, score):
+        return Result.objects.create(
+            student=student, activity=self.quiz, score=score, max_score=2
+        )
+
+    def test_global_results_page_lists_one_card_per_class(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher_results"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.classe.name)
+        self.assertEqual(response.context["classes_count"], 1)
+        self.assertEqual(response.context["students_count"], 1)
+
+    def test_global_results_average_ignores_students_without_score(self):
+        self.classe.students.add(self.outsider)
+        self.result(self.student, 1)
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher_results"))
+        data = response.context["class_data"][0]
+        self.assertEqual(data["average"], 10.0)
+        self.assertEqual(data["without_score"], 1)
+        self.assertEqual(response.context["general_average"], 10.0)
+
+    def test_global_results_hides_another_teachers_class(self):
+        other = Classe.objects.create(
+            name="2nde B", level="Seconde", specialty="SNT",
+            main_teacher=self.other_teacher,
+        )
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher_results"))
+        self.assertNotContains(response, other.name)
+
+    def test_class_results_page_offers_the_other_classes(self):
+        other = Classe.objects.create(
+            name="2nde B", level="Seconde", specialty="SNT",
+            main_teacher=self.teacher,
+        )
+        self.login(self.teacher)
+        response = self.client.get(reverse("class_results", args=[self.classe.id]))
+        self.assertContains(response, "Toutes les classes")
+        self.assertContains(response, other.name)
+        self.assertContains(response, reverse("class_results", args=[other.id]))
+
+    def test_old_class_results_url_redirects_permanently(self):
+        self.login(self.teacher)
+        response = self.client.get(f"/teacher/class/{self.classe.id}/")
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(
+            response["Location"],
+            reverse("class_results", args=[self.classe.id]),
+        )

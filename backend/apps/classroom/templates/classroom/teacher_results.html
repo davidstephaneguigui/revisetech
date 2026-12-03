@@ -1,22 +1,40 @@
 {% extends 'base_dashboard.html' %}
-{% load static %}
 
-{% block title %}Mes Élèves - Revisetech{% endblock %}
+{% block title %}Résultats - Revisetech{% endblock %}
 
 {% block content %}
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3 class="mb-0 fw-bold text-muted">Sélectionnez la classe</h3>
+        <h3 class="mb-0 fw-bold text-muted">Résultats</h3>
     </div>
 
+    <p class="text-muted mb-4">
+        {{ classes_count }} classe{{ classes_count|pluralize }}
+        &middot; {{ students_count }} élève{{ students_count|pluralize }}
+        {% if general_average is not None %}
+            &middot; moyenne générale
+            <span class="badge rounded-pill" style="background-color: {{ general_color }};">{{ general_average }}/20</span>
+        {% else %}
+            &middot; aucune note pour le moment
+        {% endif %}
+    </p>
+
     <div class="row g-4">
-        {% for classe in classes %}
+        {% for data in class_data %}
             <div class="col-12 col-md-6 col-lg-4">
-                <a href="{% url 'class_detail' classe.id %}" class="text-decoration-none"> 
+                <a href="{% url 'class_results' data.classe.id %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center p-4" style="border-radius: 16px; transition: transform 0.2s;">
                         <div class="fs-1 mb-2">🏫</div>
-                        <h5 class="fw-bold text-dark">{{ classe.name }}</h5>
-                        <p class="text-muted small mb-0">{{ classe.level }} - {{ classe.specialty }}</p>
-                        <span class="badge bg-primary rounded-pill mt-3">{{ classe.students.count }} élève{{ classe.students.count|pluralize }}</span>
+                        <h5 class="fw-bold text-dark">{{ data.classe.name }}</h5>
+                        <p class="text-muted small mb-0">{{ data.classe.level }} - {{ data.classe.specialty }}</p>
+                        <span class="badge bg-primary rounded-pill mt-3">{{ data.students_count }} élève{{ data.students_count|pluralize }}</span>
+                        {% if data.average is not None %}
+                            <span class="badge rounded-pill fs-6 mt-2" style="background-color: {{ data.color }};">{{ data.average }}/20</span>
+                        {% else %}
+                            <span class="badge bg-secondary rounded-pill fs-6 mt-2">Aucune note</span>
+                        {% endif %}
+                        {% if data.without_score > 0 %}
+                            <p class="text-muted small mb-0 mt-2">{{ data.without_score }} élève{{ data.without_score|pluralize }} sans note</p>
+                        {% endif %}
                     </div>
                 </a>
             </div>

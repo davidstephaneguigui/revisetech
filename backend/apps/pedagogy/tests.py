@@ -629,3 +629,29 @@ class TeacherCatalogueAssignmentTests(RevisetechTestCase):
         self.assertContains(response, self.classe.name)
         self.assertNotContains(response, other.name)
         self.assertContains(response, self.assign_url)
+
+    def test_the_sequence_page_preselects_the_class_came_from(self):
+        self.login(self.teacher)
+        response = self.client.get(self.sequence_url, {"classe": self.classe.id})
+        self.assertContains(response, f'<option value="{self.classe.id}" selected>')
+        self.assertContains(
+            response,
+            reverse("class_sequences", args=[self.classe.id]),
+        )
+        self.assertContains(response, f"{self.assign_url}?classe={self.classe.id}")
+
+    def test_another_teachers_class_is_ignored_in_the_preselect(self):
+        other = Classe.objects.create(
+            name="2nde B", level="Seconde", specialty="SNT",
+            main_teacher=self.other_teacher,
+        )
+        self.login(self.teacher)
+        response = self.client.get(self.sequence_url, {"classe": other.id})
+        self.assertContains(response, "Affecter cette séquence")
+        self.assertNotContains(response, other.name)
+
+    def test_assigning_from_a_class_keeps_the_class_context(self):
+        self.login(self.teacher)
+        url = f"{self.assign_url}?classe={self.classe.id}"
+        response = self.client.post(url, {"classe": self.classe.id})
+        self.assertRedirects(response, f"{self.sequence_url}?classe={self.classe.id}")

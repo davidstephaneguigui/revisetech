@@ -28,6 +28,12 @@ DESIGNER_CATALOGUE = _catalogue_context("catalogue", "Mes contenus")
 TEACHER_CATALOGUE = _catalogue_context("teacher_catalogue", "Bibliothèque de séquences")
 
 
+def _class_query(request):
+    """Chaîne de requête qui garde la classe choisie à travers les niveaux."""
+    class_id = request.GET.get("classe", "")
+    return f"?classe={class_id}" if class_id.isdigit() else ""
+
+
 def _content_trail(subject, chapter=None, sequence=None, session=None, catalogue=DESIGNER_CATALOGUE):
     """Fil d'Ariane des contenus, construit depuis la donnée."""
     trail = [
@@ -83,7 +89,12 @@ def _contents_index(request, sequence_scope=None, catalogue=DESIGNER_CATALOGUE):
     return render(
         request,
         "pedagogy/contents_index.html",
-        {"subjects": subjects, "breadcrumbs": breadcrumbs, "catalogue": catalogue},
+        {
+            "subjects": subjects,
+            "breadcrumbs": breadcrumbs,
+            "catalogue": catalogue,
+            "class_query": _class_query(request),
+        },
     )
 
 
@@ -101,6 +112,7 @@ def _subject_detail(request, subject_id, sequence_scope=None, catalogue=DESIGNER
         'chapters': chapters,
         'breadcrumbs': _content_trail(subject, catalogue=catalogue),
         'catalogue': catalogue,
+        'class_query': _class_query(request),
     }
 
     return render(request, 'pedagogy/subject_detail.html', context)
@@ -123,6 +135,7 @@ def _chapter_detail(request, subject_id, chapter_id, sequence_scope=None, catalo
         'sequences': sequences,
         'breadcrumbs': _content_trail(chapter.matiere, chapter, catalogue=catalogue),
         'catalogue': catalogue,
+        'class_query': _class_query(request),
     }
 
     return render(request, 'pedagogy/chapter_detail.html', context)

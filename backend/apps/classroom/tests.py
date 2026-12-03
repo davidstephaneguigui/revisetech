@@ -66,46 +66,23 @@ class ClassTests(RevisetechTestCase):
         self.assertEqual(self.client.get(url).status_code, 403)
         self.assertEqual(self.client.post(url).status_code, 403)
 
-    def test_teacher_assigns_a_validated_sequence_to_the_class(self):
-        sequence = self.make_sequence(status="VALIDEE")
+    def test_the_class_sequences_page_links_to_the_library(self):
         self.login(self.teacher)
-        self.client.post(
-            reverse("class_detail", args=[self.classe.id]),
-            {"add_sequences": "1", "sequences": [sequence.id]},
-        )
-        self.assertIn(sequence, self.classe.sequences.all())
-
-    def test_sequence_assigned_from_class_management_appears_in_student_api(self):
-        """Verify that teachers can assign a sequence from the class page for students."""
-        sequence = self.make_sequence(status="VALIDEE")
-        hub_url = reverse("class_detail", args=[self.classe.id])
-        sequences_url = reverse("class_sequences", args=[self.classe.id])
-        self.login(self.teacher)
-
-        self.assertContains(self.client.get(hub_url), f'href="{sequences_url}"')
-        response = self.client.get(sequences_url)
+        response = self.client.get(reverse("class_sequences", args=[self.classe.id]))
         self.assertContains(response, "Choisir une séquence")
-        self.assertContains(response, 'name="add_sequences"')
-        self.assertContains(response, f'name="sequences" value="{sequence.id}"')
-
-        response = self.client.post(
-            sequences_url, {"add_sequences": "1", "sequences": [sequence.id]}
+        self.assertContains(
+            response,
+            f'{reverse("teacher_catalogue_index")}?classe={self.classe.id}',
         )
-        self.assertRedirects(response, sequences_url)
+        self.assertNotContains(response, 'name="add_sequences"')
 
+    def test_sequence_assigned_to_the_class_appears_in_student_api(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        self.classe.sequences.add(sequence)
         self.login(self.student)
         response = self.client.get(reverse("api_student_sequences"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual([entry["id"] for entry in response.json()], [sequence.id])
-
-    def test_teacher_cannot_assign_an_unvalidated_sequence(self):
-        sequence = self.make_sequence(status="EN_COURS")
-        self.login(self.teacher)
-        self.client.post(
-            reverse("class_detail", args=[self.classe.id]),
-            {"add_sequences": "1", "sequences": [sequence.id]},
-        )
-        self.assertNotIn(sequence, self.classe.sequences.all())
 
     def test_teacher_cannot_add_a_staff_account_as_student(self):
         """Rapport 2.5 : n'importe quel compte peut être ajouté à une classe par son identifiant."""
@@ -275,6 +252,7 @@ class ClassTests(RevisetechTestCase):
         response = self.client.get("/teacher/results")
         self.assertEqual(response.status_code, 301)
         self.assertEqual(response["Location"], reverse("teacher_results"))
+
 
 class SessionPreparationTests(RevisetechTestCase):
     def setUp(self):

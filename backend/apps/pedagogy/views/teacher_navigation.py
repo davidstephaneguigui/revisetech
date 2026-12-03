@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_teacher
@@ -40,12 +41,18 @@ def sequence_detail(request, subject_id, chapter_id, sequence_id):
         chapter__matiere_id=subject_id,
     )
     classes = Classe.objects.filter(main_teacher=request.user).order_by("name")
+    requested_class = None
+    class_id = request.GET.get("classe", "")
+    if class_id.isdigit():
+        requested_class = classes.filter(pk=class_id).first()
     extra_context = {
         "show_assignment": True,
         "teacher_classes": classes,
         "assigned_class_ids": set(
             classes.filter(sequences=sequence).values_list("id", flat=True)
         ),
+        "selected_class_id": requested_class.id if requested_class else None,
+        "return_class": requested_class,
     }
     return _sequence_detail(
         request,
@@ -89,9 +96,10 @@ def assign_sequence(request, subject_id, chapter_id, sequence_id):
             request,
             f"« {sequence.name} » a été affectée à {classe.name}.",
         )
-    return redirect(
+    target = reverse(
         "teacher_catalogue_sequence",
-        subject_id=subject_id,
-        chapter_id=chapter_id,
-        sequence_id=sequence_id,
+        args=[subject_id, chapter_id, sequence_id],
     )
+    if request.GET.get("classe", "").isdigit():
+        target = f"{target}?classe={request.GET['classe']}"
+    return redirect(target)

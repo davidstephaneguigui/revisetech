@@ -4,10 +4,9 @@
     <div class="col-12 col-lg-12 mx-auto py-2">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
             <h2 class="h3 fw-bold mb-0">Séquences de {{ classe.name }}</h2>
-            <button type="button" class="btn btn-primary rounded-pill px-3"
-                    data-bs-toggle="modal" data-bs-target="#addSequencesModal">
+            <a href="{% url 'teacher_catalogue_index' %}?classe={{ classe.id }}" class="btn btn-primary rounded-pill px-3">
                 <span aria-hidden="true">+</span> Choisir une séquence
-            </button>
+            </a>
         </div>
 
         {% regroup assigned_sequences by chapter as assigned_chapters %}
@@ -41,49 +40,4 @@
     </div>
 
 
-    <div class="modal fade" id="addSequencesModal" tabindex="-1"
-         aria-labelledby="addSequencesTitle" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-scrollable">
-            <form method="post" class="modal-content">
-                {% csrf_token %}
-
-                <div class="modal-header">
-                    <h3 class="modal-title h5" id="addSequencesTitle">Choisir une séquence</h3>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"
-                            aria-label="Fermer"></button>
-                </div>
-
-                <div class="modal-body">
-                    {% if available_sequences %}
-                        <fieldset>
-                            <legend class="fs-6">Séquences disponibles</legend>
-                            {% for sequence in available_sequences %}
-                                <div class="form-check">
-                                    <input type="checkbox" class="form-check-input"
-                                           name="sequences" value="{{ sequence.id }}"
-                                           id="sequence-{{ sequence.id }}">
-                                    <label class="form-check-label" for="sequence-{{ sequence.id }}">
-                                        {{ sequence.name }}
-                                    </label>
-                                </div>
-                            {% endfor %}
-                        </fieldset>
-                    {% else %}
-                        <p class="text-muted mb-0">Aucune séquence disponible à affecter.</p>
-                    {% endif %}
-                </div>
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
-                        Fermer
-                    </button>
-                    {% if available_sequences %}
-                        <button type="submit" name="add_sequences" value="1" class="btn btn-primary">
-                            Affecter à la classe
-                        </button>
-                    {% endif %}
-                </div>
-            </form>
-        </div>
-    </div>
 {% endblock %}

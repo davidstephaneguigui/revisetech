@@ -31,7 +31,7 @@ from apps.accounts.decorators import ROLE_DEFAULTS
 from apps.accounts.models import User
 from apps.authoring.models import ActivityProposal
 from apps.classroom.models import ActivitySelection, Classe, SessionCompletion
-from apps.classroom.utils import can_student_access_activity
+from apps.classroom.utils import can_student_access_activity, get_assignable_sequences
 from apps.pedagogy.models import Activity, Sequence
 
 SCHEMA_VERSION = 1
@@ -234,6 +234,7 @@ class Command(BaseCommand):
         voir évoluer consciemment.
         """
         classes = []
+        assignable = get_assignable_sequences(teacher)
         for classe in Classe.objects.filter(main_teacher=teacher).order_by("pk"):
             context = self.get_context(client, reverse("class_detail", args=[classe.pk]))
             classes.append(
@@ -243,7 +244,9 @@ class Command(BaseCommand):
                         sequence.pk for sequence in context["assigned_sequences"]
                     ),
                     "available_sequences": sorted(
-                        sequence.pk for sequence in context["available_sequences"]
+                        assignable.exclude(
+                            pk__in=classe.sequences.values_list("pk", flat=True)
+                        ).values_list("pk", flat=True)
                     ),
                     "included_sessions": sorted(
                         SessionCompletion.objects.filter(

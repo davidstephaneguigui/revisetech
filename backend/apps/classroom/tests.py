@@ -237,6 +237,23 @@ class ClassTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 301)
         self.assertEqual(response["Location"], reverse("teacher_classes"))
 
+    def test_old_class_urls_redirect_to_the_new_tree(self):
+        self.login(self.teacher)
+        legacy = {
+            "class_detail_legacy": "class_detail",
+            "class_sequences_legacy": "class_sequences",
+            "class_students_legacy": "class_students",
+            "class_student_enrollment_legacy": "class_student_enrollment",
+        }
+        for old_name, new_name in legacy.items():
+            with self.subTest(page=old_name):
+                response = self.client.get(reverse(old_name, args=[self.classe.id]))
+                self.assertEqual(response.status_code, 301)
+                self.assertEqual(
+                    response["Location"],
+                    reverse(new_name, args=[self.classe.id]),
+                )
+
 
 class SessionPreparationTests(RevisetechTestCase):
     def setUp(self):

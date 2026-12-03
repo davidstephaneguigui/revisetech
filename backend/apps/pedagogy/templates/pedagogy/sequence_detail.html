@@ -23,7 +23,46 @@
                 </div>
             {% endfor %}
         </div>
-        
+
+        {% if show_assignment %}
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} mt-4" role="alert">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+
+            <div class="card shadow-sm border-0 mt-4" style="border-radius: 12px;">
+                <div class="card-body p-4">
+                    <h3 class="h5 fw-bold mb-2">Affecter cette séquence</h3>
+                    <p class="text-muted mb-3">Choisissez la classe qui doit travailler cette séquence.</p>
+                    {% if teacher_classes %}
+                        <form method="post" action="{% url 'teacher_catalogue_assign' sequence.chapter.matiere.id sequence.chapter.id sequence.id %}" class="row g-2 align-items-end">
+                            {% csrf_token %}
+                            <div class="col-12 col-md-8">
+                                <label for="assign-classe" class="form-label small text-muted">Classe</label>
+                                <select name="classe" id="assign-classe" class="form-select" required>
+                                    <option value="">-- Choisir une classe --</option>
+                                    {% for classe in teacher_classes %}
+                                        <option value="{{ classe.id }}" {% if classe.id in assigned_class_ids %}disabled{% endif %}>
+                                            {{ classe.name }}{% if classe.id in assigned_class_ids %} (déjà affectée){% endif %}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <button type="submit" class="btn btn-primary rounded-pill px-4 w-100">Affecter</button>
+                            </div>
+                        </form>
+                    {% else %}
+                        <p class="text-muted mb-0">
+                            Vous n'avez aucune classe.
+                            <a href="{% url 'teacher_classes' %}">Créez-en une depuis « Mes classes »</a>.
+                        </p>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+
     </div>
 </div>
 {% endblock %}

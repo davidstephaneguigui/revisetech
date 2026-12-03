@@ -567,3 +567,65 @@ class LegacyAddressTests(RevisetechTestCase):
         other = Matiere.objects.create(name="Français", creator=self.designer)
         response = self.client.get(f"/matiere/{other.id}/chapitre/{self.chapter.id}/")
         self.assertEqual(response.status_code, 404)
+
+
+class TeacherCatalogueAssignmentTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence = self.make_sequence(status="VALIDEE")
+        args = [
+            self.sequence.chapter.matiere.id,
+            self.sequence.chapter.id,
+            self.sequence.id,
+        ]
+        self.sequence_url = reverse("teacher_catalogue_sequence", args=args)
+        self.assign_url = reverse("teacher_catalogue_assign", args=args)
+
+    def test_teacher_assigns_a_sequence_to_own_class(self):
+        self.login(self.teacher)
+        response = self.client.post(self.assign_url, {"classe": self.classe.id})
+        self.assertRedirects(response, self.sequence_url)
+        self.assertIn(self.sequence, self.classe.sequences.all())
+
+    def test_teacher_cannot_assign_to_another_teachers_class(self):
+        other = Classe.objects.create(
+            name="2nde B", level="Seconde", specialty="SNT",
+            main_teacher=self.other_teacher,
+        )
+        self.login(self.teacher)
+        response = self.client.post(self.assign_url, {"classe": other.id})
+        self.assertEqual(response.status_code, 404)
+        self.assertNotIn(self.sequence, other.sequences.all())
+
+    def test_assigning_twice_keeps_a_single_link(self):
+        self.login(self.teacher)
+        self.client.post(self.assign_url, {"classe": self.classe.id})
+        response = self.client.post(self.assign_url, {"classe": self.classe.id})
+        self.assertRedirects(response, self.sequence_url)
+        self.assertEqual(
+            self.classe.sequences.filter(pk=self.sequence.pk).count(),
+            1,
+        )
+
+    def test_a_draft_sequence_cannot_be_assigned(self):
+        draft = self.make_sequence(status="EN_COURS", name="Brouillon")
+        url = reverse(
+            "teacher_catalogue_assign",
+            args=[draft.chapter.matiere.id, draft.chapter.id, draft.id],
+        )
+        self.login(self.teacher)
+        response = self.client.post(url, {"classe": self.classe.id})
+        self.assertEqual(response.status_code, 404)
+        self.assertNotIn(draft, self.classe.sequences.all())
+
+    def test_the_sequence_page_offers_only_the_teachers_classes(self):
+        other = Classe.objects.create(
+            name="2nde B", level="Seconde", specialty="SNT",
+            main_teacher=self.other_teacher,
+        )
+        self.login(self.teacher)
+        response = self.client.get(self.sequence_url)
+        self.assertContains(response, "Affecter cette séquence")
+        self.assertContains(response, self.classe.name)
+        self.assertNotContains(response, other.name)
+        self.assertContains(response, self.assign_url)

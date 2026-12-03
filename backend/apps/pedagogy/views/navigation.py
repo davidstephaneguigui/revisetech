@@ -128,7 +128,7 @@ def _chapter_detail(request, subject_id, chapter_id, sequence_scope=None, catalo
     return render(request, 'pedagogy/chapter_detail.html', context)
 
 
-def _sequence_detail(request, subject_id, chapter_id, sequence_id, sequence_scope=None, catalogue=DESIGNER_CATALOGUE):
+def _sequence_detail(request, subject_id, chapter_id, sequence_id, sequence_scope=None, catalogue=DESIGNER_CATALOGUE, extra_context=None):
     """
     Display the sessions of a specific sequence.
 
@@ -156,6 +156,8 @@ def _sequence_detail(request, subject_id, chapter_id, sequence_id, sequence_scop
         ),
         'catalogue': catalogue,
     }
+    if extra_context:
+        context.update(extra_context)
 
     return render(request, 'pedagogy/sequence_detail.html', context)
 

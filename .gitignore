@@ -21,7 +21,6 @@ db.postgresql
 .idea/
 
 # Journaux de développement
-logs/
 misc/
 
 # Scripts shell

@@ -105,10 +105,9 @@ cd backend
 ./.venv/bin/python manage.py test apps --settings=config.settings_test
 ```
 
-Always pass `--settings=config.settings_test`, and always scope discovery to
-`apps`: `backend/test_deepseek.py` and `backend/test_deepseek_stream.py` match
-Django's `test*.py` pattern and call the live DeepSeek API at import time. The full
-suite takes about ten minutes.
+Always pass `--settings=config.settings_test` and scope discovery to `apps`.
+The suite runs on SQLite in memory with MD5 password hashing, so it takes
+seconds, not minutes.
 
 ## Project layout
 

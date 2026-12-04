@@ -42,11 +42,6 @@ cd backend && ./.venv/bin/python manage.py test \
   apps.learning.tests.QuizScoringTests.test_all_correct_answers_give_the_full_score --settings=config.settings_test
 ```
 
-
-**Ne jamais lancer `manage.py test` sans argument** : `backend/test_deepseek.py`
-et `backend/test_deepseek_stream.py` correspondent au motif `test*.py` de Django
-et appellent la vraie API DeepSeek à l'import.
-
 `config/settings_test.py` remplace PostgreSQL par SQLite en mémoire et PBKDF2 par
 MD5 : la suite tourne sur n'importe quel poste et les utilisateurs fabriqués par
 `apps/testing.py` coûtent des millisecondes. Pendant l'itération, ne lancer que

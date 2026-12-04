@@ -1,9 +1,5 @@
-asgiref==3.13.0
+-r requirements.txt
+
 coverage==7.17.3
-Django==6.1.2
-django-vite==3.2.0
-djangorestframework==3.18.3
-python-dotenv==1.2.4
+django-debug-toolbar==8.0.0
 ruff==0.17.5
-sqlparse==0.6.0
-tzdata==2026.5

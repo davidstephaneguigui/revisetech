@@ -1,17 +1,19 @@
 # Revisetech
 
 A Learning Management System for technology students (initially STI2D), built by a
-contract teacher around everyday classroom constraints rather than institutional ones.
+contract teacher around everyday classroom constraints rather than institutional
+ones.
 
-> **Status: early development.** One developer, no CI, no release. The sequence
-> lifecycle is mid-refactor — see [Sequence lifecycle](#sequence-lifecycle).
+> **Status: active development.** One developer, no CI, no release. The sequence
+> lifecycle refactor is delivered; the designer workspace and notifications are
+> next — see [Roadmap](#roadmap).
 
 ## Two applications, one database
 
 | | Atelier | Arena |
 |---|---|---|
 | Audience | teachers, designers, regulators | students |
-| URLs | `/teacher`, `/designer/`, `/regulation/` | `/eleve/` |
+| URLs | `/teacher/`, `/designer/`, `/regulation/` | `/eleve/` |
 | Rendering | Django templates, server-side | React SPA |
 | Styling | Bootstrap 5.3 (CDN) | project CSS |
 
@@ -28,124 +30,130 @@ immediate scoring and feedback, badges.
 
 **Teachers** — classes and invitation codes, progress tracking, session
 completion, activity selection and ordering, class-local activities, shared
-activity bank.
+activity bank, a sequence library with direct assignment.
 
 **Designers** — authoring workspace for subjects, chapters, sequences and
-sessions; quizzes; submit a sequence for review.
+sessions; quizzes; submit a sequence for review; fork a rejected sequence.
 
 **Regulators** — a single review workflow, second-review requests, devalidation
 with a mandatory reason, aggregate statistics on validated sequences.
 
 ## Sequence lifecycle
 
-Four states: `EN_COURS`, `SOUMISE`, `VALIDEE`, `ARCHIVEE`. Every transition goes
-through `apps/regulation/workflow.py`. There is no publication step: validating a
-sequence is what makes it prescribable. The full transition table lives in
-[`AGENTS.md`](AGENTS.md).
+A sequence moves through four states (`SequenceStatus`, `apps/pedagogy/models.py`):
+`EN_COURS`, `SOUMISE`, `VALIDEE`, `ARCHIVEE`. Every transition goes through
+`workflow.apply()` (`apps/regulation/workflow.py`), which checks the caller's role
+and the starting state, stamps the dates and writes a `ReviewAction`:
 
-## Tech stack
+| Action | From | To | Role |
+|---|---|---|---|
+| `submit_content` | EN_COURS | SOUMISE | Concepteur |
+| `cancel_submission` | SOUMISE | EN_COURS | Concepteur |
+| `request_second_review` | SOUMISE | SOUMISE | Régulateur |
+| `validate_content` | SOUMISE | VALIDEE | Régulateur |
+| `reject_content` | SOUMISE | ARCHIVEE | Régulateur |
+| `invalidate_content` | VALIDEE | EN_COURS | Régulateur |
+| `abandon` | VALIDEE | ARCHIVEE | Régulateur |
+| `auto_archive` | SOUMISE | ARCHIVEE | — |
 
-- Python 3.14, Django 6.1, Django REST Framework, PostgreSQL
-- React 19, React Router 7, Vite 8 via django-vite
-- Bootstrap 5.3 for the Atelier, oxlint for the frontend
+A rejection archives the sequence; to rework it, fork it. Validation makes a
+sequence prescriptible, so there is no separate publication step. Chapters,
+sessions and activities have no status of their own: they follow their sequence.
+
+## Roles
+
+Roles are Django Groups with fixed French names: `Élève`, `Enseignant`,
+`Concepteur`, `Régulateur`, `Administrateur`. Read them only through
+`get_user_roles` and the `role_required` / `is_teacher` / `is_designer` /
+`is_regulator` helpers (`apps/accounts/decorators.py`), never by querying groups
+directly. There is no inheritance: a regulator account also carries the
+`Concepteur` group because it was granted at creation (`ROLE_DEFAULTS`). Accounts
+are created in `/admin/`, where the add form asks for a single role.
+
+## What a student sees
+
+A sequence is visible only if it is assigned to one of the student's classes
+(`can_student_access_sequence`, `apps/classroom/utils.py`): `VALIDEE` for
+everyone, `SOUMISE` only to the class's main teacher, when they created it. An
+activity is reachable when it is selected for the class or local to it, its
+sequence is visible and its session is included. Outside the preview of a
+`SOUMISE` sequence, the session must also be validated, as must the
+session-activity link.
 
 ## Getting started
 
-Prerequisites: Python 3.14, Node.js 22+, a PostgreSQL server running locally.
-
-### Backend
+Requires Python, PostgreSQL and Node. From `backend/`:
 
 ```bash
-git clone https://github.com/davidstephaneguigui/revisetech.git
-cd revisetech/backend
-
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
 ```
 
-Create `backend/.env` from the template:
+Copy `backend/.env.example` to `backend/.env`, then fill in `SECRET_KEY` and the
+`DB_*` values. Create the PostgreSQL role and database they name:
 
 ```bash
-cp .env.example .env
+sudo -u postgres createuser --pwprompt revisetech_user
+sudo -u postgres createdb -O revisetech_user revisetech_db
 ```
-
-Replace `SECRET_KEY` and `DB_PASSWORD` with real values. `SECRET_KEY` has no
-default: Django refuses to start without it. The database and its role must
-exist before migrating.
+Run the migrations and the server:
 
 ```bash
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver
+./.venv/bin/python manage.py migrate
+./.venv/bin/python manage.py runserver
 ```
-
-Run every backend command from `backend/`: `.env` is loaded from the process
-working directory, so a command issued from the repository root finds no settings.
-
-### Frontend
+In development, Django pages load their assets from Vite (`DJANGO_VITE` uses
+`dev_mode = DEBUG`), so start it too:
 
 ```bash
-cd revisetech/frontend
+cd frontend
 npm install
 npm run dev
 ```
 
-`DJANGO_VITE` uses `dev_mode = DEBUG`, so with `DEBUG=True` the Django pages fetch
-their assets from the Vite server. Keep both servers running, or the Atelier loads
-no CSS.
 
-`./servers.sh` starts the two of them, if it exists locally (it is gitignored).
-
-- Atelier: <http://127.0.0.1:8000/>
-- Arena: <http://127.0.0.1:8000/eleve/>
-- Admin: <http://127.0.0.1:8000/admin/>
-
-## Tests
+## Tests and checks
 
 ```bash
-cd backend
-./.venv/bin/python manage.py test apps --settings=config.settings_test
+cd backend && ./.venv/bin/python manage.py test apps --settings=config.settings_test
+cd backend && ./.venv/bin/ruff check .
+cd frontend && npm run lint
+cd frontend && npm run build
 ```
 
-Always pass `--settings=config.settings_test` and scope discovery to `apps`.
-The suite runs on SQLite in memory with MD5 password hashing, so it takes
-seconds, not minutes.
+Always pass `--settings=config.settings_test` and scope discovery to `apps`. The test settings replace PostgreSQL with in-memory SQLite and PBKDF2 with MD5, so the full suite (276 tests) runs in seconds. While iterating, run only the app or module you changed:
+
+```bash
+cd backend && ./.venv/bin/python manage.py test apps.learning --settings=config.settings_test
+```
+
+The build writes `frontend/dist/manifest.json`, which django-vite reads outside `DEBUG`.
 
 ## Project layout
 
 ```text
 backend/
-  config/           settings and root URLs
-  apps/             accounts, authoring, classroom, core, learning, pedagogy, regulation
-  ai_services/      LLM helpers, inactive: DEEPSEEK_API_KEY is not defined in settings
-frontend/
-  src/main.jsx      mounts #arena-root, QuizPlayer and SlideViewer
-  dist/             Vite build output, read by django-vite
-misc/logs/          development journal (gitignored)
+  config/      Django project: settings, URLs, WSGI
+  apps/        accounts, authoring, classroom, core, learning, pedagogy, regulation
+  templates/   Django templates for the Atelier
+frontend/      React SPA for the Arena, bundled by Vite
+docs/schema.md database schema reference
 ```
-
-## Contributing
-
-Operational rules, commands, architecture notes and known pitfalls live in
-[`AGENTS.md`](AGENTS.md), in French. Read it before touching the code: it is more
-current than this file.
+`misc/` holds the journals and local scripts; it is ignored by Git.
 
 ## Roadmap
 
-- [x] REST API for the Arena (DRF)
-- [x] Student interface migrated to React
-- [x] Backend and frontend split into two directories
-- [ ] Finish the lifecycle refactor: archive metadata, authorship rule, fork service
-- [ ] Scheduled archiving, with 7-day and 24-hour notice to regulators and designers
-- [ ] Activate the AI endpoints
-- [ ] PWA: service worker, offline mode
-- [ ] CI and frontend tests
+The lifecycle refactor is closed. What remains:
 
-## License
+- **J5** — deployment: database, backup and restore drill, Docker image, static
+  files, legal notice.
+- **J13** — designer workspace in three entries: workshop, catalogue, validated
+  sequences.
+- **J14–J15** — persistent notifications, then the J-7 and J-24h archiving notices.
+- **J16–J20** — AI: provider key, prompt-generated activities and quizzes, local
+  model study.
 
-No license file yet. Until one is added, treat the code as all rights reserved.
-
----
-
-Developed by David Guigui.
+A Learning Management System for technology students (initially STI2D), built by
+_David Guigui_, a contract teacher, around everyday classroom constraints rather
+than institutional ones.

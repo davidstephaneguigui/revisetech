@@ -4,7 +4,7 @@
 
 Deux applications partagent une seule base Django :
 
-- **Atelier** (`/`, `/designer/`, `/regulation/`) : gabarits Django rendus côté
+- **Atelier** (`/teacher/`, `/designer/`, `/regulation/`) : gabarits Django rendus côté
   serveur, Bootstrap, pour les enseignants, les concepteurs et les régulateurs.
 - **Arena** (`/eleve/`) : SPA React pour les élèves, montée sur `#arena-root`
   et empaquetée par django-vite.

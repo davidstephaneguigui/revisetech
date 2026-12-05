@@ -1,8 +1,8 @@
 # Revisetech
 
-A Learning Management System for technology students (initially STI2D), built by a
-contract teacher around everyday classroom constraints rather than institutional
-ones.
+A Learning Management System for technology students (initially STI2D), built by
+David Guigui, a contract teacher, around everyday classroom constraints rather
+than institutional ones.
 
 > **Status: active development.** One developer, no CI, no release. The sequence
 > lifecycle refactor is delivered; the designer workspace and notifications are

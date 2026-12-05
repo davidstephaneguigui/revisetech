@@ -11,9 +11,12 @@ contract teacher around everyday classroom constraints rather than institutional
 | | Atelier | Arena |
 |---|---|---|
 | Audience | teachers, designers, regulators | students |
-| URLs | `/`, `/designer/`, `/regulation/` | `/eleve/` |
+| URLs | `/teacher`, `/designer/`, `/regulation/` | `/eleve/` |
 | Rendering | Django templates, server-side | React SPA |
 | Styling | Bootstrap 5.3 (CDN) | project CSS |
+
+`/` is not a space: it redirects to the account's primary space
+(`primary_space`, `apps/accounts/decorators.py`).
 
 Both run in the same Django process and share one PostgreSQL database. The SPA is
 bundled by django-vite and mounted on `#arena-root`.

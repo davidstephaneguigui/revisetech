@@ -153,7 +153,3 @@ The lifecycle refactor is closed. What remains:
 - **J14–J15** — persistent notifications, then the J-7 and J-24h archiving notices.
 - **J16–J20** — AI: provider key, prompt-generated activities and quizzes, local
   model study.
-
-A Learning Management System for technology students (initially STI2D), built by
-_David Guigui_, a contract teacher, around everyday classroom constraints rather
-than institutional ones.

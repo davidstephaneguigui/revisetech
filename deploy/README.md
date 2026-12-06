@@ -38,6 +38,24 @@ podman compose up --build -d
 Open `http://localhost:8000`. Stop with `podman compose down`; add `-v` to
 delete the database and media volumes.
 
+If no compose provider is installed, run the two containers directly:
+
+```bash
+set -a; . ./.env; set +a
+podman network exists revisetech || podman network create revisetech
+podman volume exists revisetech_pgdata || podman volume create revisetech_pgdata
+podman volume exists revisetech_media || podman volume create revisetech_media
+podman run -d --name revisetech-db --network revisetech \
+  -e POSTGRES_DB="$DB_NAME" -e POSTGRES_USER="$DB_USER" \
+  -e POSTGRES_PASSWORD="$DB_PASSWORD" \
+  -v revisetech_pgdata:/var/lib/postgresql/data \
+  docker.io/library/postgres:17-alpine
+podman run -d --name revisetech-web --network revisetech \
+  --env-file .env -e DB_HOST=revisetech-db -p 8000:8000 \
+  -v revisetech_media:/app/backend/media:U \
+  localhost/revisetech:local
+```
+
 ## External PostgreSQL
 
 ```bash

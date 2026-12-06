@@ -4,6 +4,7 @@ import json
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from django.conf import settings
 from django.core.management import call_command
@@ -342,4 +343,17 @@ class SettingsTests(SimpleTestCase):
     def test_secret_key_is_not_the_one_published_in_the_repository(self):
         """Rapport 2.6 : la clé secrète est écrite en clair dans settings.py."""
         self.assertFalse(settings.SECRET_KEY.startswith("django-insecure-"))
+
+
+class HealthCheckTests(RevisetechTestCase):
+    def test_healthz_reports_ok(self):
+        response = self.client.get(reverse("healthz"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+
+    @patch("apps.core.views.views.database_is_ready", return_value=False)
+    def test_healthz_reports_unavailable(self, database_is_ready):
+        response = self.client.get(reverse("healthz"))
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"status": "unavailable"})
 

@@ -28,3 +28,6 @@ servers.sh
 
 # Exports de base de données
 data_backup.json
+
+# Fichiers statiques collectés
+backend/staticfiles/

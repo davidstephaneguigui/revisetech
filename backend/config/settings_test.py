@@ -28,3 +28,6 @@ DATABASES = {
 }
 
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+# WhiteNoise would scan a STATIC_ROOT that tests never build.
+WHITENOISE_AUTOREFRESH = True

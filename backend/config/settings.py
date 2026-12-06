@@ -31,10 +31,39 @@ if not SECRET_KEY:
         "SECRET_KEY is missing: add it to backend/.env (see README)."
     )
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'False').lower() in {'1', 'true', 'yes', 'on'}
 
+def env_flag(name, default=False):
+    """Read a boolean environment variable."""
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {'1', 'true', 'yes', 'on'}
+
+
+# SECURITY WARNING: don't run with debug turned on in production!
+DEBUG = env_flag('DEBUG')
+
+# Loopback stays allowed so the image health check works behind any proxy.
 ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
+ALLOWED_HOSTS += [
+    host.strip()
+    for host in os.getenv('DJANGO_ALLOWED_HOSTS', '').split(',')
+    if host.strip()
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+
+if env_flag('DJANGO_BEHIND_PROXY'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    USE_X_FORWARDED_HOST = True
+
+SECURE_COOKIES = env_flag('DJANGO_SECURE_COOKIES')
+SESSION_COOKIE_SECURE = SECURE_COOKIES
+CSRF_COOKIE_SECURE = SECURE_COOKIES
 
 # django-debug-toolbar is a development aid and must stay out of production.
 INTERNAL_IPS = ['127.0.0.1']
@@ -67,6 +96,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.locale.LocaleMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -167,11 +197,25 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
-STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_DIRS = [
+    BASE_DIR / 'static',
+    BASE_DIR.parent / 'frontend' / 'dist',
+]
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+    },
+}
 
 # Media files (User-uploaded files like SCORM, H5P, PDF)
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+SERVE_MEDIA = env_flag('SERVE_MEDIA')
 
 
 # Email
@@ -197,10 +241,3 @@ DJANGO_VITE = {
         "manifest_path": BASE_DIR.parent / "frontend" / "dist" / "manifest.json",
     }
 }
-
-# Indiquer à Django où chercher les fichiers statiques de React
-# (J'ai supprimé le premier STATICFILES_DIRS pour ne garder que celui-ci)
-STATICFILES_DIRS = [
-    BASE_DIR / "static",
-    BASE_DIR.parent / "frontend" / "dist",
-]

@@ -1,0 +1,61 @@
+# Build from the repository root:
+#   ./deploy/build.sh
+# or:
+#   podman build --format docker -f deploy/Containerfile -t localhost/revisetech:local .
+
+ARG PYTHON_VERSION=3.13
+ARG NODE_VERSION=24
+
+FROM node:${NODE_VERSION}-slim AS frontend
+
+WORKDIR /build/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+
+FROM python:${PYTHON_VERSION}-slim AS runtime
+
+ARG GIT_SHA=unknown
+
+LABEL org.opencontainers.image.title="Revisetech" \
+      org.opencontainers.image.source="https://github.com/davidstephaneguigui/revisetech" \
+      org.opencontainers.image.revision="${GIT_SHA}"
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PATH="/opt/venv/bin:${PATH}"
+
+RUN groupadd --gid 10001 app \
+    && useradd --uid 10001 --gid app --no-create-home \
+        --home-dir /app --shell /usr/sbin/nologin app
+
+WORKDIR /app
+COPY backend/requirements.txt /app/backend/requirements.txt
+RUN python -m venv /opt/venv \
+    && /opt/venv/bin/pip install -r /app/backend/requirements.txt
+
+COPY backend/ /app/backend/
+COPY --from=frontend /build/frontend/dist/ /app/frontend/dist/
+
+RUN SECRET_KEY=build-only python backend/manage.py check \
+    && SECRET_KEY=build-only python backend/manage.py collectstatic --noinput \
+    && mkdir -p /app/backend/media \
+    && chown -R app:app /app/backend/media
+
+COPY deploy/entrypoint.sh deploy/wait_for_db.py /usr/local/bin/
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh /usr/local/bin/wait_for_db.py \
+    && chmod 0755 /usr/local/bin/entrypoint.sh /usr/local/bin/wait_for_db.py
+
+USER app
+WORKDIR /app/backend
+VOLUME ["/app/backend/media"]
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

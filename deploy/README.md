@@ -1,0 +1,98 @@
+# Deployment package
+
+`deploy` is the delivery branch: it carries the container package, while `main`
+carries the application code and settings. Merge `main` into `deploy` before
+each build; do not edit application code here.
+
+## Build
+
+From the repository root:
+
+```bash
+./deploy/build.sh
+```
+
+or:
+
+```bash
+podman build --format docker \
+  --build-arg GIT_SHA="$(git rev-parse --short HEAD)" \
+  -f deploy/Containerfile \
+  -t localhost/revisetech:local .
+```
+
+The build has two stages: Node 24 builds the SPA, Python 3.13 installs the
+runtime requirements and collects static files. The final image runs as UID
+10001 and exposes port 8000.
+
+## Run with PostgreSQL
+
+```bash
+cd deploy
+cp .env.example .env
+# Replace SECRET_KEY and DB_PASSWORD in .env.
+podman compose up --build -d
+# or: podman-compose up --build -d
+```
+
+Open `http://localhost:8000`. Stop with `podman compose down`; add `-v` to
+delete the database and media volumes.
+
+## External PostgreSQL
+
+```bash
+podman volume create revisetech_media
+podman run -d --name revisetech \
+  --env-file deploy/.env \
+  -e DB_HOST=db.example.org \
+  -p 8000:8000 \
+  -v revisetech_media:/app/backend/media:U \
+  localhost/revisetech:local
+```
+
+The database must already exist. If the media volume is not writable by UID
+10001, add `:U` to the volume mount.
+
+## Migrations
+
+The entrypoint waits for PostgreSQL, applies `migrate --noinput`, then starts
+Gunicorn. For a separate step:
+
+```bash
+podman run --rm --env-file deploy/.env -e RUN_MIGRATIONS=0 \
+  localhost/revisetech:local python manage.py migrate --noinput
+```
+
+Set `RUN_MIGRATIONS=0` on every replica when several run at once.
+
+## Static files, media, health
+
+Static files are collected into the image and served by WhiteNoise. Media lives
+in `/app/backend/media`. `SERVE_MEDIA=1` lets Django serve `/media/` for a
+standalone container; behind a proxy, set `0` and serve the volume from the
+proxy.
+
+`GET /healthz` returns `200 {"status":"ok"}` when Django can execute `SELECT 1`,
+and `503` otherwise.
+
+## Push
+
+```bash
+revision="$(git rev-parse --short HEAD)"
+podman tag localhost/revisetech:local registry.example.org/revisetech:${revision}
+podman push registry.example.org/revisetech:${revision}
+```
+
+## Production checklist
+
+- `SECRET_KEY` is long, random, and not the example value.
+- `DB_PASSWORD` is strong; PostgreSQL is backed up.
+- `DJANGO_ALLOWED_HOSTS` names the public host.
+- `DJANGO_CSRF_TRUSTED_ORIGINS` names the public HTTPS origin.
+- TLS terminates at the proxy; set `DJANGO_BEHIND_PROXY=1` and
+  `DJANGO_SECURE_COOKIES=1`.
+- `SERVE_MEDIA=0`; the proxy serves the media volume.
+- `RUN_MIGRATIONS=0` if several containers start at once.
+- If Gunicorn is behind a proxy container, set `FORWARDED_ALLOW_IPS` to the
+  proxy address, or `*` on a trusted network.
+- The media volume and PostgreSQL are included in backups.

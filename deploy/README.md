@@ -54,6 +54,12 @@ sequence on a Debian/Ubuntu machine, as root, with no cloud metadata: it ends
 with a smoke test of `/healthz`, `/login/`, the static CSS and a real login
 with the demo account. Use it before touching the EC2 instance.
 
+The build uses the host network on purpose, and the stack falls back to host
+networking when the machine cannot create network namespaces (no
+`/dev/net/tun`, the `pasta failed` error common in VMs and nested containers).
+Force a mode with `DEMO_NETWORK=host` or `DEMO_NETWORK=bridge`; in host mode
+PostgreSQL also listens on 5432 of the host, so keep that port closed.
+
 ## Run with PostgreSQL
 
 ```bash

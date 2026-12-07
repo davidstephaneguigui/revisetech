@@ -5,10 +5,15 @@
 #   sudo bash deploy/debian-demo.sh
 #
 # Même séquence que deploy/ec2-demo.sh (Podman, PostgreSQL en mémoire, Django
-# sur :8000, compte admin), avec trois différences :
+# sur :8000, compte admin), avec quatre différences :
 #   - pas de sudo, le script tourne déjà en root ;
 #   - pas de métadonnées EC2 ni de groupe de sécurité : tout est local ;
-#   - une étape 8 vérifie à la fin que les URL répondent vraiment.
+#   - la construction utilise le réseau hôte, et la pile bascule d'elle-même en
+#     réseau hôte si l'environnement refuse les espaces de noms réseau
+#     (VM sans /dev/net/tun, message « pasta failed ») ;
+#   - une dernière étape vérifie que les URL répondent vraiment.
+#
+# Forcer un mode réseau : DEMO_NETWORK=host|bridge|auto (défaut auto).
 #
 # C'est un script de recette, pas le script de démonstration client.
 # Aucune donnée n'est conservée.
@@ -26,7 +31,7 @@ IMAGE=localhost/revisetech:demo
 DB_NAME=revisetech
 DB_USER=revisetech
 
-TOTAL=8
+TOTAL=7
 STEP=0
 SMOKE_FAIL=0
 
@@ -190,8 +195,10 @@ step "Construction de l'image (3 à 6 minutes, c'est normal)"
 
 info "Node compile l'interface élève, puis Python installe Django et collecte les fichiers statiques."
 info "les images de base sont téléchargées au premier lancement."
+info "construction en réseau hôte : npm a besoin de sortir, sans espace de noms réseau."
 revision=$(cd "$REPO_DIR" && git rev-parse --short HEAD 2>/dev/null || echo demo)
 (cd "$REPO_DIR" && podman build \
+    --network host \
     --format docker \
     --build-arg "GIT_SHA=$revision" \
     -f deploy/Containerfile \
@@ -199,81 +206,123 @@ revision=$(cd "$REPO_DIR" && git rev-parse --short HEAD 2>/dev/null || echo demo
 podman image exists "$IMAGE" || die "L'image n'est pas présente après la construction."
 ok "image prête : $IMAGE ($revision)"
 
-# --- 5. Pod et PostgreSQL ----------------------------------------------------
+# --- 5. Pile applicative -----------------------------------------------------
 
-step "Démarrage de la base de données (éphémère)"
+step "Démarrage de PostgreSQL et de Django"
+
+secret_key=$(random_hex)
+db_password=$(random_hex)
+
+# Démarre la pile dans un mode réseau donné. Retourne 1 si l'environnement
+# refuse (pasta sans /dev/net/tun, pont indisponible, port occupé…), pour que
+# l'appelant puisse tenter le mode suivant.
+start_stack() {
+    local mode=$1 internal_port=$DEMO_PORT i container running
+    local publish=()
+    if [ "$mode" = "bridge" ]; then
+        publish=(--publish "${DEMO_PORT}:8000")
+        internal_port=8000
+    fi
+
+    info "réseau $mode, port ${DEMO_PORT}"
+    podman pod create --name "$POD" --network "$mode" "${publish[@]}" >/dev/null || return 1
+
+    podman run -d --pod "$POD" --name "$DB" \
+        -e POSTGRES_DB="$DB_NAME" \
+        -e POSTGRES_USER="$DB_USER" \
+        -e POSTGRES_PASSWORD="$db_password" \
+        --tmpfs /var/lib/postgresql/data:rw,size=1g,mode=1777 \
+        docker.io/library/postgres:17-alpine >/dev/null || return 1
+    info "PostgreSQL lancé, données uniquement en mémoire"
+
+    podman run -d --pod "$POD" --name "$WEB" \
+        -e SECRET_KEY="$secret_key" \
+        -e DEBUG=False \
+        -e DJANGO_ALLOWED_HOSTS='*' \
+        -e DJANGO_CSRF_TRUSTED_ORIGINS= \
+        -e DJANGO_BEHIND_PROXY=0 \
+        -e DJANGO_SECURE_COOKIES=0 \
+        -e SERVE_MEDIA=1 \
+        -e RUN_MIGRATIONS=1 \
+        -e WAIT_FOR_DB=1 \
+        -e DB_WAIT_SECONDS=180 \
+        -e DB_NAME="$DB_NAME" \
+        -e DB_USER="$DB_USER" \
+        -e DB_PASSWORD="$db_password" \
+        -e DB_HOST=127.0.0.1 \
+        -e DB_PORT=5432 \
+        -e PORT="$internal_port" \
+        -e GUNICORN_WORKERS=3 \
+        -e FORWARDED_ALLOW_IPS=127.0.0.1 \
+        --tmpfs /app/backend/media:rw,size=256m \
+        "$IMAGE" >/dev/null || return 1
+
+    info "attente de /healthz (jusqu'à 3 minutes)…"
+    for i in $(seq 1 90); do
+        if curl -fsS --max-time 2 "http://127.0.0.1:${DEMO_PORT}/healthz" >/dev/null 2>&1; then
+            if [ -t 1 ]; then printf '\r\033[K'; fi
+            return 0
+        fi
+        # Un conteneur arrêté ne reviendra pas : inutile d'attendre 3 minutes.
+        for container in "$DB" "$WEB"; do
+            running=$(podman container inspect -f '{{.State.Running}}' "$container" 2>/dev/null || echo false)
+            if [ "${running:-false}" != "true" ]; then
+                if [ -t 1 ]; then printf '\r\033[K'; fi
+                return 1
+            fi
+        done
+        if [ -t 1 ]; then
+            printf '\r    %s·%s attente %ds…' "$D" "$N" "$((i * 2))"
+        fi
+        sleep 2
+    done
+    if [ -t 1 ]; then printf '\r\033[K'; fi
+    return 1
+}
+
+case "${DEMO_NETWORK:-auto}" in
+    host) modes=(host) ;;
+    bridge) modes=(bridge) ;;
+    *)
+        if [ ! -e /dev/net/tun ]; then
+            info "/dev/net/tun absent : espaces de noms réseau impossibles, réseau hôte."
+            modes=(host)
+        else
+            modes=(bridge host)
+        fi
+        ;;
+esac
 
 if podman pod exists "$POD" >/dev/null 2>&1; then
     info "un pod $POD existait : il est supprimé, rien n'est conservé."
     podman pod rm -f "$POD" >/dev/null 2>&1 || true
 fi
 
-podman pod create --name "$POD" --publish "${DEMO_PORT}:8000" >/dev/null
-ok "pod créé, port ${DEMO_PORT} publié sur la machine"
-
-db_password=$(random_hex)
-info "téléchargement de l'image PostgreSQL au premier lancement (~80 Mo)…"
-podman run -d --pod "$POD" --name "$DB" \
-    -e POSTGRES_DB="$DB_NAME" \
-    -e POSTGRES_USER="$DB_USER" \
-    -e POSTGRES_PASSWORD="$db_password" \
-    --tmpfs /var/lib/postgresql/data:rw,size=1g,mode=1777 \
-    docker.io/library/postgres:17-alpine >/dev/null
-ok "PostgreSQL démarré, données uniquement en mémoire"
-
-# --- 6. Django ---------------------------------------------------------------
-
-step "Démarrage de Django (migrations comprises)"
-
-info "le conteneur attend la base, applique les migrations, puis lance Gunicorn."
-
-secret_key=$(random_hex)
-podman run -d --pod "$POD" --name "$WEB" \
-    -e SECRET_KEY="$secret_key" \
-    -e DEBUG=False \
-    -e DJANGO_ALLOWED_HOSTS='*' \
-    -e DJANGO_CSRF_TRUSTED_ORIGINS= \
-    -e DJANGO_BEHIND_PROXY=0 \
-    -e DJANGO_SECURE_COOKIES=0 \
-    -e SERVE_MEDIA=1 \
-    -e RUN_MIGRATIONS=1 \
-    -e WAIT_FOR_DB=1 \
-    -e DB_WAIT_SECONDS=180 \
-    -e DB_NAME="$DB_NAME" \
-    -e DB_USER="$DB_USER" \
-    -e DB_PASSWORD="$db_password" \
-    -e DB_HOST=127.0.0.1 \
-    -e DB_PORT=5432 \
-    -e PORT=8000 \
-    -e GUNICORN_WORKERS=3 \
-    -e FORWARDED_ALLOW_IPS=127.0.0.1 \
-    --tmpfs /app/backend/media:rw,size=256m \
-    "$IMAGE" >/dev/null
-
-info "attente de la réponse de /healthz (jusqu'à 3 minutes)…"
-ready=0
-for i in $(seq 1 90); do
-    if curl -fsS --max-time 2 "http://127.0.0.1:${DEMO_PORT}/healthz" >/dev/null 2>&1; then
-        ready=1
+started=0
+NET_MODE=''
+for mode in "${modes[@]}"; do
+    if start_stack "$mode"; then
+        started=1
+        NET_MODE=$mode
         break
     fi
-    if ! podman container exists "$WEB" >/dev/null 2>&1; then
-        die "Le conteneur web s'est arrêté. Journaux : podman logs $WEB"
-    fi
-    if [ -t 1 ]; then
-        printf '\r    %s·%s attente %ds…' "$D" "$N" "$((i * 2))"
-    fi
-    sleep 2
+    warn "échec en réseau $mode, la pile est supprimée puis retentée autrement"
+    podman pod rm -f "$POD" >/dev/null 2>&1 || true
 done
-if [ "$ready" -ne 1 ]; then
-    die "Django n'a pas répondu. Journaux : podman logs $WEB"
-fi
-if [ -t 1 ]; then
-    printf '\r\033[K'
-fi
-ok "Django répond sur le port ${DEMO_PORT}"
 
-# --- 7. Compte de démonstration ----------------------------------------------
+if [ "$started" -ne 1 ]; then
+    die "Aucun mode réseau n'a fonctionné. Journaux : podman logs $WEB
+Si l'erreur mentionne pasta ou /dev/net/tun, l'environnement interdit les
+espaces de noms réseau : relancez avec DEMO_NETWORK=host."
+fi
+
+if [ "$NET_MODE" = "host" ]; then
+    ok "Django répond sur le port ${DEMO_PORT} (réseau hôte)"
+else
+    ok "Django répond sur le port ${DEMO_PORT} (réseau pont, port publié)"
+fi
+
+# --- 6. Compte de démonstration ----------------------------------------------
 
 step "Création du compte ${DEMO_ADMIN_USER}"
 
@@ -325,7 +374,7 @@ PY
 
 ok "compte prêt et vérifié"
 
-# --- 8. Tests de fumée -------------------------------------------------------
+# --- 7. Tests de fumée -------------------------------------------------------
 
 step "Vérification des pages (sans navigateur)"
 
@@ -356,6 +405,10 @@ printf '\n  À essayer : /login/ · /admin/ · /teacher/ · /designer/ · /regul
 printf '\n  Journaux : podman logs -f %s\n' "$WEB"
 printf '  Arrêt    : podman pod rm -f %s\n' "$POD"
 printf '  Aucune donnée n’est conservée : relancer le script repart de zéro.\n'
+if [ "${NET_MODE:-}" = "host" ]; then
+    printf '\n  Réseau hôte (environnement sans /dev/net/tun) : PostgreSQL écoute aussi\n'
+    printf '  sur le port 5432 de cette machine. Ne pas exposer ce port au réseau.\n'
+fi
 if [ -n "${lan_ip:-}" ] && [ "$lan_ip" != "127.0.0.1" ]; then
     printf '\n  Depuis une autre machine, si le port reste fermé : ufw allow %s/tcp\n' "$DEMO_PORT"
 fi

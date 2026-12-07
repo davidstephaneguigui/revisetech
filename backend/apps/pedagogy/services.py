@@ -67,3 +67,10 @@ def fork_sequence(original, author, comment=""):
         )        
 
     return variant
+
+
+def flag_activity_sequences_for_review(activity):
+    """Mark every sequence that uses this activity as changed."""
+    Sequence.objects.filter(
+        pk__in=activity.sessions.values("sequence_id")
+    ).update(has_unreviewed_changes=True)

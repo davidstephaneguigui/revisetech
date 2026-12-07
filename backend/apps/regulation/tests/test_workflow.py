@@ -43,6 +43,15 @@ class TimestampTests(RevisetechTestCase):
         self.assertIsNotNone(sequence.validated_at)
         self.assertIsNone(sequence.submitted_at)
 
+    def test_validation_clears_unreviewed_changes(self):
+        sequence = self.make_sequence(
+            status="SOUMISE",
+            has_unreviewed_changes=True,
+        )
+        workflow.apply(sequence, "validate_content", self.regulator)
+        sequence.refresh_from_db()
+        self.assertFalse(sequence.has_unreviewed_changes)
+
     def test_invalidation_clears_the_validation_date(self):
         sequence = self.make_sequence(status="VALIDEE", validated_at=timezone.now())
         workflow.apply(sequence, "invalidate_content", self.regulator)

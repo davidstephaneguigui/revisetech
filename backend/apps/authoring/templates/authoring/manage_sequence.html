@@ -43,6 +43,12 @@
                         {{ sequence.get_status_display }}
                     </span>
 
+                    {% if sequence.status == 'VALIDEE' and sequence.has_unreviewed_changes %}
+                        <span class="badge bg-warning text-dark fs-6 rounded-pill px-3 py-2">
+                            Modifications à vérifier
+                        </span>
+                    {% endif %}
+
                     <!-- Bouton Supprimer (si brouillon) -->
                     {% if sequence.status == 'EN_COURS' %}
                         <form method="post" action="{% url 'delete_sequence' sequence.id %}" class="m-0" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer définitivement cette séquence ? Cette action est irréversible.');">

@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer
 from apps.pedagogy.models import Activity, Choice, Sequence, Session, SessionPhase
+from apps.pedagogy.services import flag_activity_sequences_for_review
 
 from ..forms import ActivityForm, SessionDetailImportForm, SessionForm
 
@@ -164,6 +165,7 @@ def manage_session(request, session_id, sequence_id=None):
             activity = form.save(commit=False)
             activity.save()
             activity.sessions.add(session)
+            flag_activity_sequences_for_review(activity)
             messages.success(request, "L'activité a été créée avec succès.")
             return redirect(
                 "manage_session",

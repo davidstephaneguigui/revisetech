@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer
 from apps.pedagogy.models import Activity, Choice, Question
+from apps.pedagogy.services import flag_activity_sequences_for_review
 
 from ..forms import ActivityForm, ChoiceForm, QuestionForm
 
@@ -33,6 +34,7 @@ def edit_activity(request, activity_id):
         form = ActivityForm(request.POST, request.FILES, instance=activity)
         if form.is_valid():
             form.save()
+            flag_activity_sequences_for_review(activity)
             messages.success(request, "L’activité a été modifiée avec succès.")
             return redirect("manage_session", session_id=session.pk)
     else:
@@ -70,8 +72,10 @@ def delete_question(request, question_id):
     Delete a specific question and its choices.
     """
     question = get_object_or_404(Question, id=question_id, activity__sessions__sequence__creator=request.user)
-    activity_id = question.activity.id
+    activity = question.activity
+    activity_id = activity.id
     question.delete()
+    flag_activity_sequences_for_review(activity)
     messages.success(request, "La question a été supprimée.")
     return redirect('manage_quiz_questions', activity_id=activity_id)
 
@@ -113,6 +117,7 @@ def manage_quiz_questions(request, activity_id):
                         is_correct=is_correct
                     )
             
+            flag_activity_sequences_for_review(activity)
             messages.success(request, "La question et ses choix ont été ajoutés avec succès.")
             return redirect('manage_quiz_questions', activity_id=activity.id)
     else:
@@ -148,6 +153,7 @@ def manage_question_choices(request, question_id):
         formset = ChoiceFormSet(request.POST, instance=question)
         if formset.is_valid():
             formset.save()
+            flag_activity_sequences_for_review(question.activity)
             messages.success(request, "Les choix ont été enregistrés avec succès.")
             return redirect('manage_quiz_questions', activity_id=question.activity.id)
     else:

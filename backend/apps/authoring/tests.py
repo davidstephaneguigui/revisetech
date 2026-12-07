@@ -162,7 +162,6 @@ class ActivityAndQuizTests(RevisetechTestCase):
         )
         self.assertFalse(Activity.objects.filter(title="Fichier piégé").exists())
 
-    @expectedFailure
     def test_editing_a_published_activity_flags_the_sequence_for_review(self):
         """Rapport 3.9 : un contenu publié se modifie sans nouvelle relecture."""
         sequence, session, quiz = self.make_published_quiz()
@@ -173,6 +172,53 @@ class ActivityAndQuizTests(RevisetechTestCase):
         sequence.refresh_from_db()
         self.assertTrue(sequence.has_unreviewed_changes)
 
+    def test_editing_a_shared_activity_flags_every_sequence(self):
+        first_sequence, first_session, quiz = self.make_published_quiz()
+        second_sequence = self.make_sequence(
+            status="VALIDEE",
+            name="Séquence partagée",
+        )
+        self.make_session(second_sequence).activities.add(quiz)
+
+        self.client.post(
+            reverse("edit_activity", args=[quiz.id]),
+            {"title": "Titre partagé", "activity_type": "QUIZ"},
+        )
+
+        first_sequence.refresh_from_db()
+        second_sequence.refresh_from_db()
+        self.assertTrue(first_sequence.has_unreviewed_changes)
+        self.assertTrue(second_sequence.has_unreviewed_changes)
+
+    def test_adding_an_activity_flags_the_sequence(self):
+        self.client.post(
+            reverse("manage_session", args=[self.session.id]),
+            {
+                "title": "Activité ajoutée",
+                "activity_type": "COURSE",
+                "content": "Contenu",
+            },
+        )
+        self.sequence.refresh_from_db()
+        self.assertTrue(self.sequence.has_unreviewed_changes)
+
+    def test_adding_a_question_flags_the_sequence(self):
+        quiz = self.make_quiz(self.session, questions=0)
+        self.client.post(
+            reverse("manage_quiz_questions", args=[quiz.id]),
+            {
+                "text": "Nouvelle question",
+                "order": 1,
+                "choice_1": "Oui",
+                "choice_2": "Non",
+                "choice_3": "",
+                "choice_4": "",
+                "correct_choice": "1",
+            },
+        )
+        self.sequence.refresh_from_db()
+        self.assertTrue(self.sequence.has_unreviewed_changes)
+        
 
 class ProposalTests(RevisetechTestCase):
     def setUp(self):

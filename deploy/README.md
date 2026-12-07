@@ -25,6 +25,30 @@ The build has two stages: Node 24 builds the SPA, Python 3.13 installs the
 runtime requirements and collects static files. The final image runs as UID
 10001 and exposes port 8000.
 
+## Demo on EC2 (POC)
+
+`ec2-demo.sh` installs Podman, builds the image, starts PostgreSQL and Django in
+a single pod with **in-memory data only**, creates `admin` /
+`revisetechdemo2026`, and prints the security-group rule to open. No Caddy, no
+TLS, no volume: restarting the instance or rerunning the script starts from
+scratch.
+
+```bash
+# on your machine
+scp -r revisetech ec2-user@<public-ip>:~/
+
+# on the instance
+cd ~/revisetech && bash deploy/ec2-demo.sh
+```
+
+Then allow TCP 8000 from `0.0.0.0/0` in the instance's security group and open
+`http://<public-ip>:8000`. Amazon Linux 2023, t3.small and a 16 GiB root volume
+are comfortable; the script warns below that. Keep `DEBUG` false: the image has
+no Vite dev server, so `DEBUG=1` would break the assets.
+
+The demo password and session cookie travel in clear text over HTTP, and the
+admin carries every role. Close the port when the demo ends.
+
 ## Run with PostgreSQL
 
 ```bash

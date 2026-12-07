@@ -357,3 +357,25 @@ class ForkViewTests(RevisetechTestCase):
         response = self.client.get(reverse("manage_sequence", args=[original.id]))
 
         self.assertNotContains(response, reverse("create_variant", args=[original.id]))
+
+
+class DesignerSessionsTests(RevisetechTestCase):
+    def test_designer_sessions_lists_only_own_sessions(self):
+        mine = self.make_sequence(name="Ma séquence")
+        self.make_session(mine, name="Séance visible")
+        theirs = self.make_sequence(
+            name="Séquence d'autrui",
+            creator=self.other_designer,
+        )
+        self.make_session(theirs, name="Séance d'autrui")
+
+        self.login(self.designer)
+        response = self.client.get(reverse("designer_sessions"))
+
+        self.assertContains(response, "Séance visible")
+        self.assertNotContains(response, "Séance d'autrui")
+
+    def test_designer_sessions_is_closed_to_teachers(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("designer_sessions"))
+        self.assertEqual(response.status_code, 403)

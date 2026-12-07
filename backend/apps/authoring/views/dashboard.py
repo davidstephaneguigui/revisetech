@@ -111,3 +111,23 @@ def designer_dashboard(request):
     
     return render(request, 'authoring/designer_home.html', context)
 
+
+@login_required
+@is_designer
+def designer_sessions(request):
+    sequences = (
+        Sequence.objects.filter(creator=request.user, sessions__isnull=False)
+        .prefetch_related("sessions")
+        .distinct()
+        .order_by("name", "pk")
+    )
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Mon Atelier", "url": reverse("designer_dashboard")},
+        {"label": "Séances", "url": None},
+    ]
+    return render(
+        request,
+        "authoring/designer_sessions.html",
+        {"sequences": sequences, "breadcrumbs": breadcrumbs},
+    )

@@ -49,6 +49,11 @@ no Vite dev server, so `DEBUG=1` would break the assets.
 The demo password and session cookie travel in clear text over HTTP, and the
 admin carries every role. Close the port when the demo ends.
 
+To rehearse the whole install away from AWS, `debian-demo.sh` runs the same
+sequence on a Debian/Ubuntu machine, as root, with no cloud metadata: it ends
+with a smoke test of `/healthz`, `/login/`, the static CSS and a real login
+with the demo account. Use it before touching the EC2 instance.
+
 ## Run with PostgreSQL
 
 ```bash

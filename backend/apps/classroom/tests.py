@@ -402,9 +402,8 @@ class SessionPreparationTests(RevisetechTestCase):
         )
         self.assertEqual(response.context["all_activities"], [second, self.quiz])
 
-    @expectedFailure
     def test_draft_activity_cannot_be_cloned(self):
-        """Reste à faire : une activité non validée ne devrait pas être copiable."""
+        """Une activité non validée ne doit pas être copiable."""
         draft = self.make_quiz(self.make_session(self.make_sequence()), title="Non validé")
         self.client.post(
             reverse("add_existing_activity", args=[self.classe.id, self.session.id]),
@@ -412,7 +411,6 @@ class SessionPreparationTests(RevisetechTestCase):
         )
         self.assertFalse(Activity.objects.filter(is_local=True, title__startswith="Non validé").exists())
 
-    @expectedFailure
     def test_cloned_quiz_keeps_its_questions(self):
         """Rapport 3.5 : la copie d'un quiz ne reprend pas ses questions."""
         self.client.post(
@@ -421,6 +419,21 @@ class SessionPreparationTests(RevisetechTestCase):
         )
         copy = Activity.objects.get(is_local=True)
         self.assertEqual(copy.questions.count(), self.quiz.questions.count())
+        self.assertEqual(
+            copy.questions.get().choices.count(),
+            self.quiz.questions.get().choices.count(),
+        )
+
+    def test_add_activity_modal_only_lists_validated_activities(self):
+        draft = self.make_quiz(
+            self.make_session(self.make_sequence()),
+            title="Brouillon",
+        )
+        response = self.client.get(
+            reverse("prepare_session", args=[self.classe.id, self.session.id])
+        )
+        self.assertIn(self.quiz, response.context["all_global_activities"])
+        self.assertNotIn(draft, response.context["all_global_activities"])
 
 
 class StudentFollowUpTests(RevisetechTestCase):

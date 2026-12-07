@@ -6,11 +6,11 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_teacher
+from apps.learning.catalogue import can_catalogue_access_activity
 from apps.pedagogy.models import Activity, Session, SessionActivity
 
-from ..forms import (
-    LocalActivityForm,
-)
+from ..cloning import clone_activity
+from ..forms import LocalActivityForm
 from ..models import ActivitySelection, Classe
 
 
@@ -62,13 +62,7 @@ def import_global_activity(request, activity_id):
     session = global_activity.sessions.first()
     
     # On crée la copie locale
-    local_activity = Activity.objects.create(
-        title=f"{global_activity.title} (Copie)",
-        content=global_activity.content,
-        activity_type=global_activity.activity_type,
-        is_local=True,
-        creator=request.user,
-    )
+    local_activity = clone_activity(global_activity, creator=request.user)
 
     # On la lie à la séance d'origine pour qu'elle apparaisse dans la préparation
     if session:
@@ -160,13 +154,19 @@ def add_existing_activity(request, class_id, session_id):
         return redirect('prepare_session', class_id=classe.id, session_id=session.id)
 
     original_activity = get_object_or_404(Activity, id=activity_id, is_local=False)
+
+    if not can_catalogue_access_activity(original_activity):
+        messages.error(
+            request,
+            "Cette activité n'appartient pas au référentiel validé.",
+        )
+        return redirect(
+            'prepare_session', class_id=classe.id, session_id=session.id
+        )
     
     # On clone l'activité pour en faire une activité locale à la classe
-    new_activity = Activity.objects.create(
-        title=f"{original_activity.title} (Copie)",
-        content=original_activity.content,
-        activity_type=original_activity.activity_type,
-        is_local=True,
+    new_activity = clone_activity(
+        original_activity,
         creator=request.user,
         classe=classe,
     )

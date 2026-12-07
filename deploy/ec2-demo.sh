@@ -190,7 +190,7 @@ if podman pod exists "$POD" >/dev/null 2>&1; then
     podman pod rm -f "$POD" >/dev/null 2>&1 || true
 fi
 
-podman pod create --name "$POD" --publish "${DEMO_PORT}:80" >/dev/null
+podman pod create --name "$POD" --publish "${DEMO_PORT}:8000" >/dev/null
 ok "pod créé, port ${DEMO_PORT} publié sur la machine"
 
 db_password=$(random_hex)
@@ -226,7 +226,7 @@ podman run -d --pod "$POD" --name "$WEB" \
     -e DB_PASSWORD="$db_password" \
     -e DB_HOST=127.0.0.1 \
     -e DB_PORT=5432 \
-    -e PORT=80 \
+    -e PORT=8000 \
     -e GUNICORN_WORKERS=3 \
     -e FORWARDED_ALLOW_IPS=127.0.0.1 \
     --tmpfs /app/backend/media:rw,size=256m \

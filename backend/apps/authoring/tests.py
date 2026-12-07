@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.authoring.models import ActivityProposal
 from apps.classroom.models import ActivitySelection
 from apps.classroom.utils import can_student_access_activity
+from apps.learning.models import Result
 from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
 from apps.testing import RevisetechTestCase
 
@@ -378,4 +379,34 @@ class DesignerSessionsTests(RevisetechTestCase):
     def test_designer_sessions_is_closed_to_teachers(self):
         self.login(self.teacher)
         response = self.client.get(reverse("designer_sessions"))
+        self.assertEqual(response.status_code, 403)
+
+
+class DesignerStatsTests(RevisetechTestCase):
+    def test_designer_stats_count_only_own_content(self):
+        sequence, session, quiz = self.make_published_quiz(
+            questions=2, creator=self.designer
+        )
+        Result.objects.create(
+            student=self.student, activity=quiz, score=1, max_score=2
+        )
+        other = self.make_sequence(
+            name="Séquence d'autrui",
+            creator=self.other_designer,
+        )
+        self.make_session(other)
+
+        self.login(self.designer)
+        response = self.client.get(reverse("designer_stats"))
+
+        self.assertEqual(response.context["sequences_count"], 1)
+        self.assertEqual(response.context["sessions_count"], 1)
+        self.assertEqual(response.context["activities_count"], 1)
+        self.assertEqual(response.context["classes_count"], 1)
+        self.assertEqual(response.context["results_count"], 1)
+        self.assertEqual(response.context["average_score"], 10.0)
+
+    def test_designer_stats_is_closed_to_teachers(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("designer_stats"))
         self.assertEqual(response.status_code, 403)

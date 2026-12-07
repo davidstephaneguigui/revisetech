@@ -9,7 +9,8 @@ from .views.sessions import session_detail_construction_guide
 urlpatterns = [
     path('home/', space_home, {'space': 'Concepteur'}, name='designer_space_home'),
     path('', views.designer_dashboard, name='designer_dashboard'),
-    path('sessions/', views.designer_sessions, name='designer_sessions'),  
+    path('sessions/', views.designer_sessions, name='designer_sessions'),
+    path('statistiques/', views.designer_stats, name='designer_stats'),  
     path('schemas-et-prompts/', views.construction_guide, name="construction_guide"),
     path('sequence/<int:sequence_id>/', views.manage_sequence, name='manage_sequence'),
     path("sequence/<int:sequence_id>/schemas-et-prompts/", session_construction_guide, name="session_construction_guide"),

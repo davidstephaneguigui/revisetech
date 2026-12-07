@@ -60,6 +60,7 @@ class DashboardHomeTests(RevisetechTestCase):
             self.assertContains(response, label)
         self.assertContains(response, f'href="{reverse("designer_dashboard")}"')
         self.assertContains(response, f'href="{reverse("designer_sessions")}"')
+        self.assertContains(response, f'href="{reverse("designer_stats")}"') 
 
     def test_teacher_counters_only_count_own_classes(self):
         self.login(self.teacher)

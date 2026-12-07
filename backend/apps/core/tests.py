@@ -37,14 +37,29 @@ class DashboardHomeTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("login"), response.url)
 
-    def test_designer_counters_only_count_own_sequences(self):
-        self.make_sequence(status="EN_COURS")
-        self.make_sequence(status="VALIDEE")
-        self.make_sequence(status="VALIDEE", creator=self.other_designer)
+    def test_designer_counters_only_count_own_content(self):
+        mine = self.make_sequence()
+        theirs = self.make_sequence(creator=self.other_designer)
+        self.make_session(mine)
+        self.make_session(theirs)
+        self.make_quiz(self.make_session(mine, order=2), creator=self.designer)
+        self.make_quiz(self.make_session(theirs, order=2), creator=self.other_designer)
+
         self.login(self.designer)
         response = self.client.get(reverse("designer_space_home"))
-        self.assertEqual(response.context["intentions_count"], 1)
-        self.assertEqual(response.context["published_count"], 1)
+
+        self.assertEqual(response.context["sequences_count"], 1)
+        self.assertEqual(response.context["sessions_count"], 2)
+        self.assertEqual(response.context["activities_count"], 1)
+
+    def test_designer_home_shows_the_four_entries(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("designer_space_home"))
+
+        for label in ("Séquences", "Séances", "Activités", "Statistiques"):
+            self.assertContains(response, label)
+        self.assertContains(response, f'href="{reverse("designer_dashboard")}"')
+        self.assertContains(response, f'href="{reverse("activity_bank")}"')
 
     def test_teacher_counters_only_count_own_classes(self):
         self.login(self.teacher)

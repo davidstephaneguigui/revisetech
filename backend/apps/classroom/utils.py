@@ -29,8 +29,8 @@ def get_student_global_score(student):
     for r in results:
         if r.activity:
             total_obtained += r.score
-            # On compte le nombre de questions de l'activité
-            total_possible += r.activity.questions.count()
+            # On compte le maximum enregistré avec la tentative
+            total_possible += r.max_score
             
     if total_possible == 0:
         return None, "secondary" # Gris (pas de note)
@@ -63,7 +63,7 @@ def compute_sequence_stats(sequence, classe=None):
         if res.student_id not in student_scores:
             student_scores[res.student_id] = {'obtained': 0, 'total': 0}
         student_scores[res.student_id]['obtained'] += res.score
-        student_scores[res.student_id]['total'] += res.activity.questions.count()
+        student_scores[res.student_id]['total'] += res.max_score
 
     # 4. On calcule les notes sur 20
     scores_sur_20 = []

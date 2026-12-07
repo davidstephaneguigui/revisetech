@@ -1,7 +1,6 @@
 """Espace enseignant : classes, préparation des séances, suivi des élèves."""
 
 from io import BytesIO
-from unittest import expectedFailure
 from unittest.mock import patch
 
 from django.contrib.messages import get_messages
@@ -502,7 +501,6 @@ class StatisticsTests(RevisetechTestCase):
     def test_sequence_without_result_has_empty_stats(self):
         self.assertEqual(compute_sequence_stats(self.sequence), (None, None, None, 0))
 
-    @expectedFailure
     def test_score_does_not_change_when_a_question_is_added_later(self):
         """Rapport 3.8 : le score utilise le nombre actuel de questions, pas max_score."""
         self.result(self.student, 1)  # 1 sur 2 le jour de la tentative
@@ -511,6 +509,14 @@ class StatisticsTests(RevisetechTestCase):
         score, _ = get_student_global_score(self.student)
         self.assertEqual(score, 10.0)
 
+    def test_sequence_stats_do_not_change_when_a_question_is_added_later(self):
+        self.result(self.student, 1)
+        extra = Question.objects.create(activity=self.quiz, text="Ajoutée après", order=3)
+        Choice.objects.create(question=extra, text="oui", is_correct=True)
+        self.assertEqual(
+            compute_sequence_stats(self.sequence),
+            (10.0, 10.0, 10.0, 1),
+        )
 
 class TeacherResultsTests(RevisetechTestCase):
     def setUp(self):

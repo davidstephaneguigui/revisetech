@@ -13,7 +13,7 @@ from django.urls import reverse
 from apps.accounts.decorators import can_enroll_as_student, is_teacher
 from apps.pedagogy.models import Sequence
 
-from ..enrollment import enroll_student
+from ..enrollment import enroll_student, is_enrolled_in_another_class
 from ..forms import AddStudentForm, ImportStudentsCSVForm
 from ..models import Classe, SessionCompletion
 from ..student_import import read_student_workbook
@@ -151,6 +151,12 @@ def class_students(request, class_id):
                     messages.error(request, f"Erreur : '{username}' est un membre du personnel et ne peut pas être ajouté comme élève.")
                 elif classe.students.filter(id=existing_user.id).exists():
                     messages.warning(request, f"L'élève {username} est déjà dans cette classe.")
+                elif is_enrolled_in_another_class(classe, existing_user):
+                    messages.error(
+                        request,
+                        f"L'élève {username} appartient déjà à une classe. "
+                        "Il doit rejoindre celle-ci avec le code d'invitation.",
+                    )
                 else:
                     enroll_student(classe, existing_user)
                     messages.success(request, f"L'élève existant {username} a été ajouté à la classe.")
@@ -363,10 +369,19 @@ def import_students_csv(request, class_id):
                             error_count += 1
                             errors.append(f"Ligne {row_num} : '{username}' est un membre du personnel.")
                             continue
-                        
-                        if not classe.students.filter(id=existing_user.id).exists():
-                            enroll_student(classe, existing_user)
-                            added_count += 1
+
+                        if classe.students.filter(id=existing_user.id).exists():
+                            continue
+
+                        if is_enrolled_in_another_class(classe, existing_user):
+                            error_count += 1
+                            errors.append(
+                                f"Ligne {row_num} : '{username}' appartient déjà à une autre classe."
+                            )
+                            continue
+
+                        enroll_student(classe, existing_user)
+                        added_count += 1
                     else:
                         new_student = User.objects.create_user(
                             username=username,
@@ -383,7 +398,11 @@ def import_students_csv(request, class_id):
                 
                 # Message d'alerte s'il y a eu des erreurs bloquantes
                 if error_count > 0:
-                    messages.warning(request, f"{error_count} lignes ont été ignorées (identifiants réservés au personnel).")
+                    messages.warning(
+                        request,
+                        f"{error_count} lignes ont été ignorées "
+                        "(compte du personnel ou élève déjà inscrit dans une autre classe).",
+                    )
                     # Tu pourrais aussi afficher les détails dans une modale
                     
             except Exception as e:

@@ -52,6 +52,23 @@ class ClassTests(RevisetechTestCase):
         )
         self.assertIn(self.outsider, self.classe.students.all())
 
+    def test_student_can_join_another_class_with_its_code(self):
+        """A student already in a class can join another one with the code."""
+        other_class = Classe.objects.create(
+            name="6ème B",
+            level="6ème",
+            specialty="Générale",
+            main_teacher=self.other_teacher,
+        )
+        self.login(self.student)
+
+        self.client.post(
+            reverse("join_class"),
+            {"code_invitation": other_class.code_invitation.lower()},
+        )
+
+        self.assertIn(self.student, other_class.students.all())
+
     def test_wrong_code_does_not_join_any_class(self):
         self.login(self.outsider)
         response = self.client.post(reverse("join_class"), {"code_invitation": "FAUXCODE"})
@@ -93,6 +110,39 @@ class ClassTests(RevisetechTestCase):
         )
         self.assertNotIn(self.other_teacher, self.classe.students.all())
 
+    def test_teacher_cannot_add_a_student_who_belongs_to_another_class(self):
+        """A teacher cannot take a student who already belongs to a class."""
+        other_class = Classe.objects.create(
+            name="6ème B",
+            level="6ème",
+            specialty="Générale",
+            main_teacher=self.other_teacher,
+        )
+        other_class.students.add(self.outsider)
+        self.login(self.teacher)
+
+        response = self.client.post(
+            reverse("class_students", args=[self.classe.id]),
+            {"add_student": "1", "username": self.outsider.username},
+        )
+
+        self.assertNotIn(self.outsider, self.classe.students.all())
+        messages = [str(message) for message in get_messages(response.wsgi_request)]
+        self.assertTrue(
+            any("appartient déjà à une classe" in message for message in messages)
+        )
+
+    def test_teacher_can_add_a_student_who_belongs_to_no_class(self):
+        """A classless account can still be added directly."""
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_students", args=[self.classe.id]),
+            {"add_student": "1", "username": self.outsider.username},
+        )
+
+        self.assertIn(self.outsider, self.classe.students.all())
+
     def test_the_enrollment_page_lists_the_class_students(self):
         self.login(self.teacher)
         response = self.client.get(
@@ -125,6 +175,30 @@ class ClassTests(RevisetechTestCase):
 
         can_enroll.assert_called_once_with(self.outsider)
         self.assertFalse(self.classe.students.filter(pk=self.outsider.pk).exists())
+
+    def test_csv_import_refuses_a_student_who_belongs_to_another_class(self):
+        other_class = Classe.objects.create(
+            name="6ème B",
+            level="6ème",
+            specialty="Générale",
+            main_teacher=self.other_teacher,
+        )
+        other_class.students.add(self.outsider)
+        self.login(self.teacher)
+        csv_file = SimpleUploadedFile(
+            "eleves.csv",
+            f"username\n{self.outsider.username}\n".encode("utf-8"),
+            content_type="text/csv",
+        )
+
+        response = self.client.post(
+            reverse("import_students_csv", args=[self.classe.id]),
+            {"csv_file": csv_file},
+        )
+
+        self.assertNotIn(self.outsider, self.classe.students.all())
+        messages = [str(message) for message in get_messages(response.wsgi_request)]
+        self.assertTrue(any("autre classe" in message for message in messages))
 
     def test_csv_import_accepts_utf8_file_with_bom(self):
         """Verify that a UTF-8 BOM does not hide the username column."""

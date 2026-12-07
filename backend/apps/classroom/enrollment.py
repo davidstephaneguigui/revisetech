@@ -9,6 +9,7 @@ def enroll_student(classe, student):
     student.groups.add(student_group)
     classe.students.add(student)
 
+
 def is_enrolled_in_another_class(classe, student):
     """Whether the student already belongs to a class other than this one."""
     return student.student_classes.exclude(pk=classe.pk).exists()

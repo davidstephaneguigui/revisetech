@@ -229,6 +229,15 @@ class StudentHomeTests(RevisetechTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertTemplateUsed(response, "learning/arena.html")
 
+    def test_the_arena_serves_the_new_rubrics(self):
+        """Defis, programme and the exercises tab survive a reload."""
+        self.client.force_login(self.student)
+        base = reverse("student_home")
+
+        for path in ("defis/", "programme/", "classeur/?tab=exercices"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(f"{base}{path}").status_code, 200)
+
     def test_progression_api_works_without_any_result(self):
         """Return an empty progression instead of crashing for a new student."""
         self.make_published_quiz()

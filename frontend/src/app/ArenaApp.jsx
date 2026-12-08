@@ -3,6 +3,7 @@ import ArenaHeader from './ArenaHeader';
 import StudentHub from '../features/accueil/StudentHub';
 import StudentChallenges, { ChallengeQuiz } from '../features/defis/StudentChallenges';
 import StudentNotebook from '../features/classeur/StudentNotebook';
+import StudentProgram from '../features/programme/StudentProgram';
 import ChapterDetail from '../features/classeur/ChapterDetail';
 import ActivityPlayer from '../features/classeur/ActivityPlayer';
 import StudentTools from '../features/outils/StudentTools';
@@ -37,6 +38,7 @@ export default function ArenaApp() {
         <Route path="/outils/electricite" element={<ElectricityTools />} />
         <Route path="/outils/logique" element={<LogicTools />} />
         <Route path="/progression" element={<StudentProgression />} />
+        <Route path="/programme" element={<StudentProgram />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

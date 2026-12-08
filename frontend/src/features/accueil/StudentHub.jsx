@@ -15,27 +15,39 @@ export default function StudentHub() {
 
   const cards = [
     {
-      title: "Mon classeur",
-      icon: "📚",
+      title: "Cours",
+      icon: "📖",
       color: "linear-gradient(135deg, #7b1fa2, #4a148c)", // Violet
       url: "/classeur"
     },
     {
-      title: "Mes défis",
+      title: "Exercices",
+      icon: "✏️",
+      color: "linear-gradient(135deg, #1976d2, #0d47a1)", // Bleu
+      url: "/classeur?tab=exercices"
+    },
+    {
+      title: "Défis",
       icon: "🎯",
       color: "linear-gradient(135deg, #d32f2f, #b71c1c)", // Rouge
       url: "/defis"
     },
     {
-      title: "Mes outils",
-      icon: "🛠️",
+      title: "Programme",
+      icon: "🗂️",
       color: "linear-gradient(135deg, #00897b, #004d40)", // Sarcelle
+      url: "/programme"
+    },
+    {
+      title: "Outils",
+      icon: "🛠️",
+      color: "linear-gradient(135deg, #ef6c00, #e65100)", // Orange
       url: "/outils"
     },
     {
-      title: "Ma progression",
+      title: "Progression",
       icon: "📊",
-      color: "linear-gradient(135deg, #1976d2, #0d47a1)", // Bleu
+      color: "linear-gradient(135deg, #388e3c, #1b5e20)", // Vert
       url: "/progression"
     }
   ];

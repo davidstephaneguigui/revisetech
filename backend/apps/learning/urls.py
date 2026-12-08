@@ -12,6 +12,8 @@ urlpatterns = [
     path('apercu/catalogue/', views.preview_catalogue, name='preview_catalogue'),
     re_path(r'^outils/(?:convertisseur|electricite|logique)/?$', views.student_home),
     re_path(r"^classeur(?:/chapitre/[0-9]+(?:/activite/[0-9]+)?)?/?$", views.student_home),
+    re_path(r"^defis(?:/quiz/[^/]+)?/?$", views.student_home),
+    re_path(r"^programme/?$", views.student_home),    
     path('join/', views.join_class, name='join_class'),
     path('api/sequences/', views.api_student_sequences, name='api_student_sequences'),
     path('api/sequences/<int:sequence_id>/activities/', views.api_student_sequence_activities, name='api_student_sequence_activities'),

@@ -1,9 +1,9 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 
 export default function StudentNotebook() {
-  const [activeTab, setActiveTab] = useState('cours');
-  
+  const [searchParams] = useSearchParams();
+
   const [chapters, setChapters] = useState(null);
   const [error, setError] = useState('');
 
@@ -41,11 +41,19 @@ export default function StudentNotebook() {
     return () => controller.abort();
   }, []);
 
-  const isCours = activeTab === 'cours';
+  const isCours = searchParams.get('tab') !== 'exercices';
   const themeColor = isCours ? '#6a1b9a' : '#1565c0';
 
   const toggleTab = () => {
-    setActiveTab(isCours ? 'exercices' : 'cours');
+    const next = new URLSearchParams(searchParams);
+
+    if (isCours) {
+      next.set('tab', 'exercices');
+    } else {
+      next.delete('tab');
+    }
+
+    setSearchParams(next);
   };
 
   return (
@@ -53,7 +61,7 @@ export default function StudentNotebook() {
       
       {/* 1. Fil d'Ariane tout en haut */}
       <div className="text-muted small fw-bold mb-3">
-        Classeur &gt; {isCours ? 'Cours' : 'Exercices'}
+        {isCours ? 'Cours' : 'Exercices'}
       </div>
 
       {/* 2. Ligne de navigation : Retour (Gauche) et Bascule (Droite) */}

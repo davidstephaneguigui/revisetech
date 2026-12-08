@@ -36,7 +36,7 @@ from apps.learning.serializers import QuizSerializer, StudentSequenceSerializer
 from apps.pedagogy.models import Activity, Choice, Sequence, SessionActivity
 from apps.pedagogy.views.activities import can_view_unpublished
 
-from ..models import Badge, Result
+from ..models import Badge, Result, StudentSequencePlan
 
 CATALOGUE_IDENTITY = {
     'firstName': 'Catalogue',
@@ -333,6 +333,165 @@ def api_student_challenge_attempts(request, activity_id):
         }
         for result in attempts
     ])
+
+
+def program_state(subject):
+    """Return the student's programme in display order and its plan rows.
+
+    A sequence without a plan row is active and lands at the end of the active
+    group, in the default order: subject, chapter, name.
+    """
+    plans = {
+        plan.sequence_id: plan
+        for plan in StudentSequencePlan.objects.filter(student=subject)
+    }
+
+    def sort_key(sequence):
+        plan = plans.get(sequence.pk)
+        return (
+            plan.is_postponed if plan else False,
+            plan.position if plan and plan.position else 10**9,
+            sequence.chapter.name,
+            sequence.name,
+            sequence.pk,
+        )
+
+    ordered = sorted(
+        get_sequences_available_to_student(subject).select_related("chapter"),
+        key=sort_key,
+    )
+    return ordered, plans
+
+
+def write_program_order(subject, sequences, postponed_ids):
+    """Store one position per sequence and the waiting state that goes with it."""
+    for position, sequence in enumerate(sequences, start=1):
+        StudentSequencePlan.objects.update_or_create(
+            student=subject,
+            sequence=sequence,
+            defaults={
+                "position": position,
+                "is_postponed": sequence.pk in postponed_ids,
+            },
+        )
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def api_student_program(request):
+    """List the student's programme in their personal order."""
+    if is_catalogue(request):
+        ordered = list(
+            catalogue_sequences()
+            .select_related("chapter")
+            .order_by("chapter__matiere__name", "chapter__name", "name", "pk")
+        )
+        plans = {}
+    else:
+        ordered, plans = program_state(resolve_subject(request))
+
+    return Response([
+        {
+            "id": sequence.pk,
+            "name": sequence.name,
+            "chapter_name": sequence.chapter.name,
+            "position": plans[sequence.pk].position if sequence.pk in plans else 0,
+            "is_postponed": (
+                plans[sequence.pk].is_postponed if sequence.pk in plans else False
+            ),
+        }
+        for sequence in ordered
+    ])
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def api_reorder_program(request):
+    """Assign the student's order to the whole programme they send."""
+    if is_catalogue(request):
+        return Response(
+            {"error": "Le programme du catalogue est en lecture seule."},
+            status=403,
+        )
+
+    subject = resolve_subject(request)
+
+    try:
+        sequence_ids = [int(value) for value in request.data.get("sequences", [])]
+    except (TypeError, ValueError):
+        return Response({"error": "Ordre invalide."}, status=400)
+
+    ordered, plans = program_state(subject)
+    by_id = {sequence.pk: sequence for sequence in ordered}
+
+    if (
+        not sequence_ids
+        or len(sequence_ids) != len(set(sequence_ids))
+        or set(sequence_ids) != set(by_id)
+    ):
+        return Response({"error": "Ordre invalide."}, status=400)
+
+    postponed_ids = {
+        sequence_id
+        for sequence_id, plan in plans.items()
+        if plan.is_postponed
+    }
+
+    write_program_order(
+        subject,
+        [by_id[sequence_id] for sequence_id in sequence_ids],
+        postponed_ids,
+    )
+    return Response({"status": "ok", "sequences": sequence_ids})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def api_postpone_sequence(request, sequence_id):
+    """Put a programme sequence in the waiting list, or bring it back."""
+    if is_catalogue(request):
+        return Response(
+            {"error": "Le programme du catalogue est en lecture seule."},
+            status=403,
+        )
+
+    subject = resolve_subject(request)
+    sequence = get_object_or_404(
+        get_sequences_available_to_student(subject), pk=sequence_id
+    )
+
+    postponed = request.data.get("postponed")
+    if not isinstance(postponed, bool):
+        return Response({"error": "État invalide."}, status=400)
+
+    ordered, plans = program_state(subject)
+    ordered = [item for item in ordered if item.pk != sequence.pk]
+
+    postponed_ids = {
+        item.pk
+        for item in ordered
+        if item.pk in plans and plans[item.pk].is_postponed
+    }
+    if postponed:
+        postponed_ids.add(sequence.pk)
+
+    group = [
+        item for item in ordered
+        if (item.pk in postponed_ids) == postponed
+    ]
+    if group:
+        index = ordered.index(group[-1]) + 1
+    else:
+        index = len(ordered) if postponed else 0
+
+    ordered.insert(index, sequence)
+    write_program_order(subject, ordered, postponed_ids)
+
+    return Response({
+        "status": "ok",
+        "position": ordered.index(sequence) + 1,
+        "is_postponed": postponed,
+    })
 
 
 @api_view(['GET'])

@@ -638,3 +638,107 @@ class ChallengeApiTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+
+class StudentProgramTests(RevisetechTestCase):
+    def publish(self, name, chapter=None):
+        sequence = self.make_sequence(
+            status="VALIDEE", name=name, chapter=chapter or self.chapter
+        )
+        self.classe.sequences.add(sequence)
+        return sequence
+
+    def reorder(self, sequence_ids):
+        return self.client.post(
+            reverse("api_reorder_program"),
+            data=json.dumps({"sequences": sequence_ids}),
+            content_type="application/json",
+        )
+
+    def postpone(self, sequence, postponed=True):
+        return self.client.post(
+            reverse("api_postpone_sequence", args=[sequence.id]),
+            data=json.dumps({"postponed": postponed}),
+            content_type="application/json",
+        )
+
+    def program(self):
+        return self.client.get(reverse("api_student_program")).json()
+
+    def test_the_programme_is_listed_in_the_default_order(self):
+        self.publish("Beta")
+        self.publish("Alpha")
+        self.login(self.student)
+
+        payload = self.program()
+
+        self.assertEqual([item["name"] for item in payload], ["Alpha", "Beta"])
+        self.assertEqual([item["position"] for item in payload], [0, 0])
+        self.assertFalse(any(item["is_postponed"] for item in payload))
+
+    def test_reordering_stores_the_student_order(self):
+        alpha = self.publish("Alpha")
+        beta = self.publish("Beta")
+        self.login(self.student)
+
+        response = self.reorder([beta.id, alpha.id])
+        payload = self.program()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["name"] for item in payload], ["Beta", "Alpha"])
+        self.assertEqual([item["position"] for item in payload], [1, 2])
+
+    def test_an_incomplete_order_is_refused(self):
+        alpha = self.publish("Alpha")
+        self.publish("Beta")
+        self.login(self.student)
+
+        response = self.reorder([alpha.id])
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_a_postponed_sequence_goes_to_the_waiting_list(self):
+        self.publish("Alpha")
+        beta = self.publish("Beta")
+        self.publish("Gamma")
+        self.login(self.student)
+
+        self.postpone(beta)
+        payload = self.program()
+
+        self.assertEqual(
+            [item["name"] for item in payload], ["Alpha", "Gamma", "Beta"]
+        )
+        self.assertTrue(payload[-1]["is_postponed"])
+
+    def test_bringing_a_sequence_back_puts_it_last(self):
+        alpha = self.publish("Alpha")
+        self.publish("Beta")
+        self.login(self.student)
+
+        self.postpone(alpha)
+        self.postpone(alpha, postponed=False)
+        payload = self.program()
+
+        self.assertEqual([item["name"] for item in payload], ["Beta", "Alpha"])
+        self.assertFalse(any(item["is_postponed"] for item in payload))
+
+    def test_the_order_belongs_to_the_student(self):
+        alpha = self.publish("Alpha")
+        beta = self.publish("Beta")
+        self.classe.students.add(self.outsider)
+        self.login(self.student)
+        self.reorder([beta.id, alpha.id])
+
+        self.login(self.outsider)
+        payload = self.program()
+
+        self.assertEqual([item["name"] for item in payload], ["Alpha", "Beta"])
+
+    def test_a_sequence_outside_the_class_cannot_be_postponed(self):
+        sequence = self.make_sequence(status="VALIDEE", name="Hors classe")
+        self.login(self.student)
+
+        response = self.postpone(sequence)
+
+        self.assertEqual(response.status_code, 404)

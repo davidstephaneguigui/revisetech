@@ -32,3 +32,35 @@ class Badge(models.Model):
 
     def __str__(self):
         return f"{self.student.username} - {self.sequence.name}"
+
+
+class StudentSequencePlan(models.Model):
+    """Store one student's place in the programme and its waiting state."""
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sequence_plan",
+        verbose_name="Élève",
+    )
+    sequence = models.ForeignKey(
+        Sequence,
+        on_delete=models.CASCADE,
+        related_name="student_plans",
+        verbose_name="Séquence",
+    )
+    position = models.PositiveIntegerField(default=0, verbose_name="Rang")
+    is_postponed = models.BooleanField(default=False, verbose_name="En attente")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "sequence"], name="unique_student_sequence_plan"
+            )
+        ]
+        verbose_name = "Place au programme"
+        verbose_name_plural = "Places au programme"
+
+    def __str__(self):
+        return f"{self.student.username} — {self.sequence.name} : {self.position}"

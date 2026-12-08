@@ -373,3 +373,19 @@ class HealthCheckTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json(), {"status": "unavailable"})
 
+
+class BreadcrumbHomeTests(RevisetechTestCase):
+    """Le lien « Accueil » du fil d'Ariane ouvre l'espace de la page."""
+
+    def breadcrumb(self, page):
+        self.login(self.designer)
+        html = self.client.get(reverse(page)).content.decode()
+        return html.split('aria-label="Fil d’Ariane"', 1)[1].split("</nav>", 1)[0]
+
+    def test_the_breadcrumb_home_follows_the_space(self):
+        designer = self.breadcrumb("designer_dashboard")
+        self.assertIn(f'href="{reverse("designer_space_home")}"', designer)
+        self.assertNotIn(f'href="{reverse("dashboard_home")}"', designer)
+        teacher = self.breadcrumb("teacher_results")
+        self.assertIn(f'href="{reverse("teacher_space_home")}"', teacher)
+        self.assertNotIn(f'href="{reverse("dashboard_home")}"', teacher)

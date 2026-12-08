@@ -238,6 +238,14 @@ class StudentHomeTests(RevisetechTestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(f"{base}{path}").status_code, 200)
 
+    def test_the_arena_sets_the_csrf_cookie(self):
+        """The challenge quiz posts from React and needs the cookie."""
+        self.client.force_login(self.student)
+
+        response = self.client.get(reverse("student_home"))
+
+        self.assertIn("csrftoken", response.cookies)
+
     def test_progression_api_works_without_any_result(self):
         """Return an empty progression instead of crashing for a new student."""
         self.make_published_quiz()

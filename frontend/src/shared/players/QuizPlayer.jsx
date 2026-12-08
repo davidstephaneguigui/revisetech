@@ -1,6 +1,11 @@
 import { useState, useEffect } from 'react';
 
-export default function QuizPlayer({ questions: propsQuestions, activityId: propsActivityId, scoreAnswers, onComplete }) {
+export default function QuizPlayer({
+  questions: propsQuestions,
+  activityId: propsActivityId,
+  onComplete,
+  completionLabel = 'Retour au chapitre',
+}) {
   const [questions, setQuestions] = useState([]);
   const [activityId, setActivityId] = useState(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -49,21 +54,9 @@ export default function QuizPlayer({ questions: propsQuestions, activityId: prop
   };
 
   const handleSubmit = async () => {
-  if (typeof scoreAnswers === 'function') {
-    setResult(scoreAnswers(answers));
-    setIsFinished(true);
-    return;
-  }
-
-  setIsSubmitting(true);
+    setIsSubmitting(true);
     const csrfToken = getCookie('csrftoken');
 
-    if (scoreAnswers) {
-      setResult(scoreAnswers(answers));
-      setIsFinished(true);
-      return;
-    }
-    
     try {
       const response = await fetch(`/eleve/api/quiz/${activityId}/submit/`, {
         method: 'POST',
@@ -107,7 +100,7 @@ export default function QuizPlayer({ questions: propsQuestions, activityId: prop
              className="btn btn-primary rounded-pill px-4"
              style={{ backgroundColor: '#6a1b9a', borderColor: '#6a1b9a' }}
            >
-             Retour au chapitre
+             {completionLabel}
            </button>
         </div>
       </div>

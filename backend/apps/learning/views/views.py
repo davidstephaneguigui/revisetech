@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import F, Q
 from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -57,6 +58,7 @@ def arena_data(student):
 
 
 @login_required
+@ensure_csrf_cookie
 def student_home(request: HttpRequest) -> HttpResponse:
     if is_catalogue(request):
         return render(request, 'learning/arena.html', {

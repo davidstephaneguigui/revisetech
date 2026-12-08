@@ -742,3 +742,23 @@ class StudentProgramTests(RevisetechTestCase):
         response = self.postpone(sequence)
 
         self.assertEqual(response.status_code, 404)
+
+    def test_the_notebook_follows_the_student_order(self):
+        alpha = self.publish("Alpha")
+        beta = self.publish("Beta")
+        self.login(self.student)
+        self.reorder([beta.id, alpha.id])
+
+        payload = self.client.get(reverse("api_student_sequences")).json()
+
+        self.assertEqual([item["name"] for item in payload], ["Beta", "Alpha"])
+
+    def test_a_postponed_sequence_leaves_the_notebook(self):
+        alpha = self.publish("Alpha")
+        self.publish("Beta")
+        self.login(self.student)
+        self.postpone(alpha)
+
+        payload = self.client.get(reverse("api_student_sequences")).json()
+
+        self.assertEqual([item["name"] for item in payload], ["Beta"])

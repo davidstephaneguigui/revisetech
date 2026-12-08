@@ -115,13 +115,19 @@ def preview_catalogue(request):
 def api_student_sequences(request):
     """Return sequences available to the student through their classes."""
     if is_catalogue(request):
-        sequences = catalogue_sequences()
+        sequences = (
+            catalogue_sequences()
+            .select_related("chapter__matiere")
+            .order_by("chapter__matiere__name", "chapter__name", "name", "pk")
+        )
     else:
-        sequences = get_sequences_available_to_student(resolve_subject(request))
+        sequences, plans = program_state(resolve_subject(request))
+        sequences = [
+            sequence
+            for sequence in sequences
+            if sequence.pk not in plans or not plans[sequence.pk].is_postponed
+        ]
 
-    sequences = sequences.select_related('chapter__matiere').order_by(
-        'chapter__matiere__name', 'chapter__name', 'name', 'pk'
-    )
     serializer = StudentSequenceSerializer(sequences, many=True)
     return Response(serializer.data)
 
@@ -357,7 +363,9 @@ def program_state(subject):
         )
 
     ordered = sorted(
-        get_sequences_available_to_student(subject).select_related("chapter"),
+        get_sequences_available_to_student(subject).select_related(
+            "chapter__matiere"
+        ),
         key=sort_key,
     )
     return ordered, plans

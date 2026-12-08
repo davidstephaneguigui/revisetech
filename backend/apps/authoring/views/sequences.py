@@ -23,6 +23,7 @@ from ..forms import (
     SessionImportForm,
 )
 from ..models import ActivityProposal
+from ..prompts import prompt_text
 
 
 @login_required
@@ -132,18 +133,7 @@ def construction_guide(request):
             "import_form": form,
             "import_button": "Créer le brouillon",
             "schema_filename": "sequence.schema.json",
-            "import_prompt": (
-                "À partir du support pédagogique joint ou collé, produis le plan "
-                "d’une séquence Revisetech conforme au schéma JSON fourni.\n\n"
-                "Donne un titre à la séquence. Reprends les objectifs, les modalités "
-                "et les mots-clés lorsque le support permet de les déterminer.\n\n"
-                "Dans planned_sessions, organise les séances dans l’ordre du support. "
-                "Donne un titre à chaque séance. Indique son objectif et son type "
-                "si le support permet de les établir. Si le support ne découpe pas "
-                "le cours en séances, propose un découpage cohérent.\n\n"
-                "Utilise schema_version avec la valeur 1. Renvoie uniquement "
-                "l’objet JSON conforme au schéma, sans balises Markdown."
-            ),
+            "import_prompt": prompt_text("sequence"),
         },
     )
 
@@ -211,24 +201,7 @@ def session_construction_guide(request, sequence_id):
             "schema_filename": "session.schema.json",
             "import_back_url": reverse("manage_sequence", args=[sequence.pk]),
             "import_back_label": "Retour à la séquence",
-            "import_prompt": (
-                "Transforme le support pédagogique joint en un plan de séquence "
-                "Revisetech. Appuie-toi sur les notions, les exemples et les "
-                "objectifs du support.\n\n"
-                "Dans name, donne un titre précis. Dans objectives, indique "
-                "ce que les élèves sauront faire à la fin de la séquence. "
-                "Dans modalities, explique brièvement comment les séances "
-                "s’enchaînent et précise le niveau ou les prérequis s’ils sont "
-                "connus. Dans tags, propose des mots-clés séparés par des virgules.\n\n"
-                "Dans planned_sessions, liste les séances dans l’ordre prévu. "
-                "Respecte le découpage du support lorsqu’il existe. Pour chaque "
-                "séance, donne un titre, formule un objectif propre à cette séance "
-                "et choisis le type le plus pertinent parmi les valeurs du schéma. "
-                "Reste au niveau du plan général : le déroulé et les activités "
-                "seront détaillés dans un deuxième temps.\n\n"
-                "Utilise schema_version avec la valeur 1. Renvoie uniquement "
-                "un objet JSON conforme au schéma joint, sans balises Markdown."
-            ),
+            "import_prompt": prompt_text("sessions"),
         },
     )
 

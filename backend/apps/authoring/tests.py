@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.authoring.models import ActivityProposal
+from apps.authoring.prompts import PROMPTS, prompt_text
 from apps.classroom.models import ActivitySelection
 from apps.classroom.utils import can_student_access_activity
 from apps.learning.models import Result
@@ -435,3 +436,44 @@ class DesignerStatsTests(RevisetechTestCase):
         self.login(self.teacher)
         response = self.client.get(reverse("designer_stats"))
         self.assertEqual(response.status_code, 403)
+
+
+class PromptLibraryTests(RevisetechTestCase):
+    def test_the_library_lists_every_prompt(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("prompt_library"))
+
+        self.assertEqual(response.status_code, 200)
+        for item in PROMPTS:
+            self.assertContains(response, item["title"])
+
+    def test_the_library_is_closed_to_teachers(self):
+        self.login(self.teacher)
+        self.assertEqual(self.client.get(reverse("prompt_library")).status_code, 403)
+
+    def test_the_sequence_guide_offers_the_library(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("construction_guide"))
+
+        self.assertContains(response, f'href="{reverse("prompt_library")}"')
+
+    def test_the_sequence_guide_uses_the_library_prompt(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("construction_guide"))
+
+        self.assertIn(prompt_text("sequence"), response.content.decode())
+
+    def test_the_session_guide_fills_the_prompt_with_the_session(self):
+        sequence = self.make_sequence()
+        session = self.make_session(sequence, name="Portes logiques")
+        session.objective = ""
+        session.save(update_fields=["objective"])
+
+        self.login(self.designer)
+        response = self.client.get(
+            reverse("session_detail_construction_guide", args=[session.id])
+        )
+        content = response.content.decode()
+
+        self.assertIn("Prépare le déroulé de la séance « Portes logiques »", content)
+        self.assertIn("Objectif : à déduire du support", content)

@@ -1,0 +1,78 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Bibliothèque de prompts - Revisetech{% endblock %}
+
+{% block content %}
+    <div class="py-2">
+        <header class="mb-4">
+            <h1 class="h3 mb-1">Bibliothèque de prompts</h1>
+            <p class="text-muted mb-0">
+                Chaque prompt se copie dans un assistant, avec le schéma de la
+                page « Schéma et prompt ».
+            </p>
+        </header>
+
+        <div class="row g-3">
+            {% for prompt in prompts %}
+                <div class="col-12">
+                    <section class="card border-0 shadow-sm">
+                        <div class="card-body">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                <h2 class="h5 mb-0">{{ prompt.title }}</h2>
+                                <span class="badge bg-light text-dark rounded-pill">
+                                    {{ prompt.target }}
+                                </span>
+                            </div>
+                            <p class="text-muted">{{ prompt.objectives }}</p>
+                            {% if prompt.key == "session_detail" %}
+                                <p class="small text-muted">
+                                    Les champs {name} et {objective} se remplissent
+                                    depuis la séance ouverte.
+                                </p>
+                            {% endif %}
+                            <textarea
+                                id="prompt-{{ prompt.key }}"
+                                class="form-control mb-3"
+                                rows="6"
+                                readonly
+                            >{{ prompt.text }}</textarea>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <button
+                                    type="button"
+                                    class="btn btn-primary"
+                                    data-copy="prompt-{{ prompt.key }}"
+                                >
+                                    Copier le prompt
+                                </button>
+                                <span class="small" role="status"></span>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+    (() => {
+        document.querySelectorAll("[data-copy]").forEach((button) => {
+            button.addEventListener("click", async () => {
+                const field = document.getElementById(button.dataset.copy);
+                const status = button.parentElement.querySelector("[role=status]");
+
+                try {
+                    await navigator.clipboard.writeText(field.value);
+                    status.textContent = "Prompt copié.";
+                } catch {
+                    field.focus();
+                    field.select();
+                    status.textContent = "Prompt sélectionné. Copiez-le avec Ctrl+C.";
+                }
+            });
+        });
+    })();
+</script>
+{% endblock %}

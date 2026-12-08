@@ -10,6 +10,7 @@ from apps.pedagogy.models import Activity, Chapter, Sequence, Session
 
 from ..forms import SequenceForm
 from ..models import ActivityProposal
+from ..prompts import PROMPTS
 
 
 @login_required
@@ -164,3 +165,19 @@ def designer_stats(request):
         "breadcrumbs": breadcrumbs,
     }
     return render(request, "authoring/designer_stats.html", context)
+
+
+@login_required
+@is_designer
+def prompt_library(request):
+    """List the prompts the designer copies into an assistant."""
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Mon Atelier", "url": reverse("designer_dashboard")},
+        {"label": "Bibliothèque de prompts", "url": None},
+    ]
+    return render(
+        request,
+        "authoring/prompt_library.html",
+        {"prompts": PROMPTS, "breadcrumbs": breadcrumbs},
+    )

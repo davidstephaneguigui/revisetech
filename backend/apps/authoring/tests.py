@@ -51,6 +51,31 @@ class SequenceTests(RevisetechTestCase):
         self.assertEqual(sequence.status, "EN_COURS")
         self.assertEqual(sequence.tags, "binaire, logique")
 
+    def test_the_new_session_modal_announces_no_notification(self):
+        sequence = self.make_sequence()
+        self.login(self.designer)
+        response = self.client.get(reverse("manage_sequence", args=[sequence.id]))
+        self.assertContains(response, "Nouvelle séance")
+        self.assertNotContains(response, "sera notifié au régulateur")
+
+    def test_a_draft_sequence_links_to_its_prompt_guide(self):
+        sequence = self.make_sequence()
+        self.login(self.designer)
+        response = self.client.get(reverse("manage_sequence", args=[sequence.id]))
+        self.assertContains(
+            response,
+            f'href="{reverse("session_construction_guide", args=[sequence.id])}"',
+        )
+
+    def test_a_submitted_sequence_hides_the_prompt_guide(self):
+        sequence = self.make_sequence(status="SOUMISE")
+        self.login(self.designer)
+        response = self.client.get(reverse("manage_sequence", args=[sequence.id]))
+        self.assertNotContains(
+            response,
+            reverse("session_construction_guide", args=[sequence.id]),
+        )
+
     def test_draft_sequence_can_be_deleted(self):
         sequence = self.make_sequence()
         self.login(self.designer)

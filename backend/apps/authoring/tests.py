@@ -537,3 +537,24 @@ class ChallengeActivityTests(RevisetechTestCase):
         self.quiz.refresh_from_db()
         self.assertFalse(self.quiz.is_challenge)
         self.assertIsNone(self.quiz.difficulty)
+
+    def test_the_challenge_fields_live_inside_the_accordion(self):
+        self.login(self.designer)
+        content = self.client.get(
+            reverse("edit_activity", args=[self.quiz.id])
+        ).content.decode()
+
+        self.assertIn('id="challenge-fields-toggle"', content)
+        self.assertEqual(content.count('id="id_difficulty"'), 1)
+        self.assertLess(
+            content.index('id="challenge-fields"'),
+            content.index('id="id_difficulty"'),
+        )
+
+    def test_the_new_activity_modal_has_the_challenge_accordion(self):
+        self.login(self.designer)
+        response = self.client.get(
+            reverse("manage_session", args=[self.sequence.id, self.session.id])
+        )
+
+        self.assertContains(response, 'id="challenge-fields-toggle"')

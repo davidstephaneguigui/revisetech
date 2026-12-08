@@ -252,6 +252,13 @@ def api_student_challenges(request):
             is_validated=True,
         )
 
+    attempts_by_activity = {}
+    if not catalogue:
+        for result in Result.objects.filter(
+            student=subject, activity__is_challenge=True
+        ).order_by("date_attempt"):
+            attempts_by_activity.setdefault(result.activity_id, []).append(result)
+
     challenges = []
     seen = set()
 
@@ -265,6 +272,15 @@ def api_student_challenges(request):
         seen.add(activity.pk)
         sequence = link.session.sequence
         locked = not catalogue and is_challenge_locked(activity, started)
+        attempts = attempts_by_activity.get(activity.pk, [])
+        best = max(
+            attempts,
+            key=lambda result: (
+                result.score / result.max_score if result.max_score else 0
+            ),
+            default=None,
+        )
+
         challenges.append({
             "id": activity.pk,
             "title": activity.title,
@@ -273,10 +289,50 @@ def api_student_challenges(request):
             "sequence_id": sequence.pk,
             "sequence_name": sequence.name,
             "is_locked": locked,
+            "attempts": len(attempts),
+            "best_score": best.score if best else None,
+            "max_score": best.max_score if best else None,
+            "last_attempt_at": (
+                attempts[-1].date_attempt.isoformat() if attempts else None
+            ),
         })
 
     challenges.sort(key=lambda item: (item["difficulty"] or 0, item["title"]))
     return Response(challenges)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def api_student_challenge_attempts(request, activity_id):
+    """Return the student's attempts on a challenge, newest first."""
+    activity = get_object_or_404(Activity, id=activity_id, is_challenge=True)
+    subject = resolve_subject(request)
+
+    if is_catalogue(request):
+        return Response([])
+
+    if not can_student_access_activity(subject, activity):
+        return Response({"error": "Vous n’avez pas accès à ce défi."}, status=403)
+
+    if is_challenge_locked(activity, started_sequence_ids(subject)):
+        return Response(
+            {"error": "Ce défi sera accessible après avoir abordé sa séquence."},
+            status=403,
+        )
+
+    attempts = (
+        Result.objects.filter(student=subject, activity=activity)
+        .order_by("-date_attempt", "-pk")
+    )
+
+    return Response([
+        {
+            "score": result.score,
+            "max_score": result.max_score,
+            "date": result.date_attempt.isoformat(),
+        }
+        for result in attempts
+    ])
 
 
 @api_view(['GET'])

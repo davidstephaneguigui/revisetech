@@ -493,6 +493,10 @@ class ChallengeApiTests(RevisetechTestCase):
             "sequence_id": sequence.id,
             "sequence_name": sequence.name,
             "is_locked": False,
+            "attempts": 0,
+            "best_score": None,
+            "max_score": None,
+            "last_attempt_at": None,
         }])
 
     def test_a_plain_activity_is_not_listed(self):
@@ -588,3 +592,49 @@ class ChallengeApiTests(RevisetechTestCase):
         response = self.client.get(reverse("api_get_quiz", args=[quiz.id]))
 
         self.assertEqual(response.status_code, 200)
+
+    def test_the_list_reports_the_attempts_and_the_best_score(self):
+        _, _, quiz = self.make_challenge(1)
+        Result.objects.create(student=self.student, activity=quiz, score=1, max_score=4)
+        Result.objects.create(student=self.student, activity=quiz, score=3, max_score=4)
+        self.login(self.student)
+
+        payload = self.client.get(reverse("api_student_challenges")).json()
+
+        self.assertEqual(payload[0]["attempts"], 2)
+        self.assertEqual(payload[0]["best_score"], 3)
+        self.assertEqual(payload[0]["max_score"], 4)
+        self.assertIsNotNone(payload[0]["last_attempt_at"])
+
+    def test_the_attempts_endpoint_lists_the_newest_first(self):
+        _, _, quiz = self.make_challenge(1)
+        Result.objects.create(student=self.student, activity=quiz, score=1, max_score=4)
+        Result.objects.create(student=self.student, activity=quiz, score=3, max_score=4)
+        self.login(self.student)
+
+        payload = self.client.get(
+            reverse("api_student_challenge_attempts", args=[quiz.id])
+        ).json()
+
+        self.assertEqual([attempt["score"] for attempt in payload], [3, 1])
+        self.assertEqual(payload[0]["max_score"], 4)
+
+    def test_the_attempts_of_a_locked_challenge_are_hidden(self):
+        _, _, quiz = self.make_challenge(2)
+        self.login(self.student)
+
+        response = self.client.get(
+            reverse("api_student_challenge_attempts", args=[quiz.id])
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_the_attempts_of_a_plain_activity_are_not_served(self):
+        _, _, quiz = self.make_published_quiz()
+        self.login(self.student)
+
+        response = self.client.get(
+            reverse("api_student_challenge_attempts", args=[quiz.id])
+        )
+
+        self.assertEqual(response.status_code, 404)

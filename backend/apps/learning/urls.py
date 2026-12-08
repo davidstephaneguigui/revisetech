@@ -16,6 +16,11 @@ urlpatterns = [
     re_path(r"^programme/?$", views.student_home),    
     path('join/', views.join_class, name='join_class'),
     path('api/defis/', views.api_student_challenges, name='api_student_challenges'),
+    path(
+        'api/defis/<int:activity_id>/attempts/',
+        views.api_student_challenge_attempts,
+        name='api_student_challenge_attempts',
+    ),
     path('api/sequences/', views.api_student_sequences, name='api_student_sequences'),
     path('api/sequences/<int:sequence_id>/activities/', views.api_student_sequence_activities, name='api_student_sequence_activities'),
     path('api/progression/', views.api_student_progression, name='api_student_progression'),

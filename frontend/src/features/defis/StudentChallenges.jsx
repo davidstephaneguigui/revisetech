@@ -9,6 +9,12 @@ function stars(difficulty) {
   return '★'.repeat(filled) + '☆'.repeat(3 - filled);
 }
 
+function formatDate(value) {
+  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short' }).format(
+    new Date(value),
+  );
+}
+
 export default function StudentChallenges() {
   const [challenges, setChallenges] = useState(null);
   const [error, setError] = useState('');
@@ -92,6 +98,13 @@ export default function StudentChallenges() {
                         <div className="small text-muted mb-1">{challenge.objective}</div>
                       )}
                       <div className="small text-muted">{challenge.sequence_name}</div>
+                      {challenge.attempts > 0 && (
+                        <div className="small text-muted">
+                          Meilleur : {challenge.best_score} / {challenge.max_score}
+                          {' · '}
+                          {challenge.attempts} essai{challenge.attempts > 1 ? 's' : ''}
+                        </div>
+                      )}
                     </div>
                     <span className="text-danger fs-5" aria-hidden="true">→</span>
                   </div>
@@ -110,6 +123,7 @@ export function ChallengeQuiz() {
   const navigate = useNavigate();
   const [quiz, setQuiz] = useState(null);
   const [error, setError] = useState('');
+  const [attempts, setAttempts] = useState([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -134,6 +148,24 @@ export function ChallengeQuiz() {
     return () => controller.abort();
   }, [id]);
 
+  useEffect(() => {
+  const controller = new AbortController();
+
+  fetch(`/eleve/api/defis/${id}/attempts/`, {
+    headers: { Accept: 'application/json' },
+    signal: controller.signal,
+  })
+    .then((response) => (response.ok ? response.json() : []))
+    .then(setAttempts)
+    .catch(() => {
+      if (!controller.signal.aborted) {
+        setAttempts([]);
+      }
+    });
+
+  return () => controller.abort();
+}, [id]);
+
   return (
     <main className="container py-3 px-2 mx-auto" style={{ maxWidth: '720px' }}>
       <Link to="/defis" className="btn btn-outline-secondary btn-sm rounded-pill px-3 mb-4">
@@ -152,6 +184,24 @@ export function ChallengeQuiz() {
       ) : (
         <>
           <h1 className="h2 fw-bold mb-3">{quiz.title}</h1>
+          {attempts.length > 0 && (
+            <section className="card border-0 shadow-sm rounded-3 px-3 py-2 mb-3">
+              <h2 className="h6 text-uppercase text-muted mb-2">Tes tentatives</h2>
+              <ul className="list-unstyled small mb-0">
+                {attempts.slice(0, 5).map((attempt, index) => (
+                  <li
+                    key={`${attempt.date}-${index}`}
+                    className="d-flex justify-content-between border-bottom py-1"
+                  >
+                    <span>{formatDate(attempt.date)}</span>
+                    <span className="fw-semibold">
+                      {attempt.score} / {attempt.max_score}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <QuizPlayer
             key={id}
             activityId={quiz.id}

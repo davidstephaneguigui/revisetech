@@ -534,3 +534,57 @@ class ChallengeApiTests(RevisetechTestCase):
         response = self.client.get(reverse("api_student_challenges"))
 
         self.assertEqual(response.json(), [])
+
+    def start_sequence(self, session):
+        warmup = Activity.objects.create(title="Cours", activity_type="COURSE")
+        warmup.sessions.add(session)
+        Result.objects.create(
+            student=self.student, activity=warmup, score=1, max_score=1
+        )
+
+    def test_a_locked_challenge_cannot_be_read(self):
+        _, _, quiz = self.make_challenge(2)
+        self.login(self.student)
+
+        response = self.client.get(reverse("api_get_quiz", args=[quiz.id]))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_a_locked_challenge_cannot_be_submitted(self):
+        _, _, quiz = self.make_challenge(2)
+        self.login(self.student)
+
+        response = self.client.post(
+            reverse("api_submit_quiz", args=[quiz.id]),
+            data=json.dumps({"answers": {}}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Result.objects.filter(student=self.student).exists())
+
+    def test_a_started_sequence_opens_the_challenge(self):
+        _, session, quiz = self.make_challenge(2)
+        self.login(self.student)
+        self.start_sequence(session)
+
+        read = self.client.get(reverse("api_get_quiz", args=[quiz.id]))
+        sent = self.client.post(
+            reverse("api_submit_quiz", args=[quiz.id]),
+            data=json.dumps({"answers": {}}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(read.status_code, 200)
+        self.assertEqual(sent.status_code, 200)
+        self.assertTrue(
+            Result.objects.filter(student=self.student, activity=quiz).exists()
+        )
+
+    def test_a_one_star_challenge_is_readable_from_the_start(self):
+        _, _, quiz = self.make_challenge(1)
+        self.login(self.student)
+
+        response = self.client.get(reverse("api_get_quiz", args=[quiz.id]))
+
+        self.assertEqual(response.status_code, 200)

@@ -194,6 +194,31 @@ def api_student_sequence_activities(request, sequence_id):
     )
     return Response(list(activities))
 
+
+def started_sequence_ids(student):
+    """Return the sequences where the student already has a result."""
+    return set(
+        Result.objects.filter(student=student).values_list(
+            "activity__sessions__sequence_id", flat=True
+        )
+    )
+
+
+def is_challenge_locked(activity, started_sequences):
+    """Tell whether a challenge still waits for its sequence to be started.
+
+    A one-star challenge is always open. Two and three stars stay locked until
+    the student has a result in one of the sequences that carry the activity.
+    """
+    if not activity.is_challenge or activity.difficulty not in (2, 3):
+        return False
+
+    return not any(
+        sequence_id in started_sequences
+        for sequence_id in activity.sessions.values_list("sequence_id", flat=True)
+    )
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def api_student_challenges(request):
@@ -210,11 +235,7 @@ def api_student_challenges(request):
         started = set()
     else:
         sequences = get_sequences_available_to_student(subject)
-        started = set(
-            Result.objects.filter(student=subject).values_list(
-                "activity__sessions__sequence_id", flat=True
-            )
-        )
+        started = started_sequence_ids(subject)
 
     links = (
         SessionActivity.objects.filter(
@@ -243,11 +264,7 @@ def api_student_challenges(request):
 
         seen.add(activity.pk)
         sequence = link.session.sequence
-        locked = (
-            not catalogue
-            and activity.difficulty in (2, 3)
-            and sequence.pk not in started
-        )
+        locked = not catalogue and is_challenge_locked(activity, started)
         challenges.append({
             "id": activity.pk,
             "title": activity.title,
@@ -356,6 +373,20 @@ def api_submit_quiz(request, activity_id):
                 status=403,
             )
 
+        if not is_catalogue(request) and is_challenge_locked(
+            activity, started_sequence_ids(request.user)
+        ):
+            return JsonResponse(
+                {
+                    "status": "error",
+                    "message": (
+                        "Ce défi sera accessible après avoir abordé le cours et "
+                        "les exercices de sa séquence."
+                    ),
+                },
+                status=403,
+            )
+
         questions = activity.questions.all()
         score = 0
         max_score = questions.count()
@@ -418,6 +449,7 @@ def api_get_quiz(request, activity_id):
 
     if is_catalogue(request):
         allowed = can_catalogue_access_activity(activity)
+        subject = None
     else:
         subject = resolve_subject(request)
         allowed = can_view_unpublished(subject) or can_student_access_activity(
@@ -426,6 +458,19 @@ def api_get_quiz(request, activity_id):
 
     if not allowed:
         return Response({"error": "Vous n’avez pas accès à ce quiz."}, status=403)
+
+    if subject is not None and is_challenge_locked(
+        activity, started_sequence_ids(subject)
+    ):
+        return Response(
+            {
+                "error": (
+                    "Ce défi sera accessible après avoir abordé le cours et les "
+                    "exercices de sa séquence."
+                )
+            },
+            status=403,
+        )
 
     serializer = QuizSerializer(activity)
     return Response(serializer.data)

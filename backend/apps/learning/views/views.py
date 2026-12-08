@@ -32,7 +32,7 @@ from apps.learning.preview import (
     set_preview,
 )
 from apps.learning.serializers import QuizSerializer, StudentSequenceSerializer
-from apps.pedagogy.models import Activity, Choice, Sequence
+from apps.pedagogy.models import Activity, Choice, Sequence, SessionActivity
 from apps.pedagogy.views.activities import can_view_unpublished
 
 from ..models import Badge, Result
@@ -191,6 +191,73 @@ def api_student_sequence_activities(request, sequence_id):
         .distinct()
     )
     return Response(list(activities))
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def api_student_challenges(request):
+    """List the challenges the student may see, with their lock state.
+
+    A one-star challenge is always open. Two and three stars wait until the
+    student has at least one result in the sequence.
+    """
+    subject = resolve_subject(request)
+    catalogue = is_catalogue(request)
+
+    if catalogue:
+        sequences = catalogue_sequences()
+        started = set()
+    else:
+        sequences = get_sequences_available_to_student(subject)
+        started = set(
+            Result.objects.filter(student=subject).values_list(
+                "activity__sessions__sequence_id", flat=True
+            )
+        )
+
+    links = (
+        SessionActivity.objects.filter(
+            activity__is_challenge=True,
+            session__sequence__in=sequences,
+        )
+        .select_related("activity", "session__sequence")
+        .order_by("activity_id", "session__sequence_id")
+    )
+    if catalogue:
+        links = links.filter(
+            activity__is_local=False,
+            session__is_validated=True,
+            is_validated=True,
+        )
+
+    challenges = []
+    seen = set()
+
+    for link in links:
+        activity = link.activity
+        if activity.pk in seen:
+            continue
+        if not catalogue and not can_student_access_activity(subject, activity):
+            continue
+
+        seen.add(activity.pk)
+        sequence = link.session.sequence
+        locked = (
+            not catalogue
+            and activity.difficulty in (2, 3)
+            and sequence.pk not in started
+        )
+        challenges.append({
+            "id": activity.pk,
+            "title": activity.title,
+            "objective": activity.objective,
+            "difficulty": activity.difficulty,
+            "sequence_id": sequence.pk,
+            "sequence_name": sequence.name,
+            "is_locked": locked,
+        })
+
+    challenges.sort(key=lambda item: (item["difficulty"] or 0, item["title"]))
+    return Response(challenges)
 
 
 @api_view(['GET'])

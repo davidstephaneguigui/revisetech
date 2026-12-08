@@ -460,3 +460,69 @@ class PreviewViewTests(RevisetechTestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Result.objects.filter(student=self.student).exists())
+
+
+class ChallengeApiTests(RevisetechTestCase):
+    def make_challenge(self, difficulty, **kwargs):
+        sequence, session, quiz = self.make_published_quiz(**kwargs)
+        quiz.is_challenge = True
+        quiz.difficulty = difficulty
+        quiz.save(update_fields=["is_challenge", "difficulty"])
+        return sequence, session, quiz
+
+    def test_the_api_lists_a_challenge_with_its_difficulty(self):
+        sequence, _, quiz = self.make_challenge(1)
+        self.login(self.student)
+
+        response = self.client.get(reverse("api_student_challenges"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [{
+            "id": quiz.id,
+            "title": quiz.title,
+            "objective": "",
+            "difficulty": 1,
+            "sequence_id": sequence.id,
+            "sequence_name": sequence.name,
+            "is_locked": False,
+        }])
+
+    def test_a_plain_activity_is_not_listed(self):
+        self.make_published_quiz()
+        self.login(self.student)
+
+        response = self.client.get(reverse("api_student_challenges"))
+
+        self.assertEqual(response.json(), [])
+
+    def test_a_two_star_challenge_waits_for_a_result_in_the_sequence(self):
+        _, session, _ = self.make_challenge(2)
+        self.login(self.student)
+
+        payload = self.client.get(reverse("api_student_challenges")).json()
+        self.assertTrue(payload[0]["is_locked"])
+
+        warmup = Activity.objects.create(title="Cours", activity_type="COURSE")
+        warmup.sessions.add(session)
+        Result.objects.create(
+            student=self.student, activity=warmup, score=1, max_score=1
+        )
+
+        payload = self.client.get(reverse("api_student_challenges")).json()
+        self.assertFalse(payload[0]["is_locked"])
+
+    def test_a_one_star_challenge_is_open_from_the_start(self):
+        self.make_challenge(1)
+        self.login(self.student)
+
+        payload = self.client.get(reverse("api_student_challenges")).json()
+
+        self.assertFalse(payload[0]["is_locked"])
+
+    def test_a_challenge_outside_the_class_is_hidden(self):
+        self.make_challenge(1, assign=False)
+        self.login(self.student)
+
+        response = self.client.get(reverse("api_student_challenges"))
+
+        self.assertEqual(response.json(), [])

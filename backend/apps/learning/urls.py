@@ -15,6 +15,7 @@ urlpatterns = [
     re_path(r"^defis(?:/quiz/[^/]+)?/?$", views.student_home),
     re_path(r"^programme/?$", views.student_home),    
     path('join/', views.join_class, name='join_class'),
+    path('api/defis/', views.api_student_challenges, name='api_student_challenges'),
     path('api/sequences/', views.api_student_sequences, name='api_student_sequences'),
     path('api/sequences/<int:sequence_id>/activities/', views.api_student_sequence_activities, name='api_student_sequence_activities'),
     path('api/progression/', views.api_student_progression, name='api_student_progression'),

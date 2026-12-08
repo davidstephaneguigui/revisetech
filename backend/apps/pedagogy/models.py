@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -167,6 +168,14 @@ class Session(models.Model):
         return f"Séance {self.order} : {self.name}"
 
 
+class ChallengeDifficulty(models.IntegerChoices):
+    """L'échelle à trois étoiles d'un défi."""
+
+    DISCOVERY = 1, "Une étoile — découverte"
+    COURSE = 2, "Deux étoiles — dans le périmètre du cours"
+    CLOSING = 3, "Trois étoiles — clôture de séquence"
+
+
 class Activity(models.Model):
     ACTIVITY_TYPES = [
         ('COURSE', 'Cours'),
@@ -177,6 +186,18 @@ class Activity(models.Model):
     
     title = models.CharField(max_length=200, verbose_name="Titre de l'activité")
     activity_type = models.CharField(max_length=20, choices=ACTIVITY_TYPES, verbose_name="Type d'activité")
+    is_challenge = models.BooleanField(
+        default=False,
+        verbose_name="Défi",
+        help_text="Un défi s'affiche dans la rubrique des défis, pas dans le classeur.",
+    )
+    difficulty = models.PositiveSmallIntegerField(
+        choices=ChallengeDifficulty.choices,
+        null=True,
+        blank=True,
+        verbose_name="Difficulté du défi",
+    )
+    objective = models.TextField(blank=True, verbose_name="Objectif du défi")
     sessions = models.ManyToManyField(
         Session,
         through="SessionActivity",
@@ -199,6 +220,14 @@ class Activity(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.get_activity_type_display()})"
+
+    def clean(self):
+        """A challenge needs its difficulty; anything else carries none."""
+        super().clean()
+        if self.is_challenge and self.difficulty is None:
+            raise ValidationError({"difficulty": "Choisissez la difficulté du défi."})
+        if not self.is_challenge:
+            self.difficulty = None
 
 
 class SessionActivity(models.Model):

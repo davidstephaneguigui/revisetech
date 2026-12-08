@@ -477,3 +477,63 @@ class PromptLibraryTests(RevisetechTestCase):
 
         self.assertIn("Prépare le déroulé de la séance « Portes logiques »", content)
         self.assertIn("Objectif : à déduire du support", content)
+
+
+class ChallengeActivityTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence = self.make_sequence()
+        self.session = self.make_session(self.sequence)
+        self.quiz = self.make_quiz(self.session, title="Quiz de test")
+
+    def edit(self, **fields):
+        data = {
+            "title": self.quiz.title,
+            "activity_type": "QUIZ",
+            "content": "",
+            "external_url": "",
+            "is_challenge": "",
+            "difficulty": "",
+            "objective": "",
+        }
+        data.update(fields)
+        return self.client.post(reverse("edit_activity", args=[self.quiz.id]), data)
+
+    def test_a_challenge_keeps_its_difficulty_and_objective(self):
+        self.login(self.designer)
+        response = self.edit(
+            is_challenge="on",
+            difficulty="3",
+            objective="Mobiliser toute la séquence.",
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("manage_session", args=[self.session.id]),
+            fetch_redirect_response=False,
+        )
+        self.quiz.refresh_from_db()
+        self.assertTrue(self.quiz.is_challenge)
+        self.assertEqual(self.quiz.difficulty, 3)
+        self.assertEqual(self.quiz.objective, "Mobiliser toute la séquence.")
+
+    def test_a_challenge_without_difficulty_is_refused(self):
+        self.login(self.designer)
+        response = self.edit(is_challenge="on")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("difficulty", response.context["form"].errors)
+        self.quiz.refresh_from_db()
+        self.assertFalse(self.quiz.is_challenge)
+
+    def test_an_activity_that_is_not_a_challenge_drops_the_difficulty(self):
+        self.quiz.is_challenge = True
+        self.quiz.difficulty = 2
+        self.quiz.save()
+
+        self.login(self.designer)
+        self.edit(difficulty="2")
+
+        self.quiz.refresh_from_db()
+        self.assertFalse(self.quiz.is_challenge)
+        self.assertIsNone(self.quiz.difficulty)

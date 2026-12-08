@@ -210,10 +210,20 @@ class SessionCreationForm(SessionForm):
 class ActivityForm(forms.ModelForm):
     class Meta:
         model = Activity
-        fields = ['title', 'activity_type', 'content', 'external_url', 'file_upload']
+        fields = [
+            'title', 'activity_type', 'is_challenge', 'difficulty', 'objective',
+            'content', 'external_url', 'file_upload',
+        ]
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: Exercice de conversion'}),
             'activity_type': forms.Select(attrs={'class': 'form-select'}),
+            'is_challenge': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'difficulty': forms.Select(attrs={'class': 'form-select'}),
+            'objective': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 3,
+                'placeholder': 'Ce que l’élève doit savoir faire...',
+            }),
             'content': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Contenu du cours ou consignes...'}),
             'external_url': forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'https://...'}),
             'file_upload': forms.FileInput(attrs={'class': 'form-control'}),
@@ -221,6 +231,9 @@ class ActivityForm(forms.ModelForm):
         labels = {
             'title': 'Titre de l\'activité',
             'activity_type': 'Type d\'activité',
+            'is_challenge': 'Défi',
+            'difficulty': 'Difficulté du défi',
+            'objective': 'Objectif du défi',
             'content': 'Contenu textuel',
             'external_url': 'Lien externe (optionnel)',
             'file_upload': 'Fichier joint (optionnel)',

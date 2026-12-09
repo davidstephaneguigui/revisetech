@@ -4,7 +4,7 @@ import StudentHub from '../features/accueil/StudentHub';
 import StudentChallenges, { ChallengeQuiz } from '../features/defis/StudentChallenges';
 import StudentNotebook from '../features/classeur/StudentNotebook';
 import StudentProgram from '../features/programme/StudentProgram';
-import ChapterDetail from '../features/classeur/ChapterDetail';
+import SequenceDetail from '../features/classeur/SequenceDetail';
 import ActivityPlayer from '../features/classeur/ActivityPlayer';
 import StudentTools from '../features/outils/StudentTools';
 import SimpleCalculator from '../features/outils/calculatrice/SimpleCalculator';
@@ -29,8 +29,8 @@ export default function ArenaApp() {
         <Route path="/defis" element={<StudentChallenges />} />
         <Route path="/defis/quiz/:id" element={<ChallengeQuiz />} />
         <Route path="/classeur" element={<StudentNotebook />} />
-        <Route path="/classeur/chapitre/:chapterId" element={<ChapterDetail />} />
-        <Route path="/classeur/chapitre/:chapterId/activite/:activityId" element={<ActivityPlayer />} />
+        <Route path="/classeur/sequence/:sequenceId" element={<SequenceDetail />} />
+        <Route path="/classeur/sequence/:sequenceId/activite/:activityId" element={<ActivityPlayer />} />
         <Route path="/outils" element={<StudentTools />} />
         <Route path="/outils/calculatrice" element={<SimpleCalculator />} />
         <Route path="/outils/calculatrice/scientifique" element={<ScientificCalculator />} />

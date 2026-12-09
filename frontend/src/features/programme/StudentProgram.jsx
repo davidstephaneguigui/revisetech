@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 function getCookie(name) {
@@ -31,7 +31,8 @@ async function fetchProgram(signal) {
 export default function StudentProgram() {
   const [sequences, setSequences] = useState(null);
   const [error, setError] = useState('');
-  const [draggedId, setDraggedId] = useState(null);
+  const draggedId = useRef(null);
+  const [activeId, setActiveId] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -110,24 +111,20 @@ export default function StudentProgram() {
     }
   };
 
-  const drop = (event, targetId) => {
-    event.preventDefault();
-
-    if (draggedId === null || draggedId === targetId || sequences === null) {
+  const moveSequence = (sourceId, targetId, after) => {
+    if (sequences === null) {
       return;
     }
 
     const active = sequences.filter((item) => !item.is_postponed);
     const postponed = sequences.filter((item) => item.is_postponed);
-    const dragged = active.find((item) => item.id === draggedId);
+    const dragged = active.find((item) => item.id === sourceId);
 
     if (!dragged) {
       return;
     }
 
-    const rect = event.currentTarget.getBoundingClientRect();
-    const after = event.clientY > rect.top + rect.height / 2;
-    const without = active.filter((item) => item.id !== draggedId);
+    const without = active.filter((item) => item.id !== sourceId);
     const targetIndex = without.findIndex((item) => item.id === targetId);
 
     if (targetIndex === -1) {
@@ -139,6 +136,49 @@ export default function StudentProgram() {
     const ordered = [...without, ...postponed];
     setSequences(ordered);
     saveOrder(ordered);
+  };
+
+  const startPointer = (event, sequence) => {
+    if (event.button !== 0 || event.target.closest('label, input, button, a')) {
+      return;
+    }
+
+    draggedId.current = sequence.id;
+    setActiveId(sequence.id);
+  };
+
+  const endPointer = (event) => {
+    const sourceId = draggedId.current;
+    draggedId.current = null;
+    setActiveId(null);
+
+    if (sourceId === null) {
+      return;
+    }
+
+    const element = document.elementFromPoint(event.clientX, event.clientY);
+    const card = element?.closest('[data-sequence-id]');
+
+    if (!card) {
+      return;
+    }
+
+    const targetId = Number(card.dataset.sequenceId);
+    if (targetId === sourceId) {
+      return;
+    }
+
+    const rect = card.getBoundingClientRect();
+    moveSequence(
+      sourceId,
+      targetId,
+      event.clientY > rect.top + rect.height / 2,
+    );
+  };
+
+  const cancelPointer = () => {
+    draggedId.current = null;
+    setActiveId(null);
   };
 
   const active = (sequences ?? []).filter((item) => !item.is_postponed);
@@ -166,18 +206,24 @@ export default function StudentProgram() {
       )}
 
       {active.length > 0 && (
-        <ul className="list-unstyled mb-2">
+        <ul
+          className="list-unstyled mb-2"
+          onPointerUp={endPointer}
+          onPointerCancel={cancelPointer}
+        >
           {active.map((sequence) => (
             <li
               key={sequence.id}
-              draggable={!isSaving}
-              onDragStart={() => setDraggedId(sequence.id)}
-              onDragEnd={() => setDraggedId(null)}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => drop(event, sequence.id)}
-              className={`card shadow-sm border-0 rounded-3 mb-2 ${
-                draggedId === sequence.id ? 'opacity-50' : ''
-              }`}
+              data-sequence-id={sequence.id}
+              onPointerDown={(event) => startPointer(event, sequence)}
+              className="card shadow-sm border-0 rounded-3 mb-2"
+              style={{
+                cursor: isSaving ? 'default' : 'grab',
+                outline:
+                  activeId === sequence.id ? '2px solid #6c757d' : 'none',
+                touchAction: 'pan-y',
+                userSelect: 'none',
+              }}
             >
               <div className="card-body py-2">
                 <div className="d-flex align-items-center gap-2">

@@ -6,7 +6,7 @@ from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
 from django.urls import reverse
 
-from apps.classroom.models import SessionCompletion
+from apps.classroom.models import ActivitySelection, SessionCompletion
 from apps.learning.models import Badge, Result
 from apps.learning.preview import (
     clear_preview,
@@ -170,6 +170,50 @@ class SequenceActivitiesTests(RevisetechTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [])
+
+    def publish_activity(self, session, activity_type, title):
+        activity = Activity.objects.create(
+            title=title, activity_type=activity_type
+        )
+        activity.sessions.add(session)
+        SessionActivity.objects.filter(
+            session=session, activity=activity
+        ).update(is_validated=True)
+        ActivitySelection.objects.get_or_create(
+            classe=self.classe, activity=activity, defaults={"is_used": True}
+        )
+        return activity
+
+    def test_the_course_section_keeps_courses_and_practical_work(self):
+        sequence, session, _ = self.make_published_quiz()
+        course = self.publish_activity(session, "COURSE", "Cours")
+        tp = self.publish_activity(session, "TP", "TP")
+        self.publish_activity(session, "EXERCISE", "Exercice")
+        self.login(self.student)
+
+        response = self.client.get(
+            reverse("api_student_sequence_activities", args=[sequence.id]),
+            {"section": "cours"},
+        )
+
+        self.assertEqual(
+            [item["id"] for item in response.json()], [course.id, tp.id]
+        )
+
+    def test_the_exercise_section_keeps_exercises_and_quizzes(self):
+        sequence, session, quiz = self.make_published_quiz()
+        exercise = self.publish_activity(session, "EXERCISE", "Exercice")
+        self.publish_activity(session, "COURSE", "Cours")
+        self.login(self.student)
+
+        response = self.client.get(
+            reverse("api_student_sequence_activities", args=[sequence.id]),
+            {"section": "exercices"},
+        )
+
+        self.assertEqual(
+            [item["id"] for item in response.json()], [exercise.id, quiz.id]
+        )
 
 
 class StudentHomeTests(RevisetechTestCase):

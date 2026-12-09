@@ -38,6 +38,17 @@ from apps.pedagogy.views.activities import can_view_unpublished
 
 from ..models import Badge, Result, StudentSequencePlan
 
+SECTION_ACTIVITY_TYPES = {
+    "cours": ("COURSE", "TP"),
+    "exercices": ("EXERCISE", "QUIZ"),
+}
+
+
+def section_activity_types(request):
+    """Return the activity types the requested section displays, or None."""
+    return SECTION_ACTIVITY_TYPES.get(request.query_params.get("section", ""))
+
+
 CATALOGUE_IDENTITY = {
     'firstName': 'Catalogue',
     'lastName': 'élève fictif',
@@ -152,6 +163,9 @@ def api_student_sequence_activities(request, sequence_id):
             .order_by('session_order', 'session_id', 'title', 'pk')
             .distinct()
         )
+        types = section_activity_types(request)
+        if types is not None:
+            activities = activities.filter(activity_type__in=types)
         return Response(list(activities))
 
     subject = resolve_subject(request)
@@ -198,6 +212,9 @@ def api_student_sequence_activities(request, sequence_id):
         .order_by('session_order', 'session_id', 'title', 'pk')
         .distinct()
     )
+    types = section_activity_types(request)
+    if types is not None:
+        activities = activities.filter(activity_type__in=types)
     return Response(list(activities))
 
 

@@ -96,7 +96,9 @@ export default function StudentNotebook() {
             return (
               <Link 
                 key={chapter.id} 
-                to={`/classeur/chapitre/${chapter.id}`} 
+                to={`/classeur/chapitre/${chapter.id}${
+                  isCours ? '' : '?tab=exercices'
+                }`}
                 className="text-decoration-none"
               >
                 <div 

@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 /** Display the student's assigned sequences for the selected chapter. */
 export default function ChapterDetail() {
   const { chapterId } = useParams();
+  const [searchParams] = useSearchParams();
+  const isCours = searchParams.get('tab') !== 'exercices';
+  const section = isCours ? 'cours' : 'exercices';
   const [openSequenceId, setOpenSequenceId] = useState(null);
   const [sequences, setSequences] = useState(null);
   const [error, setError] = useState('');
@@ -37,7 +40,10 @@ export default function ChapterDetail() {
 
   return (
     <div className="container py-3 px-2">
-      <Link to="/classeur" className="btn btn-outline-secondary btn-sm rounded-pill px-3 mb-4">
+      <Link
+        to={isCours ? '/classeur' : '/classeur?tab=exercices'}
+        className="btn btn-outline-secondary btn-sm rounded-pill px-3 mb-4"
+      >
         ← Retour
       </Link>
 
@@ -65,7 +71,10 @@ export default function ChapterDetail() {
                 </button>
 
                 {openSequenceId === sequence.id && (
-                  <SequenceActivities sequenceId={sequence.id} />
+                  <SequenceActivities
+                    sequenceId={sequence.id}
+                    section={section}
+                  />
                 )}
               </li>
             ))}
@@ -77,7 +86,7 @@ export default function ChapterDetail() {
 }
 
 /** Load the activities for a sequence and display them grouped by session.*/
-function SequenceActivities({ sequenceId }) {
+function SequenceActivities({ sequenceId, section }) {
   const { chapterId } = useParams();
   const [activities, setActivities] = useState(null);
   const [error, setError] = useState('');
@@ -85,7 +94,7 @@ function SequenceActivities({ sequenceId }) {
   useEffect(() => {
     const controller = new AbortController();
 
-    fetch(`/eleve/api/sequences/${sequenceId}/activities/`, {
+    fetch(`/eleve/api/sequences/${sequenceId}/activities/?section=${section}`, {
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     })
@@ -104,7 +113,7 @@ function SequenceActivities({ sequenceId }) {
       });
 
     return () => controller.abort();
-  }, [sequenceId]);
+  }, [sequenceId, section]);
 
   if (error) {
     return <p role="alert" className="text-danger mt-2">{error}</p>;
@@ -143,7 +152,11 @@ function SequenceActivities({ sequenceId }) {
             {session.activities.map((activity) => (
               <li key={activity.id}>
                 {activity.activity_type === 'QUIZ' ? (
-                  <Link to={`/classeur/chapitre/${chapterId}/activite/${activity.id}`}>
+                  <Link
+                    to={`/classeur/chapitre/${chapterId}/activite/${activity.id}${
+                      section === 'exercices' ? '?tab=exercices' : ''
+                    }`}
+                  >
                     {activity.title}
                   </Link>
                 ) : (

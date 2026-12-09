@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import QuizPlayer from '../../shared/players/QuizPlayer';
 
 /** Load the quiz for the current activity and display its questions. */
 export default function ActivityPlayer() {
   const { chapterId, activityId } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [result, setResult] = useState(null);
 
-  const chapterPath = `/classeur/chapitre/${chapterId}`;
+  const tab = searchParams.get('tab') === 'exercices' ? '?tab=exercices' : '';
+  const chapterPath = `/classeur/chapitre/${chapterId}${tab}`;
   const currentResult = result?.activityId === activityId ? result : null;
 
   useEffect(() => {

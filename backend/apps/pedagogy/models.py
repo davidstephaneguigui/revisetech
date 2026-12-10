@@ -308,10 +308,40 @@ class SessionPhase(models.Model):
         return f"{self.session} — {self.order}. {self.name}"
 
 
+class QuestionType(models.TextChoices):
+    """Une question se répond par un choix ou par un texte libre."""
+
+    CHOICE = "CHOICE", "Choix multiple"
+    WRITTEN = "WRITTEN", "Réponse écrite"
+
+
 class Question(models.Model):
-    activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name="questions", limit_choices_to={'activity_type': 'QUIZ'}, verbose_name="Activité (Quiz)")
+    activity = models.ForeignKey(
+        Activity,
+        on_delete=models.CASCADE,
+        related_name="questions",
+        limit_choices_to={"activity_type__in": ["QUIZ", "EXERCISE"]},
+        verbose_name="Activité (Quiz ou exercice)",
+    )
     text = models.TextField(verbose_name="Question")
     order = models.IntegerField(default=1, verbose_name="Ordre d'apparition")
+    question_type = models.CharField(
+        max_length=10,
+        choices=QuestionType.choices,
+        default=QuestionType.CHOICE,
+        verbose_name="Type de question",
+    )
+    expected_answer = models.TextField(
+        blank=True,
+        verbose_name="Réponse attendue",
+        help_text="Sert au modèle pour noter une réponse écrite.",
+    )
+    keywords = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="Vocabulaire attendu",
+        help_text="Mots-clés séparés par des virgules.",
+    )
 
     class Meta:
         verbose_name = "Question"

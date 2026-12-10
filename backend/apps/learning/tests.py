@@ -15,6 +15,7 @@ from apps.learning.preview import (
     set_catalogue,
     set_preview,
 )
+from apps.learning.serializers import QuizSerializer
 from apps.pedagogy.models import Activity, SessionActivity
 from apps.testing import RevisetechTestCase
 
@@ -78,6 +79,25 @@ class QuizScoringTests(QuizApiMixin, RevisetechTestCase):
             for choice in question["choices"]:
                 self.assertEqual(set(choice), {"id", "text"})
         self.assertNotContains(response, "is_correct")
+
+
+class WrittenQuestionTests(RevisetechTestCase):
+    def test_a_written_question_never_exposes_its_answer(self):
+        _, _, quiz = self.make_published_quiz(questions=0)
+        question = quiz.questions.create(
+            text="Que fait une porte ET à deux entrées ?",
+            question_type="WRITTEN",
+            expected_answer="Sa sortie vaut 1 seulement si les deux entrées valent 1.",
+            keywords="ET, porte logique, sortie",
+        )
+
+        payload = QuizSerializer(quiz).data
+
+        served = payload["questions"][0]
+        self.assertEqual(served["question_type"], "WRITTEN")
+        self.assertNotIn("expected_answer", served)
+        self.assertNotIn("keywords", served)
+        self.assertNotIn(question.expected_answer, str(payload))
 
 
 class QuizAccessTests(QuizApiMixin, RevisetechTestCase):

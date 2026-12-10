@@ -14,7 +14,7 @@ class QuestionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Question
-        fields = ['id', 'text', 'order', 'choices']
+        fields = ['id', 'text', 'order', 'question_type', 'choices']
 
 
 class QuizSerializer(serializers.ModelSerializer):

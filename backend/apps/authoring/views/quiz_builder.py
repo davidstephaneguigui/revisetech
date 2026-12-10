@@ -88,8 +88,8 @@ def manage_quiz_questions(request, activity_id):
     """
     activity = get_object_or_404(Activity, id=activity_id, sessions__sequence__creator=request.user)
     
-    if activity.activity_type != 'QUIZ':
-        messages.error(request, "Cette activité n'est pas un quiz.")
+    if activity.activity_type not in {'QUIZ', 'EXERCISE'}:
+        messages.error(request, "Cette activité n'a pas de questions.")
         return redirect('manage_session', session_id=activity.sessions.first().id)
     
     # Calculate the next order number
@@ -99,27 +99,28 @@ def manage_quiz_questions(request, activity_id):
     if request.method == 'POST':
         form = QuestionForm(request.POST)
         if form.is_valid():
-            # 1. Save the question
             question = form.save(commit=False)
             question.activity = activity
-            question.save()
-            
-            # 2. Save the choices
             correct_choice = request.POST.get('correct_choice')
-            
-            for i in range(1, 5): # Loop from 1 to 4
-                choice_text = request.POST.get(f'choice_{i}', '').strip()
-                if choice_text: # Only save if the text is not empty
-                    is_correct = (str(i) == correct_choice)
-                    Choice.objects.create(
-                        question=question,
-                        text=choice_text,
-                        is_correct=is_correct
-                    )
-            
-            flag_activity_sequences_for_review(activity)
-            messages.success(request, "La question et ses choix ont été ajoutés avec succès.")
-            return redirect('manage_quiz_questions', activity_id=activity.id)
+
+            if question.question_type == 'CHOICE' and not correct_choice:
+                form.add_error(None, "Cochez la bonne réponse.")
+            else:
+                question.save()
+
+                for i in range(1, 5):
+                    choice_text = request.POST.get(f'choice_{i}', '').strip()
+                    if choice_text:
+                        is_correct = (str(i) == correct_choice)
+                        Choice.objects.create(
+                            question=question,
+                            text=choice_text,
+                            is_correct=is_correct
+                        )
+
+                flag_activity_sequences_for_review(activity)
+                messages.success(request, "La question a été ajoutée avec succès.")
+                return redirect('manage_quiz_questions', activity_id=activity.id)
     else:
         # Pre-fill the order field with the next number
         form = QuestionForm(initial={'order': next_order})

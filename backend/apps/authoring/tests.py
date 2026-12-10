@@ -166,6 +166,43 @@ class ActivityAndQuizTests(RevisetechTestCase):
         self.assertEqual(question.choices.count(), 2)
         self.assertEqual(question.choices.get(is_correct=True).text, "5")
 
+    def test_designer_adds_a_written_question_without_choices(self):
+        exercise = Activity.objects.create(
+            title="Exercice écrit", activity_type="EXERCISE"
+        )
+        exercise.sessions.add(self.session)
+
+        self.client.post(
+            reverse("manage_quiz_questions", args=[exercise.id]),
+            {
+                "text": "Que fait une porte ET ?",
+                "order": 1,
+                "question_type": "WRITTEN",
+                "expected_answer": "Sa sortie vaut 1 si les deux entrées valent 1.",
+                "keywords": "ET, sortie",
+            },
+        )
+
+        question = exercise.questions.get()
+        self.assertEqual(question.question_type, "WRITTEN")
+        self.assertEqual(question.choices.count(), 0)
+        self.assertEqual(question.keywords, "ET, sortie")
+
+    def test_a_choice_question_needs_its_correct_choice(self):
+        quiz = self.make_quiz(self.session, questions=0)
+
+        self.client.post(
+            reverse("manage_quiz_questions", args=[quiz.id]),
+            {
+                "text": "Question sans bonne réponse",
+                "order": 1,
+                "question_type": "CHOICE",
+                "choice_1": "a",
+            },
+        )
+
+        self.assertFalse(quiz.questions.exists())
+
     def test_other_designer_cannot_edit_the_quiz(self):
         quiz = self.make_quiz(self.session)
         self.login(self.other_designer)

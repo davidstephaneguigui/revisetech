@@ -86,6 +86,11 @@ def session_detail_construction_guide(request, session_id):
                         question = activity.questions.create(
                             text=question_data["text"],
                             order=question_order,
+                            question_type=question_data.get(
+                                "question_type", "CHOICE"
+                            ),
+                            expected_answer=question_data.get("expected_answer", ""),
+                            keywords=question_data.get("keywords", ""),
                         )
                         Choice.objects.bulk_create(
                             [
@@ -94,7 +99,7 @@ def session_detail_construction_guide(request, session_id):
                                     text=choice["text"],
                                     is_correct=choice["is_correct"],
                                 )
-                                for choice in question_data["choices"]
+                                for choice in question_data.get("choices", [])
                             ]
                         )
 

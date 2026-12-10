@@ -351,6 +351,15 @@ class Question(models.Model):
     def __str__(self):
         return f"{self.activity.title} - Q{self.order}"
 
+    def clean(self):
+        super().clean()
+        if self.question_type == QuestionType.WRITTEN and not (
+            self.expected_answer or ""
+        ).strip():
+            raise ValidationError(
+                {"expected_answer": "Indiquez la réponse attendue."}
+            )    
+
 
 class Choice(models.Model):
     question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="choices", verbose_name="Question")

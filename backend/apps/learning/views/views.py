@@ -3,7 +3,7 @@ import json
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import F, Q
+from django.db.models import F
 from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -17,7 +17,11 @@ from apps.accounts.models import User
 from apps.classroom.enrollment import enroll_student
 from apps.classroom.forms import JoinClassForm
 from apps.classroom.models import Classe, Suggestion
-from apps.classroom.utils import can_student_access_activity, get_sequences_available_to_student
+from apps.classroom.utils import (
+    can_student_access_activity,
+    get_sequences_available_to_student,
+    student_sequence_activities,
+)
 from apps.learning.catalogue import (
     can_catalogue_access_activity,
     catalogue_activities,
@@ -420,33 +424,8 @@ def api_student_sequence_activities(request, sequence_id):
         get_sequences_available_to_student(subject),
         pk=sequence_id,
     )
-    student_classes = sequence.classes.filter(students=subject)
-    submitted = sequence.status == "SOUMISE"
-    if submitted:
-        student_classes = student_classes.filter(main_teacher_id=sequence.creator_id)
-
-    filters = {
-        "session_activities__session__sequence": sequence,
-        # La séance doit être incluse dans le programme d'une des classes de
-        # l'élève : c'est la même règle que `can_student_access_activity`,
-        # sinon la liste propose des activités que l'élève ne peut pas ouvrir.
-        "session_activities__session__completions__classe__in": student_classes,
-        "session_activities__session__completions__is_included": True,
-    }
-    if not submitted:
-        filters["session_activities__session__is_validated"] = True
-        filters["session_activities__is_validated"] = True
-
     activities = (
-        Activity.objects.filter(**filters)
-        .filter(
-            Q(is_local=True, classe__in=student_classes)
-            | Q(
-                is_local=False,
-                selections__classe__in=student_classes,
-                selections__is_used=True,
-            )
-        )
+        student_sequence_activities(subject, sequence)
         .values(
             'id',
             'title',

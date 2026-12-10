@@ -10,8 +10,8 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.activation import issue_student_activation
 from apps.accounts.decorators import is_teacher
+from apps.classroom.utils import get_activities_available_to_student
 from apps.learning.models import Result, StudentSequencePlan, StudentSessionPlan
-from apps.pedagogy.models import Activity
 
 from ..forms import SuggestionForm
 from ..models import Classe, Suggestion
@@ -73,9 +73,9 @@ def student_profile(request, student_id):
     suggestions = Suggestion.objects.filter(student=student).order_by('-id')
 
     form = SuggestionForm(request.POST or None)
-    form.fields["activity"].queryset = Activity.objects.filter(
-        sessions__sequence__classes__in=teacher_classes
-    ).distinct()
+    form.fields["activity"].queryset = get_activities_available_to_student(
+        student
+    ).order_by("title")
 
     if request.method == "POST" and form.is_valid():
         suggestion = form.save(commit=False)

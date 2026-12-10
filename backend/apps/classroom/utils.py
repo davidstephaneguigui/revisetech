@@ -2,7 +2,7 @@ from django.db.models import Exists, OuterRef, Q
 
 from apps.classroom.models import ActivitySelection, SessionCompletion
 from apps.learning.models import Result
-from apps.pedagogy.models import Sequence, SessionActivity
+from apps.pedagogy.models import Activity, Sequence, SessionActivity
 
 
 def score_color(score_20):
@@ -157,3 +157,43 @@ def can_student_access_activity(student, activity):
         return True
 
     return False
+
+
+def student_sequence_activities(student, sequence):
+    """Les activités que l'élève peut ouvrir dans cette séquence."""
+    student_classes = sequence.classes.filter(students=student)
+    submitted = sequence.status == "SOUMISE"
+    if submitted:
+        student_classes = student_classes.filter(main_teacher_id=sequence.creator_id)
+
+    filters = {
+        "session_activities__session__sequence": sequence,
+        "session_activities__session__completions__classe__in": student_classes,
+        "session_activities__session__completions__is_included": True,
+    }
+    if not submitted:
+        filters["session_activities__session__is_validated"] = True
+        filters["session_activities__is_validated"] = True
+
+    return (
+        Activity.objects.filter(**filters)
+        .filter(
+            Q(is_local=True, classe__in=student_classes)
+            | Q(
+                is_local=False,
+                selections__classe__in=student_classes,
+                selections__is_used=True,
+            )
+        )
+        .distinct()
+    )
+
+
+def get_activities_available_to_student(student):
+    """Toutes les activités que l'élève peut ouvrir, toutes séquences confondues."""
+    activity_ids = set()
+    for sequence in get_sequences_available_to_student(student):
+        activity_ids.update(
+            student_sequence_activities(student, sequence).values_list("pk", flat=True)
+        )
+    return Activity.objects.filter(pk__in=activity_ids)

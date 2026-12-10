@@ -399,7 +399,7 @@ export default function StudentProgram() {
                         {new Date(suggestion.created_at).toLocaleDateString('fr-FR')}
                       </span>
                       {suggestion.sequence_id
-                        && suggestion.activity_type === 'QUIZ' ? (
+                        && ['QUIZ', 'EXERCISE'].includes(suggestion.activity_type) ? (
                           <Link
                             to={`/classeur/sequence/${suggestion.sequence_id}/activite/${suggestion.activity_id}`}
                             className="btn btn-primary btn-sm"

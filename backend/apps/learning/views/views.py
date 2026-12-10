@@ -16,7 +16,7 @@ from apps.accounts.decorators import can_enroll_as_student
 from apps.accounts.models import User
 from apps.classroom.enrollment import enroll_student
 from apps.classroom.forms import JoinClassForm
-from apps.classroom.models import Classe
+from apps.classroom.models import Classe, Suggestion
 from apps.classroom.utils import can_student_access_activity, get_sequences_available_to_student
 from apps.learning.catalogue import (
     can_catalogue_access_activity,
@@ -313,6 +313,52 @@ def api_postpone_session(request, session_id):
         "position": ordered.index(session) + 1,
         "is_postponed": postponed,
     })
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def api_student_suggestions(request):
+    """List the suggestions the student received, newest first."""
+    subject = resolve_subject(request)
+    suggestions = (
+        Suggestion.objects.filter(student=subject)
+        .select_related("teacher", "activity")
+        .order_by("-created_at", "-pk")
+    )
+
+    return Response([
+        {
+            "id": suggestion.pk,
+            "activity_title": suggestion.activity.title,
+            "activity_type": suggestion.activity.activity_type,
+            "sequence_name": suggestion.activity.sessions.values_list(
+                "sequence__name", flat=True
+            ).first(),
+            "teacher_name": (
+                suggestion.teacher.get_full_name() or suggestion.teacher.username
+            ),
+            "message": suggestion.message or "",
+            "created_at": suggestion.created_at.isoformat(),
+            "is_read": suggestion.is_read,
+        }
+        for suggestion in suggestions
+    ])
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def api_mark_suggestions_read(request):
+    """Mark every suggestion the student received as read."""
+    if is_catalogue(request):
+        return Response(
+            {"error": "L'aperçu du catalogue est en lecture seule."}, status=403
+        )
+
+    subject = resolve_subject(request)
+    updated = Suggestion.objects.filter(
+        student=subject, is_read=False
+    ).update(is_read=True)
+    return Response({"status": "ok", "updated": updated})
 
 
 @api_view(['GET'])

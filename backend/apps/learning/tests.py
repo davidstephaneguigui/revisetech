@@ -6,7 +6,7 @@ from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
 from django.urls import reverse
 
-from apps.classroom.models import ActivitySelection, SessionCompletion
+from apps.classroom.models import ActivitySelection, SessionCompletion, Suggestion
 from apps.learning.models import Badge, Result
 from apps.learning.preview import (
     clear_preview,
@@ -932,3 +932,66 @@ class StudentSessionPlanTests(RevisetechTestCase):
         payload = self.sessions(sequence)
 
         self.assertEqual([item["name"] for item in payload], ["Séance 1"])
+
+
+class SuggestionApiTests(RevisetechTestCase):
+    def make_suggestion(self, activity, student, message=""):
+        return Suggestion.objects.create(
+            teacher=self.teacher,
+            student=student,
+            activity=activity,
+            message=message,
+        )
+
+    def test_the_student_sees_their_suggestions_newest_first(self):
+        sequence, _, quiz = self.make_published_quiz()
+        older = self.make_suggestion(quiz, self.student, "Relis le cours")
+        newer = self.make_suggestion(quiz, self.student)
+        self.login(self.student)
+
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+
+        self.assertEqual([item["id"] for item in payload], [newer.id, older.id])
+        self.assertEqual(payload[0]["activity_title"], quiz.title)
+        self.assertEqual(payload[0]["sequence_name"], sequence.name)
+        self.assertEqual(payload[0]["message"], "")
+        self.assertFalse(any(item["is_read"] for item in payload))
+
+    def test_a_suggestion_to_another_student_stays_hidden(self):
+        _, _, quiz = self.make_published_quiz()
+        self.make_suggestion(quiz, self.outsider)
+        self.login(self.student)
+
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+
+        self.assertEqual(payload, [])
+
+    def test_marking_every_suggestion_read(self):
+        _, _, quiz = self.make_published_quiz()
+        first = self.make_suggestion(quiz, self.student)
+        second = self.make_suggestion(quiz, self.student)
+        self.login(self.student)
+
+        response = self.client.post(reverse("api_mark_suggestions_read"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["updated"], 2)
+        self.assertEqual(
+            Suggestion.objects.filter(
+                pk__in=[first.pk, second.pk], is_read=True
+            ).count(),
+            2,
+        )
+
+    def test_marking_read_leaves_the_other_student_alone(self):
+        _, _, quiz = self.make_published_quiz()
+        mine = self.make_suggestion(quiz, self.student)
+        theirs = self.make_suggestion(quiz, self.outsider)
+        self.login(self.student)
+
+        self.client.post(reverse("api_mark_suggestions_read"))
+
+        mine.refresh_from_db()
+        theirs.refresh_from_db()
+        self.assertTrue(mine.is_read)
+        self.assertFalse(theirs.is_read)

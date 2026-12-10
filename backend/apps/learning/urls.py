@@ -42,7 +42,17 @@ urlpatterns = [
         'api/sessions/<int:session_id>/postpone/',
         views.api_postpone_session,
         name='api_postpone_session',
-    ),       
+    ),
+    path(
+        'api/suggestions/',
+        views.api_student_suggestions,
+        name='api_student_suggestions',
+    ),
+    path(
+        'api/suggestions/read/',
+        views.api_mark_suggestions_read,
+        name='api_mark_suggestions_read',
+    ),    
     path('api/sequences/', views.api_student_sequences, name='api_student_sequences'),
     path('api/sequences/<int:sequence_id>/activities/', views.api_student_sequence_activities, name='api_student_sequence_activities'),
     path('api/progression/', views.api_student_progression, name='api_student_progression'),

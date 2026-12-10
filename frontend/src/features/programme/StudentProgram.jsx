@@ -390,8 +390,20 @@ export default function StudentProgram() {
                     {suggestion.message && (
                       <p className="small mb-1">{suggestion.message}</p>
                     )}
-                    <div className="small text-muted">
-                      {new Date(suggestion.created_at).toLocaleDateString('fr-FR')}
+                    <div className="d-flex align-items-center justify-content-between mt-2">
+                      <span className="small text-muted">
+                        {new Date(suggestion.created_at).toLocaleDateString('fr-FR')}
+                      </span>
+                      {suggestion.activity_type === 'QUIZ'
+                        && suggestion.sequence_id && (
+                          <Link
+                            to={`/classeur/sequence/${suggestion.sequence_id}/activite/${suggestion.activity_id}`}
+                            className="btn btn-primary btn-sm"
+                            onClick={() => setIsSuggestionsOpen(false)}
+                          >
+                            Ouvrir l&apos;exercice
+                          </Link>
+                        )}
                     </div>
                   </li>
                 ))}

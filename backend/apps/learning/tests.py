@@ -954,6 +954,8 @@ class SuggestionApiTests(RevisetechTestCase):
         self.assertEqual([item["id"] for item in payload], [newer.id, older.id])
         self.assertEqual(payload[0]["activity_title"], quiz.title)
         self.assertEqual(payload[0]["sequence_name"], sequence.name)
+        self.assertEqual(payload[0]["activity_id"], quiz.id)
+        self.assertEqual(payload[0]["sequence_id"], sequence.id)
         self.assertEqual(payload[0]["message"], "")
         self.assertFalse(any(item["is_read"] for item in payload))
 

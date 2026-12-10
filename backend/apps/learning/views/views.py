@@ -326,23 +326,29 @@ def api_student_suggestions(request):
         .order_by("-created_at", "-pk")
     )
 
-    return Response([
-        {
+    payload = []
+    for suggestion in suggestions:
+        session = (
+            suggestion.activity.sessions.select_related("sequence")
+            .order_by("sequence_id", "pk")
+            .first()
+        )
+        payload.append({
             "id": suggestion.pk,
+            "activity_id": suggestion.activity_id,
             "activity_title": suggestion.activity.title,
             "activity_type": suggestion.activity.activity_type,
-            "sequence_name": suggestion.activity.sessions.values_list(
-                "sequence__name", flat=True
-            ).first(),
+            "sequence_id": session.sequence_id if session else None,
+            "sequence_name": session.sequence.name if session else None,
             "teacher_name": (
                 suggestion.teacher.get_full_name() or suggestion.teacher.username
             ),
             "message": suggestion.message or "",
             "created_at": suggestion.created_at.isoformat(),
             "is_read": suggestion.is_read,
-        }
-        for suggestion in suggestions
-    ])
+        })
+
+    return Response(payload)
 
 
 @api_view(["POST"])

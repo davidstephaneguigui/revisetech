@@ -997,3 +997,15 @@ class SuggestionApiTests(RevisetechTestCase):
         theirs.refresh_from_db()
         self.assertTrue(mine.is_read)
         self.assertFalse(theirs.is_read)
+
+    def test_previewing_the_student_does_not_mark_the_suggestions_read(self):
+        _, _, quiz = self.make_published_quiz()
+        suggestion = self.make_suggestion(quiz, self.student)
+        self.login(self.teacher)
+        self.client.post(reverse("preview_start", args=[self.student.id]))
+
+        response = self.client.post(reverse("api_mark_suggestions_read"))
+
+        self.assertEqual(response.json()["updated"], 0)
+        suggestion.refresh_from_db()
+        self.assertFalse(suggestion.is_read)    

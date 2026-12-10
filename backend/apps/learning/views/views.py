@@ -31,6 +31,7 @@ from apps.learning.preview import (
     can_preview_catalogue,
     clear_preview,
     is_catalogue,
+    is_preview,
     previewed_student,
     resolve_subject,
     set_catalogue,
@@ -363,6 +364,9 @@ def api_mark_suggestions_read(request):
         return Response(
             {"error": "L'aperçu du catalogue est en lecture seule."}, status=403
         )
+
+    if is_preview(request):
+        return Response({"status": "ok", "updated": 0})
 
     subject = resolve_subject(request)
     updated = Suggestion.objects.filter(

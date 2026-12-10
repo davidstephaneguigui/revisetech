@@ -83,9 +83,13 @@ export default function StudentProgram() {
         throw new Error(`HTTP ${response.status}`);
       }
 
-      setSuggestions((current) =>
-        current.map((item) => ({ ...item, is_read: true })),
-      );
+      const data = await response.json();
+
+      if (data.updated > 0) {
+        setSuggestions((current) =>
+          current.map((item) => ({ ...item, is_read: true })),
+        );
+      }
     } catch {
       setError("Les suggestions n'ont pas pu être marquées comme lues.");
     }

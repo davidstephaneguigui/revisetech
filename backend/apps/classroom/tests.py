@@ -524,6 +524,17 @@ class StudentFollowUpTests(RevisetechTestCase):
 
         self.assertContains(response, "Mis en attente par l")
 
+    def test_the_profile_puts_the_waiting_list_before_the_history(self):
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        content = response.content.decode()
+        self.assertLess(
+            content.index("Mis en attente par l"),
+            content.index("Historique des quiz"),
+        )
+
 
 class StatisticsTests(RevisetechTestCase):
     def setUp(self):

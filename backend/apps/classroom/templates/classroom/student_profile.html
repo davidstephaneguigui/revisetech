@@ -32,7 +32,7 @@
     </div>
 
     <div class="row g-4">
-        <!-- Colonne de gauche : Répartition -->
+        <!-- Ce que l'élève a produit -->
         <div class="col-12 col-md-4">
             <div class="card shadow-sm border-0 h-100" style="border-radius: 12px;">
                 <div class="card-header bg-white border-0 pt-4 pb-0">
@@ -56,10 +56,9 @@
             </div>
         </div>
 
-        <!-- Colonne de droite : Historique et Suggestions -->
+        <!-- Ce que l'enseignant fait -->
         <div class="col-12 col-md-8">
-            <!-- Suggestions -->
-            <div class="card shadow-sm border-0 mb-4" style="border-radius: 12px;">
+            <div class="card shadow-sm border-0 h-100" style="border-radius: 12px;">
                 <div class="card-header bg-white border-0 pt-4 pb-0">
                     <h5 class="fw-bold text-warning mb-0">💡 Suggestions envoyées</h5>
                 </div>
@@ -81,9 +80,11 @@
                     </ul>
                 </div>
             </div>
+        </div>
 
-            <!-- Mise en attente par l'élève -->
-            <div class="card shadow-sm border-0 mb-4" style="border-radius: 12px;">
+        <!-- Ce qu'il a mis de côté -->
+        <div class="col-12 col-md-4">
+            <div class="card shadow-sm border-0 h-100" style="border-radius: 12px;">
                 <div class="card-header bg-white border-0 pt-4 pb-0">
                     <h5 class="fw-bold text-secondary mb-0">⏸️ Mis en attente par l'élève</h5>
                 </div>
@@ -108,9 +109,11 @@
                     {% endif %}
                 </div>
             </div>
+        </div>
 
-            <!-- Historique -->
-            <div class="card shadow-sm border-0" style="border-radius: 12px;">
+        <!-- Ce qu'il en reste -->
+        <div class="col-12 col-md-8">
+            <div class="card shadow-sm border-0 h-100" style="border-radius: 12px;">
                 <div class="card-header bg-white border-0 pt-4 pb-0">
                     <h5 class="fw-bold text-success mb-0">📊 Historique des quiz</h5>
                 </div>

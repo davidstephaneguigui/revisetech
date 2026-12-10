@@ -62,7 +62,7 @@ export default function StudentHub() {
           {lastSequenceTitle ? (
             <>Dernière séquence travaillée : <strong>{lastSequenceTitle}</strong>.</>
           ) : (
-            'Prêt pour tes révisions ? Choisis une rubrique pour commencer.'
+            'Choisis une rubrique.'
           )}
         </p>
       </header>

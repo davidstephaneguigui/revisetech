@@ -574,6 +574,18 @@ class StudentFollowUpTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Suggestion.objects.exists())
 
+    def test_the_results_page_refuses_an_activity_the_student_cannot_open(self):
+        ActivitySelection.objects.filter(activity=self.quiz).update(is_used=False)
+        self.login(self.teacher)
+
+        response = self.client.post(
+            reverse("student_results", args=[self.student.id]),
+            {"activity": self.quiz.id, "message": "À revoir."},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Suggestion.objects.exists())
+
  
 class StatisticsTests(RevisetechTestCase):
     def setUp(self):

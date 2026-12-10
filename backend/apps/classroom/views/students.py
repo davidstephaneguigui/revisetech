@@ -149,17 +149,18 @@ def student_results(request, student_id):
 
     results = Result.objects.filter(student=student).order_by('-date_attempt')
     
-    if request.method == 'POST':
-        form = SuggestionForm(request.POST)
-        if form.is_valid():
-            suggestion = form.save(commit=False)
-            suggestion.teacher = request.user
-            suggestion.student = student
-            suggestion.save()
-            messages.success(request, f"La suggestion a bien été envoyée à {student.username}.")
-            return redirect('student_results', student_id=student.id)
-    else:
-        form = SuggestionForm()
+    form = SuggestionForm(request.POST or None)
+    form.fields["activity"].queryset = get_activities_available_to_student(
+        student
+    ).order_by("title")
+
+    if request.method == 'POST' and form.is_valid():
+        suggestion = form.save(commit=False)
+        suggestion.teacher = request.user
+        suggestion.student = student
+        suggestion.save()
+        messages.success(request, f"La suggestion a bien été envoyée à {student.username}.")
+        return redirect('student_results', student_id=student.id)
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},

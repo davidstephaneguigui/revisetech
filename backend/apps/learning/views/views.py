@@ -12,6 +12,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from ai_services.services import WrittenAnswerError, score_written_answer
 from apps.accounts.decorators import can_enroll_as_student
 from apps.accounts.models import User
 from apps.classroom.enrollment import enroll_student
@@ -857,18 +858,35 @@ def api_submit_quiz(request, activity_id):
             )
 
         questions = activity.questions.all()
-        score = 0
         max_score = questions.count()
-        
-        for q in questions:
-            selected_choice_id = answers.get(str(q.id))
-            if selected_choice_id:
+        points = 0.0
+
+        for question in questions:
+            answer = answers.get(str(question.id))
+            if not answer:
+                continue
+            if question.question_type == "WRITTEN":
                 try:
-                    choice = q.choices.get(id=selected_choice_id)
-                    if choice.is_correct:
-                        score += 1
-                except Choice.DoesNotExist:
-                    pass
+                    fraction, _ = score_written_answer(question, str(answer))
+                except WrittenAnswerError:
+                    return JsonResponse(
+                        {
+                            "status": "error",
+                            "message": "La correction écrite n'est pas disponible.",
+                        },
+                        status=503,
+                    )
+                points += fraction
+            else:
+                try:
+                    choice = question.choices.get(id=answer)
+                except (Choice.DoesNotExist, ValueError):
+                    continue
+                if choice.is_correct:
+                    points += 1
+
+        # Half a point rounds up, so a half-right answer counts.
+        score = int(points + 0.5)
 
         Result.objects.create(
             student=request.user,
@@ -913,8 +931,10 @@ def api_get_quiz(request, activity_id):
     """Return quiz data for the React frontend."""
     activity = get_object_or_404(Activity, id=activity_id)
 
-    if activity.activity_type != "QUIZ":
-        return Response({"error": "Cette activité n’est pas un quiz."}, status=400)
+    if activity.activity_type not in {"QUIZ", "EXERCISE"}:
+        return Response(
+            {"error": "Cette activité n’a pas de questions à corriger."}, status=400
+        )
 
     if is_catalogue(request):
         allowed = can_catalogue_access_activity(activity)

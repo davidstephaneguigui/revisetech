@@ -1,5 +1,6 @@
 """Espace élève : accueil, correction des quiz par l'API, badges."""
 import json
+from unittest.mock import patch
 
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory, override_settings
@@ -164,6 +165,63 @@ class WrittenAnswerScoringTests(RevisetechTestCase):
     def test_without_a_key_the_service_refuses_to_start(self):
         with self.assertRaises(WrittenAnswerError):
             DeepSeekService()
+
+
+class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        _, self.session, _ = self.make_published_quiz(questions=0)
+        self.exercise = Activity.objects.create(
+            title="Portes logiques", activity_type="EXERCISE"
+        )
+        self.exercise.sessions.add(self.session)
+        SessionActivity.objects.filter(
+            session=self.session, activity=self.exercise
+        ).update(is_validated=True)
+        ActivitySelection.objects.get_or_create(
+            classe=self.classe, activity=self.exercise, defaults={"is_used": True}
+        )
+        self.question = self.exercise.questions.create(
+            text="Que fait une porte ET ?",
+            question_type="WRITTEN",
+            expected_answer="Sa sortie vaut 1 si les deux entrées valent 1.",
+            keywords="ET, sortie",
+        )
+        self.login(self.student)
+
+    def test_an_exercise_opens_in_the_player(self):
+        self.login(self.student)
+
+        response = self.client.get(reverse("api_get_quiz", args=[self.exercise.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["questions"][0]["question_type"], "WRITTEN"
+        )
+
+    def test_the_model_fraction_scores_the_exercise(self):
+        with patch(
+            "apps.learning.views.views.score_written_answer",
+            return_value=(0.75, "Bien"),
+        ):
+            response = self.submit(
+                self.exercise, {str(self.question.id): "la sortie vaut 1"}
+            )
+
+        self.assertEqual(response.json()["score"], 1)
+        self.assertEqual(response.json()["max_score"], 1)
+
+    def test_without_a_corrector_the_exercise_is_not_recorded(self):
+        with patch(
+            "apps.learning.views.views.score_written_answer",
+            side_effect=WrittenAnswerError("indisponible"),
+        ):
+            response = self.submit(
+                self.exercise, {str(self.question.id): "la sortie vaut 1"}
+            )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(Result.objects.filter(activity=self.exercise).exists())
 
 
 class QuizAccessTests(QuizApiMixin, RevisetechTestCase):

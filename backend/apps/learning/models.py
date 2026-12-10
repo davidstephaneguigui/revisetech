@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db import models
 
-from apps.pedagogy.models import Activity, Sequence
+from apps.pedagogy.models import Activity, Sequence, Session
 
 
 class Result(models.Model):
@@ -64,3 +64,35 @@ class StudentSequencePlan(models.Model):
 
     def __str__(self):
         return f"{self.student.username} — {self.sequence.name} : {self.position}"
+
+
+class StudentSessionPlan(models.Model):
+    """Store one student's place in a sequence's sessions and waiting state."""
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="session_plan",
+        verbose_name="Élève",
+    )
+    session = models.ForeignKey(
+        Session,
+        on_delete=models.CASCADE,
+        related_name="student_plans",
+        verbose_name="Séance",
+    )
+    position = models.PositiveIntegerField(default=0, verbose_name="Rang")
+    is_postponed = models.BooleanField(default=False, verbose_name="En attente")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "session"], name="unique_student_session_plan"
+            )
+        ]
+        verbose_name = "Place de séance"
+        verbose_name_plural = "Places de séance"
+
+    def __str__(self):
+        return f"{self.student.username} — {self.session.name} : {self.position}"

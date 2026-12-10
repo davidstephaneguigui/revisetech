@@ -806,3 +806,129 @@ class StudentProgramTests(RevisetechTestCase):
         payload = self.client.get(reverse("api_student_sequences")).json()
 
         self.assertEqual([item["name"] for item in payload], ["Beta"])
+
+
+class StudentSessionPlanTests(RevisetechTestCase):
+    def publish(self, name, session_names=("Séance 1", "Séance 2")):
+        sequence = self.make_sequence(status="VALIDEE", name=name)
+        self.classe.sequences.add(sequence)
+        sessions = []
+        for order, session_name in enumerate(session_names, start=1):
+            session = self.make_session(
+                sequence, order=order, name=session_name, is_validated=True
+            )
+            SessionCompletion.objects.get_or_create(
+                classe=self.classe, session=session, defaults={"is_included": True}
+            )
+            sessions.append(session)
+        return sequence, sessions
+
+    def sessions(self, sequence):
+        return self.client.get(
+            reverse("api_student_sequence_sessions", args=[sequence.id])
+        ).json()
+
+    def reorder(self, sequence, session_ids):
+        return self.client.post(
+            reverse("api_reorder_sequence_sessions", args=[sequence.id]),
+            data=json.dumps({"sessions": session_ids}),
+            content_type="application/json",
+        )
+
+    def postpone(self, session, postponed=True):
+        return self.client.post(
+            reverse("api_postpone_session", args=[session.id]),
+            data=json.dumps({"postponed": postponed}),
+            content_type="application/json",
+        )
+
+    def test_the_sessions_follow_the_designer_order_by_default(self):
+        sequence, _ = self.publish("Séquence")
+        self.login(self.student)
+
+        payload = self.sessions(sequence)
+
+        self.assertEqual(
+            [item["name"] for item in payload], ["Séance 1", "Séance 2"]
+        )
+        self.assertEqual([item["position"] for item in payload], [0, 0])
+        self.assertFalse(any(item["is_postponed"] for item in payload))
+
+    def test_reordering_stores_the_student_order(self):
+        sequence, (first, second) = self.publish("Séquence")
+        self.login(self.student)
+
+        response = self.reorder(sequence, [second.id, first.id])
+        payload = self.sessions(sequence)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item["name"] for item in payload], ["Séance 2", "Séance 1"]
+        )
+        self.assertEqual([item["position"] for item in payload], [1, 2])
+
+    def test_an_incomplete_order_is_refused(self):
+        sequence, (first, _) = self.publish("Séquence")
+        self.login(self.student)
+
+        response = self.reorder(sequence, [first.id])
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_a_postponed_session_goes_to_the_waiting_list(self):
+        sequence, (first, _) = self.publish("Séquence")
+        self.login(self.student)
+
+        self.postpone(first)
+        payload = self.sessions(sequence)
+
+        self.assertEqual(
+            [item["name"] for item in payload], ["Séance 2", "Séance 1"]
+        )
+        self.assertTrue(payload[-1]["is_postponed"])
+
+    def test_bringing_a_session_back_puts_it_last(self):
+        sequence, (first, _) = self.publish("Séquence")
+        self.login(self.student)
+
+        self.postpone(first)
+        self.postpone(first, postponed=False)
+        payload = self.sessions(sequence)
+
+        self.assertEqual(
+            [item["name"] for item in payload], ["Séance 2", "Séance 1"]
+        )
+        self.assertFalse(any(item["is_postponed"] for item in payload))
+
+    def test_the_session_order_belongs_to_the_student(self):
+        sequence, (first, second) = self.publish("Séquence")
+        self.classe.students.add(self.outsider)
+        self.login(self.student)
+        self.reorder(sequence, [second.id, first.id])
+
+        self.login(self.outsider)
+        payload = self.sessions(sequence)
+
+        self.assertEqual(
+            [item["name"] for item in payload], ["Séance 1", "Séance 2"]
+        )
+
+    def test_a_session_of_another_class_cannot_be_postponed(self):
+        sequence = self.make_sequence(status="VALIDEE", name="Hors classe")
+        session = self.make_session(sequence, name="Séance cachée")
+        self.login(self.student)
+
+        response = self.postpone(session)
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_a_session_excluded_from_the_class_is_not_listed(self):
+        sequence, (_, second) = self.publish("Séquence")
+        SessionCompletion.objects.filter(
+            classe=self.classe, session=second
+        ).update(is_included=False)
+        self.login(self.student)
+
+        payload = self.sessions(sequence)
+
+        self.assertEqual([item["name"] for item in payload], ["Séance 1"])

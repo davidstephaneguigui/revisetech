@@ -33,10 +33,10 @@ from apps.learning.preview import (
     set_preview,
 )
 from apps.learning.serializers import QuizSerializer, StudentSequenceSerializer
-from apps.pedagogy.models import Activity, Choice, Sequence, SessionActivity
+from apps.pedagogy.models import Activity, Choice, Sequence, Session, SessionActivity
 from apps.pedagogy.views.activities import can_view_unpublished
 
-from ..models import Badge, Result, StudentSequencePlan
+from ..models import Badge, Result, StudentSequencePlan, StudentSessionPlan
 
 SECTION_ACTIVITY_TYPES = {
     "cours": ("COURSE", "TP"),
@@ -119,6 +119,200 @@ def preview_catalogue(request):
         raise PermissionDenied()
     set_catalogue(request)
     return redirect('student_home')
+
+
+SESSION_PLAN_FAR = 10**9
+
+
+def sessions_available_to_student(subject, sequence):
+    """Return the sessions the student may see inside one sequence.
+
+    Same rule as the activity list: the session is included in the
+    programme of one of the student's classes, and validated unless the
+    sequence is submitted by the teacher who can preview it.
+    """
+    student_classes = sequence.classes.filter(students=subject)
+    if sequence.status == "SOUMISE":
+        student_classes = student_classes.filter(
+            main_teacher_id=sequence.creator_id
+        )
+
+    filters = {
+        "sequence": sequence,
+        "completions__classe__in": student_classes,
+        "completions__is_included": True,
+    }
+    if sequence.status != "SOUMISE":
+        filters["is_validated"] = True
+
+    return Session.objects.filter(**filters).distinct()
+
+
+def session_state(subject, sequence):
+    """Return the student's sessions in display order and the plan rows.
+
+    A session without a plan row is active and lands at the end of the
+    active group, in the designer's order.
+    """
+    plans = {
+        plan.session_id: plan
+        for plan in StudentSessionPlan.objects.filter(student=subject)
+    }
+
+    def sort_key(session):
+        plan = plans.get(session.pk)
+        return (
+            plan.is_postponed if plan else False,
+            plan.position if plan and plan.position else SESSION_PLAN_FAR,
+            session.order,
+            session.pk,
+        )
+
+    ordered = sorted(sessions_available_to_student(subject, sequence), key=sort_key)
+    return ordered, plans
+
+
+def write_session_order(subject, sessions, postponed_ids):
+    """Store one position per session and the waiting state that goes with it."""
+    for position, session in enumerate(sessions, start=1):
+        StudentSessionPlan.objects.update_or_create(
+            student=subject,
+            session=session,
+            defaults={
+                "position": position,
+                "is_postponed": session.pk in postponed_ids,
+            },
+        )
+
+
+def session_payload(sessions, plans):
+    """Render the session list with the student's place and waiting state."""
+    return [
+        {
+            "id": session.pk,
+            "name": session.name,
+            "order": session.order,
+            "position": plans[session.pk].position if session.pk in plans else 0,
+            "is_postponed": (
+                plans[session.pk].is_postponed if session.pk in plans else False
+            ),
+        }
+        for session in sessions
+    ]
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def api_student_sequence_sessions(request, sequence_id):
+    """List the sessions of one sequence in the student's order."""
+    if is_catalogue(request):
+        sequence = get_object_or_404(catalogue_sequences(), pk=sequence_id)
+        sessions = list(sequence.sessions.all())
+        plans = {}
+    else:
+        subject = resolve_subject(request)
+        sequence = get_object_or_404(
+            get_sequences_available_to_student(subject), pk=sequence_id
+        )
+        sessions, plans = session_state(subject, sequence)
+
+    return Response(session_payload(sessions, plans))
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def api_reorder_sequence_sessions(request, sequence_id):
+    """Assign the student's order to every session of one sequence."""
+    if is_catalogue(request):
+        return Response(
+            {"error": "Le programme du catalogue est en lecture seule."},
+            status=403,
+        )
+
+    subject = resolve_subject(request)
+    sequence = get_object_or_404(
+        get_sequences_available_to_student(subject), pk=sequence_id
+    )
+
+    try:
+        session_ids = [int(value) for value in request.data.get("sessions", [])]
+    except (TypeError, ValueError):
+        return Response({"error": "Ordre invalide."}, status=400)
+
+    ordered, plans = session_state(subject, sequence)
+    by_id = {session.pk: session for session in ordered}
+
+    if (
+        not session_ids
+        or len(session_ids) != len(set(session_ids))
+        or set(session_ids) != set(by_id)
+    ):
+        return Response({"error": "Ordre invalide."}, status=400)
+
+    postponed_ids = {
+        session.pk
+        for session in ordered
+        if session.pk in plans and plans[session.pk].is_postponed
+    }
+
+    write_session_order(
+        subject,
+        [by_id[session_id] for session_id in session_ids],
+        postponed_ids,
+    )
+    return Response({"status": "ok", "sessions": session_ids})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def api_postpone_session(request, session_id):
+    """Put a session in its sequence's waiting list, or bring it back."""
+    if is_catalogue(request):
+        return Response(
+            {"error": "Le programme du catalogue est en lecture seule."},
+            status=403,
+        )
+
+    postponed = request.data.get("postponed")
+    if not isinstance(postponed, bool):
+        return Response({"error": "État invalide."}, status=400)
+
+    subject = resolve_subject(request)
+    session = get_object_or_404(
+        Session.objects.filter(
+            sequence__in=get_sequences_available_to_student(subject)
+        ).distinct(),
+        pk=session_id,
+    )
+
+    ordered, plans = session_state(subject, session.sequence)
+    if session.pk not in {item.pk for item in ordered}:
+        return Response({"error": "Séance introuvable."}, status=404)
+
+    ordered = [item for item in ordered if item.pk != session.pk]
+
+    postponed_ids = {
+        item.pk
+        for item in ordered
+        if item.pk in plans and plans[item.pk].is_postponed
+    }
+    if postponed:
+        postponed_ids.add(session.pk)
+
+    group = [
+        item for item in ordered
+        if (item.pk in postponed_ids) == postponed
+    ]
+    index = ordered.index(group[-1]) + 1 if group else len(ordered)
+
+    ordered.insert(index, session)
+    write_session_order(subject, ordered, postponed_ids)
+
+    return Response({
+        "status": "ok",
+        "position": ordered.index(session) + 1,
+        "is_postponed": postponed,
+    })
 
 
 @api_view(['GET'])

@@ -67,7 +67,7 @@ export default function StudentHub() {
         </p>
       </header>
 
-      <div className="row g-3 justify-content-center">
+      <div className="row g-2 g-md-3 justify-content-center">
         {cards.map((card, index) => (
           <div className="col-6" key={index}>
             <Link 
@@ -93,12 +93,11 @@ export default function StudentHub() {
                   {card.icon}
                 </div>
                 
-                {/* Titre : Taille fluide et en GRAS */}
-                <h6 
-                  className="fw-bold mb-0 px-2" 
-                  style={{ 
-                    fontSize: 'clamp(1.125rem, 2vw, 1.3rem)', 
-                    letterSpacing: '-0.3px',
+                {/* Titre : fluide, une taille en moins et graisse normale */}
+                <h6
+                  className="fw-normal mb-0 px-2"
+                  style={{
+                    fontSize: 'clamp(0.95rem, 1.6vw, 1.05rem)',
                     lineHeight: '1.1'
                   }}
                 >

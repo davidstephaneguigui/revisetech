@@ -40,37 +40,16 @@
                         <button class="accordion-button collapsed fw-bold" type="button"
                                 data-bs-toggle="collapse" data-bs-target="#profilSuggestions"
                                 aria-expanded="false" aria-controls="profilSuggestions">
-                            💡 Suggestions envoyées
+                            💡 Suggestions à l'élève
                         </button>
                     </h2>
                     <div id="profilSuggestions" class="accordion-collapse collapse"
                          data-bs-parent="#profilGauche">
                         <div class="accordion-body">
-                            <form method="post" class="mb-4">
-                                {% csrf_token %}
-
-                                {% if form.errors %}
-                                    <div class="alert alert-danger small">
-                                        Vérifiez l'activité et le message avant d'envoyer.
-                                    </div>
-                                {% endif %}
-
-                                <div class="mb-3">
-                                    <label for="{{ form.activity.id_for_label }}" class="form-label fw-semibold small">
-                                        {{ form.activity.label }}
-                                    </label>
-                                    {{ form.activity }}
-                                </div>
-                                <div class="mb-3">
-                                    <label for="{{ form.message.id_for_label }}" class="form-label fw-semibold small">
-                                        {{ form.message.label }}
-                                    </label>
-                                    {{ form.message }}
-                                </div>
-                                <button type="submit" class="btn btn-warning btn-sm">
-                                    Envoyer la suggestion
-                                </button>
-                            </form>
+                            <button type="button" class="btn btn-warning btn-sm mb-3"
+                                    data-bs-toggle="modal" data-bs-target="#suggestionModal">
+                                Envoyer une suggestion
+                            </button>
 
                             <ul class="list-group list-group-flush">
                                 {% for sug in suggestions %}
@@ -96,7 +75,7 @@
                         <button class="accordion-button collapsed fw-bold" type="button"
                                 data-bs-toggle="collapse" data-bs-target="#profilAttente"
                                 aria-expanded="false" aria-controls="profilAttente">
-                            ⏸️ Mis en attente par l'élève
+                            ⏸️ Séquences mises en attente par l'élève
                         </button>
                     </h2>
                     <div id="profilAttente" class="accordion-collapse collapse"
@@ -164,5 +143,59 @@
             </div>
         </div>
     </div>
+
+    <div class="modal fade" id="suggestionModal" tabindex="-1"
+         aria-labelledby="suggestionModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="suggestionModalLabel">
+                            Envoyer une suggestion à {{ student.username }}
+                        </h5>
+                        <button type="button" class="btn-close"
+                                data-bs-dismiss="modal" aria-label="Fermer"></button>
+                    </div>
+                    <div class="modal-body">
+                        {% if form.errors %}
+                            <div class="alert alert-danger small">
+                                Vérifiez l'activité et le message avant d'envoyer.
+                            </div>
+                        {% endif %}
+                        <div class="mb-3">
+                            <label for="{{ form.activity.id_for_label }}" class="form-label fw-semibold small">
+                                {{ form.activity.label }}
+                            </label>
+                            {{ form.activity }}
+                        </div>
+                        <div class="mb-3">
+                            <label for="{{ form.message.id_for_label }}" class="form-label fw-semibold small">
+                                {{ form.message.label }}
+                            </label>
+                            {{ form.message }}
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light btn-sm"
+                                data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" class="btn btn-warning btn-sm">
+                            Envoyer la suggestion
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {% if form.errors %}
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                bootstrap.Modal.getOrCreateInstance(
+                    document.getElementById("suggestionModal")
+                ).show();
+            });
+        </script>
+    {% endif %}
 
 {% endblock %}

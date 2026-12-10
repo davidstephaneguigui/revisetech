@@ -522,7 +522,7 @@ class StudentFollowUpTests(RevisetechTestCase):
 
         response = self.client.get(reverse("student_profile", args=[self.student.id]))
 
-        self.assertContains(response, "Mis en attente par l")
+        self.assertContains(response, "Rien n'est en attente.")
 
     def test_the_profile_counts_the_attempts(self):
         Result.objects.create(
@@ -561,7 +561,7 @@ class StudentFollowUpTests(RevisetechTestCase):
             (suggestion.teacher, suggestion.student),
             (self.teacher, self.student),
         )
-        
+
  
 class StatisticsTests(RevisetechTestCase):
     def setUp(self):

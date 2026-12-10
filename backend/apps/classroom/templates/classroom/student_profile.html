@@ -32,117 +32,133 @@
     </div>
 
     <div class="row g-4">
-        <!-- Ce que l'élève a produit -->
-        <div class="col-12 col-md-4">
-            <div class="card shadow-sm border-0 h-100" style="border-radius: 12px;">
-                <div class="card-header bg-white border-0 pt-4 pb-0">
-                    <h5 class="fw-bold text-primary mb-0">Moyennes par matière</h5>
+        <!-- Ce que l'enseignant fait, à gauche -->
+        <div class="col-12 col-md-6">
+            <div class="accordion" id="profilGauche">
+                <div class="accordion-item border-0 shadow-sm rounded-3 mb-3 overflow-hidden">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed fw-bold" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#profilSuggestions"
+                                aria-expanded="false" aria-controls="profilSuggestions">
+                            💡 Suggestions envoyées
+                        </button>
+                    </h2>
+                    <div id="profilSuggestions" class="accordion-collapse collapse"
+                         data-bs-parent="#profilGauche">
+                        <div class="accordion-body">
+                            <form method="post" class="mb-4">
+                                {% csrf_token %}
+
+                                {% if form.errors %}
+                                    <div class="alert alert-danger small">
+                                        Vérifiez l'activité et le message avant d'envoyer.
+                                    </div>
+                                {% endif %}
+
+                                <div class="mb-3">
+                                    <label for="{{ form.activity.id_for_label }}" class="form-label fw-semibold small">
+                                        {{ form.activity.label }}
+                                    </label>
+                                    {{ form.activity }}
+                                </div>
+                                <div class="mb-3">
+                                    <label for="{{ form.message.id_for_label }}" class="form-label fw-semibold small">
+                                        {{ form.message.label }}
+                                    </label>
+                                    {{ form.message }}
+                                </div>
+                                <button type="submit" class="btn btn-warning btn-sm">
+                                    Envoyer la suggestion
+                                </button>
+                            </form>
+
+                            <ul class="list-group list-group-flush">
+                                {% for sug in suggestions %}
+                                    <li class="list-group-item px-0">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <strong>{{ sug.activity.title }}</strong>
+                                                <p class="text-muted small mb-0">{{ sug.message }}</p>
+                                            </div>
+                                            <span class="badge bg-light text-dark border">{{ sug.created_at|date:"d/m/Y" }}</span>
+                                        </div>
+                                    </li>
+                                {% empty %}
+                                    <li class="list-group-item px-0 text-muted">Aucune suggestion envoyée.</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
                 </div>
-                <div class="card-body">
-                    {% for subject in subjects_breakdown %}
-                        <div class="mb-3">
-                            <div class="d-flex justify-content-between mb-1">
-                                <span class="fw-bold">{{ subject.name }}</span>
-                                <span class="badge bg-secondary">{{ subject.average }}/20</span>
-                            </div>
-                            <div class="progress" style="height: 8px;">
-                                <div class="progress-bar {% if subject.average >= 15 %}bg-success{% elif subject.average >= 10 %}bg-warning{% else %}bg-danger{% endif %}" role="progressbar" style="width: {{ subject.average|floatformat:0 }}0%;"></div>
+
+                <div class="accordion-item border-0 shadow-sm rounded-3 overflow-hidden">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button collapsed fw-bold" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#profilAttente"
+                                aria-expanded="false" aria-controls="profilAttente">
+                            ⏸️ Mis en attente par l'élève
+                        </button>
+                    </h2>
+                    <div id="profilAttente" class="accordion-collapse collapse"
+                         data-bs-parent="#profilGauche">
+                        <div class="accordion-body">
+                            {% if postponed_sequences or postponed_sessions %}
+                                <ul class="list-group list-group-flush">
+                                    {% for plan in postponed_sequences %}
+                                        <li class="list-group-item px-0">
+                                            <span class="fw-semibold">{{ plan.sequence.name }}</span>
+                                            <span class="text-muted small ms-1">séquence · {{ plan.sequence.chapter.name }}</span>
+                                        </li>
+                                    {% endfor %}
+                                    {% for plan in postponed_sessions %}
+                                        <li class="list-group-item px-0">
+                                            <span class="fw-semibold">{{ plan.session.name }}</span>
+                                            <span class="text-muted small ms-1">séance · {{ plan.session.sequence.name }}</span>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            {% else %}
+                                <p class="text-muted small mb-0">Rien n'est en attente.</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Les moyennes, à droite -->
+        <div class="col-12 col-md-6">
+            <div class="accordion" id="profilDroite">
+                <div class="accordion-item border-0 shadow-sm rounded-3 overflow-hidden">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button fw-bold" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#profilMoyennes"
+                                aria-expanded="true" aria-controls="profilMoyennes">
+                            Moyennes par matière
+                        </button>
+                    </h2>
+                    <div id="profilMoyennes" class="accordion-collapse collapse show"
+                         data-bs-parent="#profilDroite">
+                        <div class="accordion-body">
+                            {% for subject in subjects_breakdown %}
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span class="fw-bold">{{ subject.name }}</span>
+                                        <span class="badge bg-secondary">{{ subject.average }}/20</span>
+                                    </div>
+                                    <div class="progress" style="height: 8px;">
+                                        <div class="progress-bar {% if subject.average >= 15 %}bg-success{% elif subject.average >= 10 %}bg-warning{% else %}bg-danger{% endif %}" role="progressbar" style="width: {{ subject.average|floatformat:0 }}0%;"></div>
+                                    </div>
+                                </div>
+                            {% empty %}
+                                <p class="text-muted small">Aucune donnée disponible.</p>
+                            {% endfor %}
+
+                            <div class="d-flex justify-content-between align-items-center border-top pt-3 mt-1">
+                                <span class="text-muted small">Tentatives</span>
+                                <span class="badge bg-secondary">{{ attempt_count }}</span>
                             </div>
                         </div>
-                    {% empty %}
-                        <p class="text-muted small">Aucune donnée disponible.</p>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-
-        <!-- Ce que l'enseignant fait -->
-        <div class="col-12 col-md-8">
-            <div class="card shadow-sm border-0 h-100" style="border-radius: 12px;">
-                <div class="card-header bg-white border-0 pt-4 pb-0">
-                    <h5 class="fw-bold text-warning mb-0">💡 Suggestions envoyées</h5>
-                </div>
-                <div class="card-body">
-                    <ul class="list-group list-group-flush">
-                        {% for sug in suggestions %}
-                            <li class="list-group-item px-0">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <strong>{{ sug.activity.title }}</strong>
-                                        <p class="text-muted small mb-0">{{ sug.message }}</p>
-                                    </div>
-                                    <span class="badge bg-light text-dark border">{{ sug.created_at|date:"d/m/Y" }}</span>
-                                </div>
-                            </li>
-                        {% empty %}
-                            <li class="list-group-item px-0 text-muted">Aucune suggestion envoyée.</li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            </div>
-        </div>
-
-        <!-- Ce qu'il a mis de côté -->
-        <div class="col-12 col-md-4">
-            <div class="card shadow-sm border-0 h-100" style="border-radius: 12px;">
-                <div class="card-header bg-white border-0 pt-4 pb-0">
-                    <h5 class="fw-bold text-secondary mb-0">⏸️ Mis en attente par l'élève</h5>
-                </div>
-                <div class="card-body">
-                    {% if postponed_sequences or postponed_sessions %}
-                        <ul class="list-group list-group-flush">
-                            {% for plan in postponed_sequences %}
-                                <li class="list-group-item px-0">
-                                    <span class="fw-semibold">{{ plan.sequence.name }}</span>
-                                    <span class="text-muted small ms-1">séquence · {{ plan.sequence.chapter.name }}</span>
-                                </li>
-                            {% endfor %}
-                            {% for plan in postponed_sessions %}
-                                <li class="list-group-item px-0">
-                                    <span class="fw-semibold">{{ plan.session.name }}</span>
-                                    <span class="text-muted small ms-1">séance · {{ plan.session.sequence.name }}</span>
-                                </li>
-                            {% endfor %}
-                        </ul>
-                    {% else %}
-                        <p class="text-muted small mb-0">Rien n'est en attente.</p>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-
-        <!-- Ce qu'il en reste -->
-        <div class="col-12 col-md-8">
-            <div class="card shadow-sm border-0 h-100" style="border-radius: 12px;">
-                <div class="card-header bg-white border-0 pt-4 pb-0">
-                    <h5 class="fw-bold text-success mb-0">📊 Historique des quiz</h5>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th class="ps-4">Activité</th>
-                                    <th>Date</th>
-                                    <th class="text-end pe-4">Score</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for res in results %}
-                                    <tr>
-                                        <td class="ps-4"><strong>{{ res.activity.title }}</strong></td>
-                                        <td class="text-muted small">{{ res.created_at|date:"d/m/Y H:i" }}</td>
-                                        <td class="text-end pe-4">
-                                            <span class="badge bg-primary rounded-pill">{{ res.score }} / {{ res.activity.questions.count }}</span>
-                                        </td>
-                                    </tr>
-                                {% empty %}
-                                    <tr>
-                                        <td colspan="3" class="text-center text-muted py-4">Aucun quiz réalisé.</td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
                     </div>
                 </div>
             </div>

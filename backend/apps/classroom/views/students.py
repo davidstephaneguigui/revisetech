@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts.activation import issue_student_activation
 from apps.accounts.decorators import is_teacher
 from apps.learning.models import Result, StudentSequencePlan, StudentSessionPlan
+from apps.pedagogy.models import Activity
 
 from ..forms import SuggestionForm
 from ..models import Classe, Suggestion
@@ -71,6 +72,22 @@ def student_profile(request, student_id):
     # 3. Les suggestions
     suggestions = Suggestion.objects.filter(student=student).order_by('-id')
 
+    form = SuggestionForm(request.POST or None)
+    form.fields["activity"].queryset = Activity.objects.filter(
+        sessions__sequence__classes__in=teacher_classes
+    ).distinct()
+
+    if request.method == "POST" and form.is_valid():
+        suggestion = form.save(commit=False)
+        suggestion.teacher = request.user
+        suggestion.student = student
+        suggestion.save()
+        messages.success(
+            request,
+            f"La suggestion a bien été envoyée à {student.username}.",
+        )
+        return redirect('student_profile', student_id=student.id)
+
     # 4. Ce que l'élève a mis en attente, limité aux classes de l'enseignant
     postponed_sequences = (
         StudentSequencePlan.objects.filter(
@@ -106,8 +123,10 @@ def student_profile(request, student_id):
         'results': results,
         'subjects_breakdown': subjects_breakdown,
         'suggestions': suggestions,
+        'form': form,
         'postponed_sequences': postponed_sequences,
         'postponed_sessions': postponed_sessions,
+        'attempt_count': results.count(),
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/student_profile.html', context)

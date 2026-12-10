@@ -524,18 +524,45 @@ class StudentFollowUpTests(RevisetechTestCase):
 
         self.assertContains(response, "Mis en attente par l")
 
-    def test_the_profile_puts_the_waiting_list_before_the_history(self):
+    def test_the_profile_counts_the_attempts(self):
+        Result.objects.create(
+            student=self.student, activity=self.quiz, score=1, max_score=2
+        )
+        Result.objects.create(
+            student=self.student, activity=self.quiz, score=2, max_score=2
+        )
         self.login(self.teacher)
 
         response = self.client.get(reverse("student_profile", args=[self.student.id]))
 
-        content = response.content.decode()
-        self.assertLess(
-            content.index("Mis en attente par l"),
-            content.index("Historique des quiz"),
+        self.assertEqual(response.context["attempt_count"], 2)
+        self.assertContains(response, "Tentatives")
+
+    def test_the_profile_no_longer_shows_the_detailed_history(self):
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertNotContains(response, "Historique des quiz")
+
+    def test_the_profile_sends_a_suggestion_to_the_student(self):
+        self.login(self.teacher)
+
+        response = self.client.post(
+            reverse("student_profile", args=[self.student.id]),
+            {"activity": self.quiz.id, "message": "À revoir avant le contrôle."},
         )
 
-
+        self.assertRedirects(
+            response, reverse("student_profile", args=[self.student.id])
+        )
+        suggestion = Suggestion.objects.get()
+        self.assertEqual(
+            (suggestion.teacher, suggestion.student),
+            (self.teacher, self.student),
+        )
+        
+ 
 class StatisticsTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()

@@ -394,8 +394,8 @@ export default function StudentProgram() {
                       <span className="small text-muted">
                         {new Date(suggestion.created_at).toLocaleDateString('fr-FR')}
                       </span>
-                      {suggestion.activity_type === 'QUIZ'
-                        && suggestion.sequence_id && (
+                      {suggestion.sequence_id
+                        && suggestion.activity_type === 'QUIZ' ? (
                           <Link
                             to={`/classeur/sequence/${suggestion.sequence_id}/activite/${suggestion.activity_id}`}
                             className="btn btn-primary btn-sm"
@@ -403,6 +403,13 @@ export default function StudentProgram() {
                           >
                             Ouvrir l&apos;exercice
                           </Link>
+                        ) : (
+                          <a
+                            href={`/activite/${suggestion.activity_id}/`}
+                            className="btn btn-outline-primary btn-sm"
+                          >
+                            Ouvrir l&apos;activité
+                          </a>
                         )}
                     </div>
                   </li>

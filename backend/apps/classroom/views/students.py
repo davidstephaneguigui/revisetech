@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.activation import issue_student_activation
 from apps.accounts.decorators import is_teacher
-from apps.learning.models import Result
+from apps.learning.models import Result, StudentSequencePlan, StudentSessionPlan
 
 from ..forms import SuggestionForm
 from ..models import Classe, Suggestion
@@ -70,6 +70,28 @@ def student_profile(request, student_id):
 
     # 3. Les suggestions
     suggestions = Suggestion.objects.filter(student=student).order_by('-id')
+
+    # 4. Ce que l'élève a mis en attente, limité aux classes de l'enseignant
+    postponed_sequences = (
+        StudentSequencePlan.objects.filter(
+            student=student,
+            is_postponed=True,
+            sequence__classes__in=teacher_classes,
+        )
+        .select_related("sequence__chapter")
+        .order_by("sequence__chapter__name", "sequence__name", "sequence__pk")
+        .distinct()
+    )
+    postponed_sessions = (
+        StudentSessionPlan.objects.filter(
+            student=student,
+            is_postponed=True,
+            session__sequence__classes__in=teacher_classes,
+        )
+        .select_related("session__sequence")
+        .order_by("session__sequence__name", "session__order", "session__pk")
+        .distinct()
+    )
     
     # Fil d'Ariane
     breadcrumbs = [
@@ -84,6 +106,8 @@ def student_profile(request, student_id):
         'results': results,
         'subjects_breakdown': subjects_breakdown,
         'suggestions': suggestions,
+        'postponed_sequences': postponed_sequences,
+        'postponed_sessions': postponed_sessions,
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/student_profile.html', context)

@@ -82,6 +82,33 @@
                 </div>
             </div>
 
+            <!-- Mise en attente par l'élève -->
+            <div class="card shadow-sm border-0 mb-4" style="border-radius: 12px;">
+                <div class="card-header bg-white border-0 pt-4 pb-0">
+                    <h5 class="fw-bold text-secondary mb-0">⏸️ Mis en attente par l'élève</h5>
+                </div>
+                <div class="card-body">
+                    {% if postponed_sequences or postponed_sessions %}
+                        <ul class="list-group list-group-flush">
+                            {% for plan in postponed_sequences %}
+                                <li class="list-group-item px-0">
+                                    <span class="fw-semibold">{{ plan.sequence.name }}</span>
+                                    <span class="text-muted small ms-1">séquence · {{ plan.sequence.chapter.name }}</span>
+                                </li>
+                            {% endfor %}
+                            {% for plan in postponed_sessions %}
+                                <li class="list-group-item px-0">
+                                    <span class="fw-semibold">{{ plan.session.name }}</span>
+                                    <span class="text-muted small ms-1">séance · {{ plan.session.sequence.name }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="text-muted small mb-0">Rien n'est en attente.</p>
+                    {% endif %}
+                </div>
+            </div>
+
             <!-- Historique -->
             <div class="card shadow-sm border-0" style="border-radius: 12px;">
                 <div class="card-header bg-white border-0 pt-4 pb-0">

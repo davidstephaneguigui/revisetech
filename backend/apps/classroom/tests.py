@@ -15,7 +15,7 @@ from apps.classroom.models import (
     Suggestion,
 )
 from apps.classroom.utils import compute_sequence_stats, get_student_global_score
-from apps.learning.models import Result
+from apps.learning.models import Result, StudentSequencePlan, StudentSessionPlan
 from apps.pedagogy.models import Activity, Choice, Question, SessionActivity
 from apps.testing import RevisetechTestCase
 
@@ -471,6 +471,59 @@ class StudentFollowUpTests(RevisetechTestCase):
         self.client.get(reverse("suggestion_list"))
         self.assertFalse(Suggestion.objects.filter(is_read=False).exists())
 
+    def test_the_profile_lists_the_sequence_the_student_postponed(self):
+        StudentSequencePlan.objects.create(
+            student=self.student,
+            sequence=self.sequence,
+            position=1,
+            is_postponed=True,
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertEqual(
+            [plan.sequence for plan in response.context["postponed_sequences"]],
+            [self.sequence],
+        )
+
+    def test_the_profile_lists_the_session_the_student_postponed(self):
+        StudentSessionPlan.objects.create(
+            student=self.student,
+            session=self.session,
+            position=1,
+            is_postponed=True,
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertEqual(
+            [plan.session for plan in response.context["postponed_sessions"]],
+            [self.session],
+        )
+
+    def test_a_sequence_of_another_class_stays_out_of_the_profile(self):
+        other = self.make_sequence(status="VALIDEE", name="Hors classe")
+        StudentSequencePlan.objects.create(
+            student=self.student,
+            sequence=other,
+            position=1,
+            is_postponed=True,
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertEqual(list(response.context["postponed_sequences"]), [])
+
+    def test_the_profile_states_when_nothing_is_postponed(self):
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertContains(response, "Mis en attente par l")
+
 
 class StatisticsTests(RevisetechTestCase):
     def setUp(self):
@@ -517,6 +570,7 @@ class StatisticsTests(RevisetechTestCase):
             compute_sequence_stats(self.sequence),
             (10.0, 10.0, 10.0, 1),
         )
+
 
 class TeacherResultsTests(RevisetechTestCase):
     def setUp(self):

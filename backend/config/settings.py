@@ -57,6 +57,10 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 
+# La clé du fournisseur d'IA ; vide, la correction écrite est indisponible.
+DEEPSEEK_API_KEY = os.getenv('DEEPSEEK_API_KEY', '')
+
+
 if env_flag('DJANGO_BEHIND_PROXY'):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     USE_X_FORWARDED_HOST = True

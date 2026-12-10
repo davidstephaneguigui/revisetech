@@ -1,11 +1,15 @@
 """Espace élève : accueil, correction des quiz par l'API, badges."""
-
 import json
 
 from django.contrib.sessions.middleware import SessionMiddleware
-from django.test import RequestFactory
+from django.test import RequestFactory, override_settings
 from django.urls import reverse
 
+from ai_services.services import (
+    DeepSeekService,
+    WrittenAnswerError,
+    score_written_answer,
+)
 from apps.classroom.models import ActivitySelection, SessionCompletion, Suggestion
 from apps.learning.models import Badge, Result
 from apps.learning.preview import (
@@ -16,7 +20,7 @@ from apps.learning.preview import (
     set_preview,
 )
 from apps.learning.serializers import QuizSerializer
-from apps.pedagogy.models import Activity, SessionActivity
+from apps.pedagogy.models import Activity, Question, SessionActivity
 from apps.testing import RevisetechTestCase
 
 
@@ -98,6 +102,68 @@ class WrittenQuestionTests(RevisetechTestCase):
         self.assertNotIn("expected_answer", served)
         self.assertNotIn("keywords", served)
         self.assertNotIn(question.expected_answer, str(payload))
+
+
+class WrittenAnswerScoringTests(RevisetechTestCase):
+    class FakeService:
+        def __init__(self, raw):
+            self.raw = raw
+            self.calls = []
+
+        def complete(self, system, user, max_tokens=300):
+            self.calls.append((system, user))
+            return self.raw
+
+    def setUp(self):
+        super().setUp()
+        _, _, self.quiz = self.make_published_quiz()
+
+    def question(self):
+        return Question.objects.create(
+            activity=self.quiz,
+            text="Que fait une porte ET à deux entrées ?",
+            expected_answer="Sa sortie vaut 1 si les deux entrées valent 1.",
+            keywords="ET, porte logique, sortie",
+            question_type="WRITTEN",
+        )
+
+    def test_the_score_and_feedback_are_read_from_the_model_json(self):
+        service = self.FakeService('{"score": 0.75, "feedback": "Presque."}')
+
+        score, feedback = score_written_answer(
+            self.question(), "ma réponse", service=service
+        )
+
+        self.assertEqual((score, feedback), (0.75, "Presque."))
+
+    def test_the_message_carries_the_question_the_answer_and_the_keywords(self):
+        service = self.FakeService('{"score": 1, "feedback": ""}')
+
+        score_written_answer(self.question(), "la sortie vaut 1", service=service)
+
+        _, user_message = service.calls[0]
+        self.assertIn("porte ET", user_message)
+        self.assertIn("deux entrées valent 1", user_message)
+        self.assertIn("ET, porte logique, sortie", user_message)
+        self.assertIn("la sortie vaut 1", user_message)
+
+    def test_the_score_stays_between_zero_and_one(self):
+        service = self.FakeService('{"score": 1.6, "feedback": ""}')
+
+        score, _ = score_written_answer(self.question(), "x", service=service)
+
+        self.assertEqual(score, 1.0)
+
+    def test_a_malformed_answer_raises(self):
+        service = self.FakeService("pas du JSON")
+
+        with self.assertRaises(WrittenAnswerError):
+            score_written_answer(self.question(), "x", service=service)
+
+    @override_settings(DEEPSEEK_API_KEY="")
+    def test_without_a_key_the_service_refuses_to_start(self):
+        with self.assertRaises(WrittenAnswerError):
+            DeepSeekService()
 
 
 class QuizAccessTests(QuizApiMixin, RevisetechTestCase):

@@ -439,7 +439,7 @@ class StudentHomeTests(RevisetechTestCase):
         self.make_published_quiz()
         self.client.force_login(self.student)
 
-        response = self.client.get(reverse("api_student_progression"))
+        response = self.client.get(reverse("api_student_score"))
 
         self.assertEqual(response.status_code, 200)
         data = response.json()
@@ -456,7 +456,7 @@ class StudentHomeTests(RevisetechTestCase):
         Result.objects.create(student=self.student, activity=quiz, score=1, max_score=1)
         Result.objects.create(student=self.student, activity=quiz, score=0, max_score=1)
 
-        response = self.client.get(reverse("api_student_progression"))
+        response = self.client.get(reverse("api_student_score"))
 
         self.assertEqual(response.status_code, 200)
         data = response.json()
@@ -581,7 +581,7 @@ class CatalogueViewTests(RevisetechTestCase):
     def test_the_catalogue_progression_is_empty(self):
         self.make_published_quiz()
         self.open_catalogue()
-        response = self.client.get(reverse("api_student_progression"))
+        response = self.client.get(reverse("api_student_score"))
         data = response.json()
         self.assertEqual(data["quizzes_done"], 0)
         self.assertIsNone(data["average_score"])
@@ -838,7 +838,7 @@ class StudentProgramTests(RevisetechTestCase):
 
     def reorder(self, sequence_ids):
         return self.client.post(
-            reverse("api_reorder_program"),
+            reverse("api_reorder_progression"),
             data=json.dumps({"sequences": sequence_ids}),
             content_type="application/json",
         )
@@ -851,7 +851,7 @@ class StudentProgramTests(RevisetechTestCase):
         )
 
     def program(self):
-        return self.client.get(reverse("api_student_program")).json()
+        return self.client.get(reverse("api_student_progression")).json()
 
     def test_the_programme_is_listed_in_the_default_order(self):
         self.publish("Beta")

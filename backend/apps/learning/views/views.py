@@ -633,7 +633,7 @@ def write_program_order(subject, sequences, postponed_ids):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
-def api_student_program(request):
+def api_student_progression(request):
     """List the student's programme in their personal order."""
     if is_catalogue(request):
         ordered = list(
@@ -661,7 +661,7 @@ def api_student_program(request):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def api_reorder_program(request):
+def api_reorder_progression(request):
     """Assign the student's order to the whole programme they send."""
     if is_catalogue(request):
         return Response(
@@ -751,7 +751,7 @@ def api_postpone_sequence(request, sequence_id):
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
-def api_student_progression(request):
+def api_student_score(request):
     """Summarize the student's latest scored attempt for each quiz."""
 
     if is_catalogue(request):
@@ -798,26 +798,6 @@ def api_student_progression(request):
             )
         ),
     })
-
-
-@login_required
-def student_progression(request):
-    """
-    Display the student's progression, including badges and average scores.
-    """
-   
-    badges = Badge.objects.filter(student=request.user).order_by('-date_obtained')
-    
-    student_classes = request.user.student_classes.all()
-    # Calculate total badges available (only validated sequences)
-    total_sequences = Sequence.objects.filter(classes__in=student_classes, status='VALIDEE').distinct().count()
-    
-    context = {
-        'badges': badges,
-        'total_sequences': total_sequences,
-    }
-    
-    return render(request, 'learning/progression.html', context)
 
 
 @require_POST

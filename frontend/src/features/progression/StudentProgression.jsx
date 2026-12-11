@@ -15,7 +15,7 @@ function getCookie(name) {
 }
 
 async function fetchProgram(signal) {
-  const response = await fetch('/eleve/api/programme/', {
+  const response = await fetch('/eleve/api/progression/', {
     headers: { Accept: 'application/json' },
     signal,
   });
@@ -108,7 +108,7 @@ export default function StudentProgression() {
     setError('');
 
     try {
-      const response = await fetch('/eleve/api/programme/order/', {
+      const response = await fetch('/eleve/api/progression/order/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -134,7 +134,7 @@ export default function StudentProgression() {
 
     try {
       const response = await fetch(
-        `/eleve/api/programme/${sequence.id}/postpone/`,
+        `/eleve/api/progression/${sequence.id}/postpone/`,
         {
           method: 'POST',
           headers: {

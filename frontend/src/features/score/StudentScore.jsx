@@ -9,7 +9,7 @@ export default function StudentScore() {
   useEffect(() => {
     const controller = new AbortController();
 
-    fetch('/eleve/api/progression/', {
+    fetch('/eleve/api/score/', {
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     })

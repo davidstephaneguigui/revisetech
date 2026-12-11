@@ -22,9 +22,13 @@ from . import views
 urlpatterns = [
     # Teacher space ---------------------------------------------------------
     # Home and class grid.
-    path('teacher/home/', space_home, {'space': 'Enseignant'}, name='teacher_space_home'),
+    path('teacher/', space_home, {'space': 'Enseignant'}, name='teacher_space_home'),
+    path(
+        'teacher/home/',
+        RedirectView.as_view(pattern_name='teacher_space_home'),
+        name='teacher_home_legacy',
+    ),
     path('teacher/classes/', views.teacher_dashboard, name='teacher_classes'),
-    path('teacher/', RedirectView.as_view(pattern_name='teacher_classes', permanent=True), name='teacher_legacy'),
 
     # One class: hub, sequences and students.
     path('teacher/classes/<int:class_id>/', views.class_detail, name='class_detail'),

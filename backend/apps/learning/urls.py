@@ -1,13 +1,15 @@
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from apps.core.views import space_home
-
 from . import views
 
 urlpatterns = [
     path('', views.student_home, name='student_home'),
-    path('home/', space_home, {'space': 'Élève'}, name='student_space_home'),
+    path(
+        'home/',
+        RedirectView.as_view(pattern_name='student_home'),
+        name='student_space_home',
+    ),
     path('apercu/<int:student_id>/', views.preview_start, name='preview_start'),
     path('apercu/quitter/', views.preview_stop, name='preview_stop'),
     path('apercu/catalogue/', views.preview_catalogue, name='preview_catalogue'),

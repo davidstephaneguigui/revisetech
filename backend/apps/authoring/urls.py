@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from apps.core.views import space_home
 
@@ -7,8 +8,13 @@ from .views.sequences import session_construction_guide
 from .views.sessions import session_detail_construction_guide
 
 urlpatterns = [
-    path('home/', space_home, {'space': 'Concepteur'}, name='designer_space_home'),
-    path('', views.designer_dashboard, name='designer_dashboard'),
+    path('', space_home, {'space': 'Concepteur'}, name='designer_space_home'),
+    path(
+        'home/',
+        RedirectView.as_view(pattern_name='designer_space_home'),
+        name='designer_home_legacy',
+    ),
+    path('sequences/', views.designer_dashboard, name='designer_dashboard'),
     path('sessions/', views.designer_sessions, name='designer_sessions'),
     path('statistiques/', views.designer_stats, name='designer_stats'),
     path('prompts/', views.prompt_library, name='prompt_library'),    

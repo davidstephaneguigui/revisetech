@@ -296,11 +296,14 @@ class ClassTests(RevisetechTestCase):
         self.assertContains(response, "+ Nouvelle classe")
         self.assertContains(response, "1 élève")
 
-    def test_old_teacher_url_redirects_to_the_class_grid(self):
+    def test_the_teacher_entry_serves_the_tiles_not_the_classes(self):
         self.login(self.teacher)
         response = self.client.get("/teacher/")
-        self.assertEqual(response.status_code, 301)
-        self.assertEqual(response["Location"], reverse("teacher_classes"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'href="{reverse("teacher_classes")}"')
+        self.assertEqual(
+            self.client.get(reverse("teacher_classes")).status_code, 200
+        )
 
     def test_old_preparations_url_redirects_to_contents(self):
         self.login(self.teacher)

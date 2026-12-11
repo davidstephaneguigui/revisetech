@@ -19,12 +19,12 @@ from apps.testing import RevisetechTestCase
 
 
 class DashboardHomeTests(RevisetechTestCase):
-    def test_each_role_is_sent_to_its_own_space(self):
+    def test_each_role_lands_on_its_entry_page(self):
         expected = {
             "teacher": "teacher_space_home",
             "designer": "designer_space_home",
             "regulator": "regulator_space_home",
-            "student": "student_space_home",
+            "student": "student_home",
         }
         for attribute, name in expected.items():
             with self.subTest(account=attribute):
@@ -109,7 +109,6 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
             "designer": "designer_space_home",
             "teacher": "teacher_space_home",
             "regulator2": "regulator_space_home",
-            "student": "student_space_home",
         }
         for attribute, name in pages.items():
             with self.subTest(account=attribute):
@@ -121,7 +120,6 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
             "designer": ("designer_space_home", "Concepteur"),
             "teacher": ("teacher_space_home", "Enseignant"),
             "regulator2": ("regulator_space_home", "Régulateur"),
-            "student": ("student_space_home", "Élève"),
         }
         for attribute, (name, role) in pages.items():
             with self.subTest(account=attribute):
@@ -137,10 +135,12 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
         self.login(self.designer)
         self.assertEqual(self.client.get(reverse("teacher_space_home")).status_code, 200)
 
-    def test_the_student_home_opens_the_arena(self):
+    def test_the_student_space_home_leads_to_the_arena(self):
         self.login(self.student)
-        response = self.client.get(reverse("student_space_home"))
-        self.assertContains(response, f'href="{reverse("student_home")}"')
+        self.assertRedirects(
+            self.client.get(reverse("student_space_home")),
+            reverse("student_home"),
+        )
 
 
 class SpaceHomeTests(RevisetechTestCase):

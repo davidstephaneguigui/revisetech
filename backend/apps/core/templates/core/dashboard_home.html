@@ -11,49 +11,50 @@
     <div class="row justify-content-center g-4">
 
         {% if role == 'Concepteur' %}
-            <!-- Séquences -->
+            <!-- Atelier de conception -->
             <div class="col-12 col-md-6 col-lg-3">
                 <a href="{% url 'designer_dashboard' %}" class="d-block h-100 text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2" aria-hidden="true">📚</div>
-                        <h5 class="fw-bold text-dark">Séquences</h5>
+                        <h5 class="fw-bold text-dark">Atelier de conception</h5>
                         <h2 class="display-5 fw-bold text-primary mb-0">{{ sequences_count }}</h2>
                         <p class="text-muted small mb-0">Mes séquences</p>
                     </div>
                 </a>
             </div>
 
-            <!-- Séances -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'designer_sessions' %}" class="d-block h-100 text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2" aria-hidden="true">🗂️</div>
-                        <h5 class="fw-bold text-dark">Séances</h5>
-                        <h2 class="display-5 fw-bold text-secondary mb-0">{{ sessions_count }}</h2>
-                        <p class="text-muted small mb-0">Dans mes séquences</p>
-                    </div>
-                </a>
-            </div>
-
-            <!-- Activités -->
+            <!-- Banque des activités -->
             <div class="col-12 col-md-6 col-lg-3">
                 <a href="{% url 'activity_bank' %}" class="d-block h-100 text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2" aria-hidden="true">🧩</div>
-                        <h5 class="fw-bold text-dark">Activités</h5>
-                        <h2 class="display-5 fw-bold text-success mb-0">{{ activities_count }}</h2>
-                        <p class="text-muted small mb-0">Mes activités</p>
+                        <h5 class="fw-bold text-dark">Banque des activités</h5>
+                        <h2 class="display-5 fw-bold text-success mb-0">{{ shared_activities_count }}</h2>
+                        <p class="text-muted small mb-0">Activités partagées</p>
                     </div>
                 </a>
             </div>
 
-            <!-- Statistiques -->
+            <!-- Séquences validées -->
             <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'designer_stats' %}" class="d-block h-100 text-decoration-none">
+                <a href="{% url 'designer_validated' %}" class="d-block h-100 text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2" aria-hidden="true">✅</div>
+                        <h5 class="fw-bold text-dark">Séquences validées</h5>
+                        <h2 class="display-5 fw-bold text-info mb-0">{{ validated_count }}</h2>
+                        <p class="text-muted small mb-0">Mes séquences en ligne</p>
+                    </div>
+                </a>
+            </div>
+
+            <!-- Suivi des apprentissages -->
+            <div class="col-12 col-md-6 col-lg-3">
+                <a href="{% url 'apprenticeship_stats' %}" class="d-block h-100 text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4 px-2" style="border-radius: 16px;">
                         <div class="fs-1 mb-2" aria-hidden="true">📊</div>
-                        <h5 class="fw-bold text-dark">Statistiques</h5>
-                        <p class="text-muted small mb-0">Suivi des apprentissages</p>
+                        <h5 class="fw-bold text-dark">Suivi des apprentissages</h5>
+                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
+                        <p class="text-muted small mb-0">Résultats et graphiques</p>
                     </div>
                 </a>
             </div>

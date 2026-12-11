@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET
 
 from apps.accounts.decorators import get_user_roles, primary_role, primary_space
 from apps.learning.models import Result
-from apps.pedagogy.models import Activity, Chapter, Sequence, Session
+from apps.pedagogy.models import Activity, Chapter, Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -60,8 +60,13 @@ def space_home(request, space):
     # 2. Concepteur
     elif space == 'Concepteur':
         context['sequences_count'] = Sequence.objects.filter(creator=user).count()
-        context['sessions_count'] = Session.objects.filter(sequence__creator=user).count()
-        context['activities_count'] = Activity.objects.filter(creator=user).count()
+        context['validated_count'] = Sequence.objects.filter(
+            creator=user, status='VALIDEE'
+        ).count()
+        context['shared_activities_count'] = Activity.objects.filter(
+            is_local=False,
+            authoring_proposals__status='ACCEPTED',
+        ).distinct().count()
 
     # 3. Enseignant
     elif space == 'Enseignant':

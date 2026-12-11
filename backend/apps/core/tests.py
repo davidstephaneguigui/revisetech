@@ -13,6 +13,7 @@ from django.test import SimpleTestCase
 from django.urls import reverse
 
 from apps.accounts.decorators import space_from_path
+from apps.authoring.models import ActivityProposal
 from apps.classroom.models import SessionCompletion
 from apps.learning.models import Result
 from apps.testing import RevisetechTestCase
@@ -39,28 +40,43 @@ class DashboardHomeTests(RevisetechTestCase):
 
     def test_designer_counters_only_count_own_content(self):
         mine = self.make_sequence()
+        self.make_sequence(name="Validée", status="VALIDEE")
         theirs = self.make_sequence(creator=self.other_designer)
+        self.make_sequence(
+            name="Validée d'autrui",
+            status="VALIDEE",
+            creator=self.other_designer,
+        )
         self.make_session(mine)
         self.make_session(theirs)
-        self.make_quiz(self.make_session(mine, order=2), creator=self.designer)
+        quiz = self.make_quiz(self.make_session(mine, order=2), creator=self.designer)
+        ActivityProposal.objects.create(
+            activity=quiz, teacher=self.teacher, status="ACCEPTED"
+        )
         self.make_quiz(self.make_session(theirs, order=2), creator=self.other_designer)
 
         self.login(self.designer)
         response = self.client.get(reverse("designer_space_home"))
 
-        self.assertEqual(response.context["sequences_count"], 1)
-        self.assertEqual(response.context["sessions_count"], 2)
-        self.assertEqual(response.context["activities_count"], 1)
+        self.assertEqual(response.context["sequences_count"], 2)
+        self.assertEqual(response.context["validated_count"], 1)
+        self.assertEqual(response.context["shared_activities_count"], 1)
 
     def test_designer_home_shows_the_four_entries(self):
         self.login(self.designer)
         response = self.client.get(reverse("designer_space_home"))
 
-        for label in ("Séquences", "Séances", "Activités", "Statistiques"):
+        for label in (
+            "Atelier de conception",
+            "Banque des activités",
+            "Séquences validées",
+            "Suivi des apprentissages",
+        ):
             self.assertContains(response, label)
         self.assertContains(response, f'href="{reverse("designer_dashboard")}"')
-        self.assertContains(response, f'href="{reverse("designer_sessions")}"')
-        self.assertContains(response, f'href="{reverse("designer_stats")}"')
+        self.assertContains(response, f'href="{reverse("activity_bank")}"')
+        self.assertContains(response, f'href="{reverse("designer_validated")}"')
+        self.assertContains(response, f'href="{reverse("apprenticeship_stats")}"')
 
     def test_regulator_home_shows_the_four_entries(self):
         self.login(self.regulator2)

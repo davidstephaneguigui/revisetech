@@ -4,9 +4,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from apps.accounts.decorators import get_user_roles, is_designer
-from apps.classroom.models import Classe
-from apps.learning.models import Result
-from apps.pedagogy.models import Activity, Chapter, Sequence, Session
+from apps.pedagogy.models import Chapter, Sequence
 
 from ..forms import SequenceForm
 from ..models import ActivityProposal
@@ -37,7 +35,11 @@ def designer_dashboard(request):
     chapters = Chapter.objects.order_by("name")
     is_regulator = "Régulateur" in get_user_roles(request.user)
 
-    sequences = Sequence.objects.select_related("creator").order_by("name", "pk")
+    sequences = (
+        Sequence.objects.select_related("creator")
+        .prefetch_related("sessions")
+        .order_by("name", "pk")
+    )
 
     status_filters = {
         "INTENTIONS": ("EN_COURS",),
@@ -91,14 +93,15 @@ def designer_dashboard(request):
                     if sequence.creator_id != request.user.pk
                 ]
 
-            section["chapters"].append({
-                "chapter": chapter,
-                "sequences": visible_sequences,
-            })
+            if visible_sequences:
+                section["chapters"].append({
+                    "chapter": chapter,
+                    "sequences": visible_sequences,
+                })
 
     breadcrumbs = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
-        {"label": "Mon Atelier", "url": None},
+        {"label": "Atelier de conception", "url": None},
     ]
 
     context = {
@@ -114,57 +117,46 @@ def designer_dashboard(request):
     
     return render(request, 'authoring/designer_home.html', context)
 
-
 @login_required
 @is_designer
-def designer_sessions(request):
+def designer_validated(request):
+    """List validated sequences by chapter, mine first, then the others."""
     sequences = (
-        Sequence.objects.filter(creator=request.user, sessions__isnull=False)
+        Sequence.objects.filter(status="VALIDEE")
+        .select_related("chapter__matiere", "creator")
         .prefetch_related("sessions")
-        .distinct()
         .order_by("name", "pk")
     )
+    chapters = []
+
+    for chapter in Chapter.objects.order_by("name"):
+        chapter_sequences = [
+            sequence for sequence in sequences if sequence.chapter_id == chapter.pk
+        ]
+        if not chapter_sequences:
+            continue
+        chapters.append({
+            "chapter": chapter,
+            "mine": [
+                sequence for sequence in chapter_sequences
+                if sequence.creator_id == request.user.pk
+            ],
+            "others": [
+                sequence for sequence in chapter_sequences
+                if sequence.creator_id != request.user.pk
+            ],
+        })
+
     breadcrumbs = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
-        {"label": "Mon Atelier", "url": reverse("designer_dashboard")},
-        {"label": "Séances", "url": None},
+        {"label": "Atelier de conception", "url": reverse("designer_dashboard")},
+        {"label": "Séquences validées", "url": None},
     ]
     return render(
         request,
-        "authoring/designer_sessions.html",
-        {"sequences": sequences, "breadcrumbs": breadcrumbs},
+        "authoring/designer_validated.html",
+        {"chapters": chapters, "breadcrumbs": breadcrumbs},
     )
-
-
-@login_required
-@is_designer
-def designer_stats(request):
-    sequences = Sequence.objects.filter(creator=request.user)
-    sessions = Session.objects.filter(sequence__creator=request.user)
-    activities = Activity.objects.filter(creator=request.user)
-    results = Result.objects.filter(activity__creator=request.user)
-    scores = [
-        result.score / result.max_score * 20
-        for result in results
-        if result.max_score
-    ]
-    breadcrumbs = [
-        {"label": "Accueil", "url": reverse("dashboard_home")},
-        {"label": "Mon Atelier", "url": reverse("designer_dashboard")},
-        {"label": "Statistiques", "url": None},
-    ]
-    context = {
-        "sequences_count": sequences.count(),
-        "sessions_count": sessions.count(),
-        "activities_count": activities.count(),
-        "classes_count": Classe.objects.filter(
-            sequences__creator=request.user
-        ).distinct().count(),
-        "results_count": results.count(),
-        "average_score": round(sum(scores) / len(scores), 1) if scores else None,
-        "breadcrumbs": breadcrumbs,
-    }
-    return render(request, "authoring/designer_stats.html", context)
 
 
 @login_required
@@ -173,7 +165,7 @@ def prompt_library(request):
     """List the prompts the designer copies into an assistant."""
     breadcrumbs = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
-        {"label": "Mon Atelier", "url": reverse("designer_dashboard")},
+        {"label": "Atelier de conception", "url": reverse("designer_dashboard")},
         {"label": "Bibliothèque de prompts", "url": None},
     ]
     return render(

@@ -12,7 +12,6 @@ from apps.authoring.models import ActivityProposal
 from apps.authoring.prompts import PROMPTS, prompt_text
 from apps.classroom.models import ActivitySelection
 from apps.classroom.utils import can_student_access_activity
-from apps.learning.models import Result
 from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
 from apps.testing import RevisetechTestCase
 
@@ -423,56 +422,41 @@ class ForkViewTests(RevisetechTestCase):
         self.assertNotContains(response, reverse("create_variant", args=[original.id]))
 
 
-class DesignerSessionsTests(RevisetechTestCase):
-    def test_designer_sessions_lists_only_own_sessions(self):
-        mine = self.make_sequence(name="Ma séquence")
-        self.make_session(mine, name="Séance visible")
-        theirs = self.make_sequence(
-            name="Séquence d'autrui",
+class DesignerValidatedTests(RevisetechTestCase):
+    def test_validated_page_splits_own_and_other_sequences_by_chapter(self):
+        mine = self.make_sequence(name="Ma séquence validée", status="VALIDEE")
+        self.make_session(mine, name="Séance validée")
+        self.make_sequence(
+            name="Autre séquence validée",
+            status="VALIDEE",
             creator=self.other_designer,
         )
-        self.make_session(theirs, name="Séance d'autrui")
+        self.make_sequence(name="Brouillon")
 
         self.login(self.designer)
-        response = self.client.get(reverse("designer_sessions"))
+        response = self.client.get(reverse("designer_validated"))
 
-        self.assertContains(response, "Séance visible")
-        self.assertNotContains(response, "Séance d'autrui")
+        self.assertContains(response, "Ma séquence validée")
+        self.assertContains(response, "Autre séquence validée")
+        self.assertNotContains(response, "Brouillon")
+        self.assertContains(response, self.chapter.name)
 
-    def test_designer_sessions_is_closed_to_teachers(self):
+    def test_validated_page_is_closed_to_teachers(self):
         self.login(self.teacher)
-        response = self.client.get(reverse("designer_sessions"))
+        response = self.client.get(reverse("designer_validated"))
         self.assertEqual(response.status_code, 403)
 
 
-class DesignerStatsTests(RevisetechTestCase):
-    def test_designer_stats_count_only_own_content(self):
-        sequence, session, quiz = self.make_published_quiz(
-            questions=2, creator=self.designer
-        )
-        Result.objects.create(
-            student=self.student, activity=quiz, score=1, max_score=2
-        )
-        other = self.make_sequence(
-            name="Séquence d'autrui",
-            creator=self.other_designer,
-        )
-        self.make_session(other)
+class DesignerAtelierTests(RevisetechTestCase):
+    def test_the_atelier_shows_each_session_inside_its_sequence(self):
+        sequence = self.make_sequence(name="Ma séquence")
+        self.make_session(sequence, name="Séance dans la carte")
 
         self.login(self.designer)
-        response = self.client.get(reverse("designer_stats"))
+        response = self.client.get(reverse("designer_dashboard"))
 
-        self.assertEqual(response.context["sequences_count"], 1)
-        self.assertEqual(response.context["sessions_count"], 1)
-        self.assertEqual(response.context["activities_count"], 1)
-        self.assertEqual(response.context["classes_count"], 1)
-        self.assertEqual(response.context["results_count"], 1)
-        self.assertEqual(response.context["average_score"], 10.0)
-
-    def test_designer_stats_is_closed_to_teachers(self):
-        self.login(self.teacher)
-        response = self.client.get(reverse("designer_stats"))
-        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, "Ma séquence")
+        self.assertContains(response, "Séance dans la carte")
 
 
 class PromptLibraryTests(RevisetechTestCase):

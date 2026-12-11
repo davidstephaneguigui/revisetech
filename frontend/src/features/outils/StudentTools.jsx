@@ -8,7 +8,7 @@ export default function StudentTools() {
       </Link>
 
       <h1 className="h2 fw-bold mb-4">Mes outils</h1>
-        <div className="row row-cols-2 g-3 mx-auto" style={{ maxWidth: '520px' }}>
+        <div className="row row-cols-2 g-2 mx-auto" style={{ maxWidth: '520px' }}>
           {[
               { title: 'Calculatrice', icon: '🧮', color: '#FF9B85', url: '/outils/calculatrice' },
               { title: 'Convertisseur', icon: '🔢', color: '#77E5BE', url: '/outils/convertisseur' },
@@ -27,7 +27,10 @@ export default function StudentTools() {
                   <span className="fs-1 mb-2" aria-hidden="true">
                     {icon}
                   </span>
-                  <h2 className="fw-bold text-center mb-0" style={{ fontSize: 'clamp(1.125rem, 2vw, 1.3rem)' }}>
+                  <h2
+                    className="fw-normal text-center mb-0"
+                    style={{ fontSize: 'clamp(0.95rem, 1.6vw, 1.05rem)', lineHeight: '1.1' }}
+                  >
                     {title}
                   </h2>
                 </Tile>

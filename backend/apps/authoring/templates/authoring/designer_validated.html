@@ -1,0 +1,148 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Séquences validées - Revisetech{% endblock %}
+
+{% block content %}
+    <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h1 class="h3 mb-0">Séquences validées</h1>
+        <a
+            href="{% url 'dashboard_home' %}"
+            class="btn btn-outline-secondary rounded-pill ms-auto"
+        >
+            Retour à l’accueil
+        </a>
+    </header>
+
+    {% if chapters %}
+        <ul class="nav nav-pills flex-wrap gap-2 mb-3" role="tablist">
+            {% for group in chapters %}
+                <li class="nav-item" role="presentation">
+                    <button
+                        class="nav-link {% if forloop.first %}active{% endif %}"
+                        type="button"
+                        role="tab"
+                        data-bs-toggle="pill"
+                        data-bs-target="#validees-{{ group.chapter.pk }}"
+                        aria-controls="validees-{{ group.chapter.pk }}"
+                        aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"
+                    >
+                        {{ group.chapter.name }}
+                    </button>
+                </li>
+            {% endfor %}
+        </ul>
+
+        <div class="tab-content">
+            {% for group in chapters %}
+                <div
+                    class="tab-pane fade {% if forloop.first %}show active{% endif %}"
+                    id="validees-{{ group.chapter.pk }}"
+                    role="tabpanel"
+                >
+                    <div class="accordion">
+                        <div class="accordion-item border-0 shadow-sm rounded-4 mb-3 overflow-hidden">
+                            <h2 class="accordion-header">
+                                <button
+                                    class="accordion-button fw-bold"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#mes-validees-{{ group.chapter.pk }}"
+                                    aria-expanded="true"
+                                    aria-controls="mes-validees-{{ group.chapter.pk }}"
+                                >
+                                    Mes séquences validées
+                                    <span class="badge rounded-pill bg-light text-body border ms-2">
+                                        {{ group.mine|length }}
+                                    </span>
+                                </button>
+                            </h2>
+                            <div id="mes-validees-{{ group.chapter.pk }}" class="accordion-collapse collapse show">
+                                <div class="accordion-body">
+                                    {% if group.mine %}
+                                        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+                                            {% for seq in group.mine %}
+                                                <div class="col">
+                                                    <article class="card h-100 border-0 shadow-sm rounded-4">
+                                                        <div class="card-body">
+                                                            <h3 class="h6 mb-1">
+                                                                <a
+                                                                    class="text-body text-decoration-none"
+                                                                    href="{% url 'manage_sequence' seq.pk %}"
+                                                                >{{ seq.name }}</a>
+                                                            </h3>
+                                                            <p class="small text-muted mb-0">
+                                                                {{ seq.sessions.all|length }}
+                                                                séance{{ seq.sessions.all|length|pluralize:"s" }}
+                                                            </p>
+                                                        </div>
+                                                    </article>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                    {% else %}
+                                        <p class="text-muted small mb-0">
+                                            Aucune séquence validée dans ce chapitre.
+                                        </p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item border-0 shadow-sm rounded-4 mb-3 overflow-hidden">
+                            <h2 class="accordion-header">
+                                <button
+                                    class="accordion-button collapsed fw-bold"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#autres-validees-{{ group.chapter.pk }}"
+                                    aria-expanded="false"
+                                    aria-controls="autres-validees-{{ group.chapter.pk }}"
+                                >
+                                    Séquences des autres concepteurs
+                                    <span class="badge rounded-pill bg-light text-body border ms-2">
+                                        {{ group.others|length }}
+                                    </span>
+                                </button>
+                            </h2>
+                            <div id="autres-validees-{{ group.chapter.pk }}" class="accordion-collapse collapse">
+                                <div class="accordion-body">
+                                    {% if group.others %}
+                                        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+                                            {% for seq in group.others %}
+                                                <div class="col">
+                                                    <article class="card h-100 border-0 shadow-sm rounded-4">
+                                                        <div class="card-body">
+                                                            <h3 class="h6 mb-1">
+                                                                <a
+                                                                    class="text-body text-decoration-none"
+                                                                    href="{% url 'catalogue_sequence' seq.chapter.matiere_id seq.chapter_id seq.pk %}"
+                                                                >{{ seq.name }}</a>
+                                                            </h3>
+                                                            <p class="small text-muted mb-0">
+                                                                {% if seq.creator %}
+                                                                    {{ seq.creator.get_full_name|default:seq.creator.username }}
+                                                                {% else %}
+                                                                    —
+                                                                {% endif %}
+                                                            </p>
+                                                        </div>
+                                                    </article>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                    {% else %}
+                                        <p class="text-muted small mb-0">
+                                            Aucune séquence d’un autre concepteur dans ce chapitre.
+                                        </p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="text-muted">Aucune séquence validée pour le moment.</p>
+    {% endif %}
+{% endblock %}

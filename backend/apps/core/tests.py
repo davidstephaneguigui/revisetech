@@ -60,7 +60,19 @@ class DashboardHomeTests(RevisetechTestCase):
             self.assertContains(response, label)
         self.assertContains(response, f'href="{reverse("designer_dashboard")}"')
         self.assertContains(response, f'href="{reverse("designer_sessions")}"')
-        self.assertContains(response, f'href="{reverse("designer_stats")}"') 
+        self.assertContains(response, f'href="{reverse("designer_stats")}"')
+
+    def test_regulator_home_shows_the_four_entries(self):
+        self.login(self.regulator2)
+        response = self.client.get(reverse("regulator_space_home"))
+
+        for label in ("Intentions", "Contenus", "Publiées", "Suivi"):
+            self.assertContains(response, label)
+        self.assertContains(
+            response,
+            f'href="{reverse("regulator_dashboard")}?section=intentions"',
+        )
+        self.assertContains(response, f'href="{reverse("apprenticeship_stats")}"')
 
     def test_teacher_counters_only_count_own_classes(self):
         self.login(self.teacher)

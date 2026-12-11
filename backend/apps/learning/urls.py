@@ -1,4 +1,5 @@
 from django.urls import path, re_path
+from django.views.generic import RedirectView
 
 from apps.core.views import space_home
 
@@ -13,7 +14,11 @@ urlpatterns = [
     re_path(r'^outils/(?:convertisseur|electricite|logique)/?$', views.student_home),
     re_path(r"^classeur(?:/sequence/[0-9]+(?:/activite/[0-9]+)?)?/?$", views.student_home),
     re_path(r"^defis(?:/quiz/[^/]+)?/?$", views.student_home),
-    re_path(r"^programme/?$", views.student_home),    
+    re_path(
+        r"^programme/?$",
+        RedirectView.as_view(pattern_name="student_progression"),
+    ),
+    re_path(r"^progression/?$", views.student_home, name="student_progression"),   
     path('join/', views.join_class, name='join_class'),
     path('api/defis/', views.api_student_challenges, name='api_student_challenges'),
     path(
@@ -56,7 +61,8 @@ urlpatterns = [
     path('api/sequences/', views.api_student_sequences, name='api_student_sequences'),
     path('api/sequences/<int:sequence_id>/activities/', views.api_student_sequence_activities, name='api_student_sequence_activities'),
     path('api/progression/', views.api_student_progression, name='api_student_progression'),
-    path('progression', views.student_home),
-    path('progression/', views.student_home, name='student_progression'),path('api/quiz/<int:activity_id>/submit/', views.api_submit_quiz, name='api_submit_quiz'),
+    path('score', views.student_home),
+    path('score/', views.student_home, name='student_score'),
+    path('api/quiz/<int:activity_id>/submit/', views.api_submit_quiz, name='api_submit_quiz'),
     path('api/quiz/<int:activity_id>/', views.api_get_quiz, name='api_get_quiz'),
 ]

@@ -3,7 +3,7 @@ import ArenaHeader from './ArenaHeader';
 import StudentHub from '../features/accueil/StudentHub';
 import StudentChallenges, { ChallengeQuiz } from '../features/defis/StudentChallenges';
 import StudentNotebook from '../features/classeur/StudentNotebook';
-import StudentProgram from '../features/programme/StudentProgram';
+import StudentProgression from '../features/progression/StudentProgression';
 import SequenceDetail from '../features/classeur/SequenceDetail';
 import ActivityPlayer from '../features/classeur/ActivityPlayer';
 import StudentTools from '../features/outils/StudentTools';
@@ -12,7 +12,7 @@ import ScientificCalculator from '../features/outils/calculatrice/ScientificCalc
 import BaseConverter from '../features/outils/convertisseur/BaseConverter';
 import ElectricityTools from '../features/outils/electricite/ElectricityTools';
 import LogicTools from '../features/outils/logique/LogicTools';
-import StudentProgression from '../features/progression/StudentProgression';
+import StudentScore from '../features/score/StudentScore';
 
 
 export default function ArenaApp() {
@@ -38,7 +38,7 @@ export default function ArenaApp() {
         <Route path="/outils/electricite" element={<ElectricityTools />} />
         <Route path="/outils/logique" element={<LogicTools />} />
         <Route path="/progression" element={<StudentProgression />} />
-        <Route path="/programme" element={<StudentProgram />} />
+        <Route path="/score" element={<StudentScore />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

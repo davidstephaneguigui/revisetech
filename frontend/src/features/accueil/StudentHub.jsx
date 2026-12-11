@@ -33,10 +33,10 @@ export default function StudentHub() {
       url: "/defis"
     },
     {
-      title: "Programme",
+      title: "Progression",
       icon: "🗂️",
       color: "linear-gradient(135deg, #00897b, #004d40)", // Sarcelle
-      url: "/programme"
+      url: "/progression"
     },
     {
       title: "Outils",
@@ -45,10 +45,10 @@ export default function StudentHub() {
       url: "/outils"
     },
     {
-      title: "Progression",
+      title: "Score",
       icon: "📊",
       color: "linear-gradient(135deg, #388e3c, #1b5e20)", // Vert
-      url: "/progression"
+      url: "/score"
     }
   ];
 

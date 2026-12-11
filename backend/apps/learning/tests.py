@@ -418,11 +418,11 @@ class StudentHomeTests(RevisetechTestCase):
                 self.assertTemplateUsed(response, "learning/arena.html")
 
     def test_the_arena_serves_the_new_rubrics(self):
-        """Defis, programme and the exercises tab survive a reload."""
+        """Defis, progression and the exercises tab survive a reload."""
         self.client.force_login(self.student)
         base = reverse("student_home")
 
-        for path in ("defis/", "programme/", "classeur/?tab=exercices"):
+        for path in ("defis/", "progression/", "classeur/?tab=exercices"):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(f"{base}{path}").status_code, 200)
 

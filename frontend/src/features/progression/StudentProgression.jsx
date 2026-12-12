@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 function getCookie(name) {
@@ -31,8 +31,6 @@ async function fetchProgram(signal) {
 export default function StudentProgression() {
   const [sequences, setSequences] = useState(null);
   const [error, setError] = useState('');
-  const draggedId = useRef(null);
-  const [activeId, setActiveId] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -112,74 +110,27 @@ export default function StudentProgression() {
     }
   };
 
-  const moveSequence = (sourceId, targetId, after) => {
+    const moveSequence = (index, offset) => {
     if (sequences === null) {
       return;
     }
 
     const active = sequences.filter((item) => !item.is_postponed);
     const postponed = sequences.filter((item) => item.is_postponed);
-    const dragged = active.find((item) => item.id === sourceId);
+    const target = index + offset;
 
-    if (!dragged) {
+    if (target < 0 || target >= active.length) {
       return;
     }
 
-    const without = active.filter((item) => item.id !== sourceId);
-    const targetIndex = without.findIndex((item) => item.id === targetId);
-
-    if (targetIndex === -1) {
-      return;
-    }
-
-    without.splice(after ? targetIndex + 1 : targetIndex, 0, dragged);
-
-    const ordered = [...without, ...postponed];
+    const reordered = [...active];
+    [reordered[index], reordered[target]] = [
+      reordered[target],
+      reordered[index],
+    ];
+    const ordered = [...reordered, ...postponed];
     setSequences(ordered);
     saveOrder(ordered);
-  };
-
-  const startPointer = (event, sequence) => {
-    if (event.button !== 0 || event.target.closest('label, input, button, a')) {
-      return;
-    }
-
-    draggedId.current = sequence.id;
-    setActiveId(sequence.id);
-  };
-
-  const endPointer = (event) => {
-    const sourceId = draggedId.current;
-    draggedId.current = null;
-    setActiveId(null);
-
-    if (sourceId === null) {
-      return;
-    }
-
-    const element = document.elementFromPoint(event.clientX, event.clientY);
-    const card = element?.closest('[data-sequence-id]');
-
-    if (!card) {
-      return;
-    }
-
-    const targetId = Number(card.dataset.sequenceId);
-    if (targetId === sourceId) {
-      return;
-    }
-
-    const rect = card.getBoundingClientRect();
-    moveSequence(
-      sourceId,
-      targetId,
-      event.clientY > rect.top + rect.height / 2,
-    );
-  };
-
-  const cancelPointer = () => {
-    draggedId.current = null;
-    setActiveId(null);
   };
 
   const active = (sequences ?? []).filter((item) => !item.is_postponed);
@@ -192,7 +143,7 @@ export default function StudentProgression() {
       </Link>
       <h1 className="h4 fw-bold mb-1">Progression</h1>
       <p className="text-muted small mb-2">
-        Glisse les séquences pour choisir ton ordre.
+        Utilise les flèches pour choisir ton ordre.
       </p>
 
 
@@ -207,35 +158,43 @@ export default function StudentProgression() {
       )}
 
       {active.length > 0 && (
-        <ul
-          className="list-unstyled mb-2"
-          onPointerUp={endPointer}
-          onPointerCancel={cancelPointer}
-        >
-          {active.map((sequence) => (
+        <ul className="list-unstyled mb-2">
+          {active.map((sequence, index) => (
             <li
               key={sequence.id}
-              data-sequence-id={sequence.id}
-              onPointerDown={(event) => startPointer(event, sequence)}
               className="card shadow-sm border-0 rounded-3 mb-2"
-              style={{
-                cursor: isSaving ? 'default' : 'grab',
-                outline:
-                  activeId === sequence.id ? '2px solid #6c757d' : 'none',
-                touchAction: 'pan-y',
-                userSelect: 'none',
-              }}
             >
               <div className="card-body py-2">
-                <div className="d-flex align-items-center gap-2">
-                  <span className="text-muted" aria-hidden="true">⠿</span>
-                  <span className="fw-semibold">{sequence.name}</span>
-                  <span className="ms-auto small text-uppercase text-muted">
-                    {sequence.chapter_name}
-                  </span>
+                <div className="d-flex align-items-start gap-2">
+                  <div className="flex-grow-1">
+                    <div className="fw-semibold">{sequence.name}</div>
+                    <div className="small text-uppercase text-muted">
+                      {sequence.chapter_name}
+                    </div>
+                  </div>
+                  <div className="d-flex gap-1">
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
+                      onClick={() => moveSequence(index, -1)}
+                      disabled={isSaving || index === 0}
+                      aria-label={`Monter ${sequence.name}`}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
+                      onClick={() => moveSequence(index, 1)}
+                      disabled={isSaving || index === active.length - 1}
+                      aria-label={`Descendre ${sequence.name}`}
+                    >
+                      ↓
+                    </button>
+                  </div>
                 </div>
-                <label
-                  className="d-flex align-items-center justify-content-end gap-1 mt-1 mb-0 fst-italic"
+                <div
+                  className="d-flex align-items-center justify-content-end gap-1 mt-1 fst-italic"
                   style={{ color: '#e65100', fontSize: '0.75rem' }}
                 >
                   <input
@@ -245,9 +204,10 @@ export default function StudentProgression() {
                     checked={false}
                     disabled={isSaving}
                     onChange={() => togglePostponed(sequence, true)}
+                    aria-label={`Mettre ${sequence.name} en attente`}
                   />
-                  Mettre en attente
-                </label>
+                  <span className="mb-0">Mettre en attente</span>
+                </div>
               </div>
             </li>
           ))}
@@ -276,8 +236,8 @@ export default function StudentProgression() {
                       {sequence.chapter_name}
                     </span>
                   </div>
-                  <label
-                    className="d-flex align-items-center justify-content-end gap-1 mt-1 mb-0 fst-italic"
+                  <div
+                    className="d-flex align-items-center justify-content-end gap-1 mt-1 fst-italic"
                     style={{ color: '#1565c0', fontSize: '0.75rem' }}
                   >
                     <input
@@ -287,9 +247,10 @@ export default function StudentProgression() {
                       checked={false}
                       disabled={isSaving}
                       onChange={() => togglePostponed(sequence, false)}
+                      aria-label={`Remettre ${sequence.name} dans la progression`}
                     />
-                    Remettre au programme
-                  </label>
+                    <span className="mb-0">Remettre dans la progression</span>
+                  </div>
                 </div>
               </li>
             ))}

@@ -395,6 +395,29 @@ def api_mark_suggestions_read(request):
     return Response({"status": "ok", "updated": updated})
 
 
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def api_mark_suggestion_read(request, suggestion_id):
+    """Mark one suggestion the student received as read."""
+    if is_catalogue(request):
+        return Response(
+            {"error": "L'aperçu du catalogue est en lecture seule."}, status=403
+        )
+
+    if is_preview(request):
+        return Response({"status": "ok", "updated": 0})
+
+    suggestion = get_object_or_404(
+        Suggestion, pk=suggestion_id, student=resolve_subject(request)
+    )
+    if suggestion.is_read:
+        return Response({"status": "ok", "updated": 0})
+
+    suggestion.is_read = True
+    suggestion.save(update_fields=["is_read"])
+    return Response({"status": "ok", "updated": 1})
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def api_student_sequences(request):

@@ -66,32 +66,40 @@ export default function StudentProgression() {
     return () => controller.abort();
   }, []);
 
-  const openSuggestions = async () => {
+  const openSuggestions = () => {
     setIsSuggestionsOpen(true);
+  };
 
-    if (suggestions.every((item) => item.is_read)) {
+  const markRead = async (suggestion) => {
+    if (suggestion.is_read) {
       return;
     }
 
     try {
-      const response = await fetch('/eleve/api/suggestions/read/', {
-        method: 'POST',
-        headers: { 'X-CSRFToken': getCookie('csrftoken') },
-      });
+      const response = await fetch(
+        `/eleve/api/suggestions/${suggestion.id}/read/`,
+        {
+          method: 'POST',
+          headers: { 'X-CSRFToken': getCookie('csrftoken') },
+          keepalive: true,
+        },
+      );
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        return;
       }
 
       const data = await response.json();
 
       if (data.updated > 0) {
         setSuggestions((current) =>
-          current.map((item) => ({ ...item, is_read: true })),
+          current.map((item) =>
+            item.id === suggestion.id ? { ...item, is_read: true } : item,
+          ),
         );
       }
     } catch {
-      setError("Les suggestions n'ont pas pu être marquées comme lues.");
+      // Leaving the page cancels the update; the next load reads the server.
     }
   };
 
@@ -238,8 +246,7 @@ export default function StudentProgression() {
       </Link>
       <h1 className="h4 fw-bold mb-1">Progression</h1>
       <p className="text-muted small mb-2">
-        Glisse les séquences pour choisir ton ordre ; il vaut aussi pour Cours
-        et Exercices.
+        Glisse les séquences pour choisir ton ordre.
       </p>
 
       <button
@@ -403,7 +410,10 @@ export default function StudentProgression() {
                           <Link
                             to={`/classeur/sequence/${suggestion.sequence_id}/activite/${suggestion.activity_id}`}
                             className="btn btn-primary btn-sm"
-                            onClick={() => setIsSuggestionsOpen(false)}
+                            onClick={() => {
+                              markRead(suggestion);
+                              setIsSuggestionsOpen(false);
+                            }}
                           >
                             Ouvrir l&apos;exercice
                           </Link>
@@ -411,6 +421,7 @@ export default function StudentProgression() {
                           <a
                             href={`/activite/${suggestion.activity_id}/`}
                             className="btn btn-outline-primary btn-sm"
+                            onClick={() => markRead(suggestion)}
                           >
                             Ouvrir l&apos;activité
                           </a>

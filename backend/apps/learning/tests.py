@@ -619,6 +619,7 @@ class CatalogueViewTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Result.objects.exists())
 
+
 class PreviewViewTests(RevisetechTestCase):
     def test_a_teacher_gets_the_picker_instead_of_a_redirect(self):
         self.login(self.teacher)
@@ -1266,4 +1267,60 @@ class SuggestionApiTests(RevisetechTestCase):
 
         self.assertEqual(response.json()["updated"], 0)
         suggestion.refresh_from_db()
-        self.assertFalse(suggestion.is_read)    
+        self.assertFalse(suggestion.is_read)
+
+    def test_marking_one_suggestion_read_leaves_the_other_unread(self):
+        _, _, quiz = self.make_published_quiz()
+        first = self.make_suggestion(quiz, self.student)
+        second = self.make_suggestion(quiz, self.student)
+        self.login(self.student)
+
+        response = self.client.post(
+            reverse("api_mark_suggestion_read", args=[first.id])
+        )
+
+        self.assertEqual(response.json()["updated"], 1)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertTrue(first.is_read)
+        self.assertFalse(second.is_read)
+
+    def test_marking_the_same_suggestion_twice_updates_nothing(self):
+        _, _, quiz = self.make_published_quiz()
+        suggestion = self.make_suggestion(quiz, self.student)
+        suggestion.is_read = True
+        suggestion.save(update_fields=["is_read"])
+        self.login(self.student)
+
+        response = self.client.post(
+            reverse("api_mark_suggestion_read", args=[suggestion.id])
+        )
+
+        self.assertEqual(response.json()["updated"], 0)
+
+    def test_another_student_suggestion_cannot_be_marked_read(self):
+        _, _, quiz = self.make_published_quiz()
+        theirs = self.make_suggestion(quiz, self.outsider)
+        self.login(self.student)
+
+        response = self.client.post(
+            reverse("api_mark_suggestion_read", args=[theirs.id])
+        )
+
+        self.assertEqual(response.status_code, 404)
+        theirs.refresh_from_db()
+        self.assertFalse(theirs.is_read)
+
+    def test_previewing_the_student_does_not_mark_one_suggestion_read(self):
+        _, _, quiz = self.make_published_quiz()
+        suggestion = self.make_suggestion(quiz, self.student)
+        self.login(self.teacher)
+        self.client.post(reverse("preview_start", args=[self.student.id]))
+
+        response = self.client.post(
+            reverse("api_mark_suggestion_read", args=[suggestion.id])
+        )
+
+        self.assertEqual(response.json()["updated"], 0)
+        suggestion.refresh_from_db()
+        self.assertFalse(suggestion.is_read)

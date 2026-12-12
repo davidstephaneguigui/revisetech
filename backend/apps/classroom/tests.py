@@ -491,13 +491,68 @@ class StudentFollowUpTests(RevisetechTestCase):
 
         self.client.post(
             reverse("class_results", args=[self.classe.id]),
-            {"session": session.id, "message": "Toute la classe."},
+            {
+                "session": session.id,
+                "students": [self.student.id],
+                "message": "Toute la classe.",
+            },
         )
 
         suggestion = Suggestion.objects.get()
         self.assertEqual(suggestion.classe, self.classe)
         self.assertIsNone(suggestion.student)
         self.assertEqual(suggestion.session, session)
+
+    def test_a_session_suggestion_reaches_only_the_checked_students(self):
+        sequence, _, _ = self.make_published_quiz()
+        session = self.make_session(sequence, order=2, is_validated=True)
+        SessionCompletion.objects.create(
+            classe=self.classe, session=session, is_included=True
+        )
+        self.classe.students.add(self.outsider)
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_results", args=[self.classe.id]),
+            {"session": session.id, "students": [self.outsider.id]},
+        )
+
+        suggestion = Suggestion.objects.get()
+        self.assertEqual(suggestion.student, self.outsider)
+        self.assertIsNone(suggestion.classe)
+
+    def test_the_sequences_page_suggests_to_everyone(self):
+        sequence, _, _ = self.make_published_quiz()
+        session = self.make_session(sequence, order=2, is_validated=True)
+        SessionCompletion.objects.create(
+            classe=self.classe, session=session, is_included=True
+        )
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_sequences", args=[self.classe.id]),
+            {"session": session.id},
+        )
+
+        suggestion = Suggestion.objects.get()
+        self.assertEqual(suggestion.classe, self.classe)
+        self.assertIsNone(suggestion.student)
+        self.assertEqual(suggestion.session, session)
+
+    def test_a_student_outside_the_class_is_never_suggested(self):
+        sequence, _, _ = self.make_published_quiz()
+        session = self.make_session(sequence, order=2, is_validated=True)
+        SessionCompletion.objects.create(
+            classe=self.classe, session=session, is_included=True
+        )
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_results", args=[self.classe.id]),
+            {"session": session.id, "students": [self.outsider.id]},
+        )
+
+        self.assertFalse(Suggestion.objects.exists())
 
     def test_a_class_suggestion_refuses_a_session_outside_the_class(self):
         other = self.make_sequence(status="VALIDEE", name="Hors classe")
@@ -506,7 +561,7 @@ class StudentFollowUpTests(RevisetechTestCase):
 
         self.client.post(
             reverse("class_results", args=[self.classe.id]),
-            {"session": session.id},
+            {"session": session.id, "students": [self.student.id]},
         )
 
         self.assertFalse(Suggestion.objects.exists())

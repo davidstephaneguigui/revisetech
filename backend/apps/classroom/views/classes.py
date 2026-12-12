@@ -15,12 +15,13 @@ from apps.pedagogy.models import Sequence
 
 from ..enrollment import enroll_student, is_enrolled_in_another_class
 from ..forms import AddStudentForm, ClassSuggestionForm, ImportStudentsCSVForm
-from ..models import Classe, SessionCompletion
+from ..models import Classe, SessionCompletion, Suggestion
 from ..student_import import read_student_workbook
 from ..utils import (
     get_class_suggestable_sessions,
     get_student_global_score,
     score_color,
+    suggest_session_to_students,
 )
 
 
@@ -82,6 +83,27 @@ def class_detail(request, class_id, *, manage_sequences=False):
         "chapter__name", "chapter_id", "name", "id"
     )
 
+    form = ClassSuggestionForm(request.POST or None)
+    form.fields["session"].queryset = get_class_suggestable_sessions(
+        classe
+    ).order_by("sequence__name", "order")
+
+    if manage_sequences and request.method == "POST":
+        if form.is_valid():
+            Suggestion.objects.create(
+                teacher=request.user,
+                classe=classe,
+                session=form.cleaned_data["session"],
+                message=form.cleaned_data["message"] or "",
+            )
+            messages.success(
+                request,
+                f"La suggestion a bien été envoyée à {classe.name}.",
+            )
+            return redirect('class_sequences', class_id=classe.id)
+
+        messages.error(request, "Choisissez une séance avant d'envoyer.")
+
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Mes Classes', 'url': reverse('teacher_classes')},
@@ -97,6 +119,7 @@ def class_detail(request, class_id, *, manage_sequences=False):
     context = {
         'classe': classe,
         'assigned_sequences': assigned_sequences,
+        'form': form,
         'breadcrumbs': breadcrumbs,
     }
     return render(request, template_name, context)
@@ -242,28 +265,10 @@ def class_sequence_detail(request, class_id, sequence_id):
 def class_results(request, class_id):
     # Sécurité : On vérifie que la classe appartient bien à l'enseignant connecté
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
-    
+
     # On récupère les élèves triés par ordre alphabétique
     students = classe.students.all().order_by('username')
 
-    form = ClassSuggestionForm(request.POST or None)
-    form.fields["session"].queryset = get_class_suggestable_sessions(
-        classe
-    ).order_by("sequence__name", "order")
-
-    if request.method == "POST":
-        if form.is_valid():
-            suggestion = form.save(commit=False)
-            suggestion.teacher = request.user
-            suggestion.classe = classe
-            suggestion.save()
-            messages.success(
-                request,
-                f"La suggestion a bien été envoyée à {classe.name}.",
-            )
-            return redirect('class_results', class_id=classe.id)
-        messages.error(request, "Choisissez une séance avant d'envoyer.")
-    
     # On prépare les données pour le template
     student_data = []
     for student in students:
@@ -274,6 +279,45 @@ def class_results(request, class_id):
             'color': color
         })
 
+    form = ClassSuggestionForm(request.POST or None)
+    form.fields["session"].queryset = get_class_suggestable_sessions(
+        classe
+    ).order_by("sequence__name", "order")
+
+    # Curation par défaut : les élèves sous la moyenne sont cochés.
+    selected_student_ids = {
+        data['student'].id
+        for data in student_data
+        if data['score'] is not None and data['score'] < 10
+    }
+
+    if request.method == "POST":
+        selected_student_ids = {
+            int(value)
+            for value in request.POST.getlist("students")
+            if value.isdigit()
+        }
+        selected_students = [
+            data['student'] for data in student_data
+            if data['student'].id in selected_student_ids
+        ]
+
+        if form.is_valid() and selected_students:
+            suggest_session_to_students(
+                classe,
+                request.user,
+                form.cleaned_data["session"],
+                selected_students,
+                form.cleaned_data["message"] or "",
+            )
+            messages.success(
+                request,
+                f"La suggestion a bien été envoyée à {classe.name}.",
+            )
+            return redirect('class_results', class_id=classe.id)
+
+        messages.error(request, "Choisissez une séance et au moins un élève.")
+
     classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
 
     breadcrumbs = [
@@ -282,12 +326,13 @@ def class_results(request, class_id):
         {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])}, # <-- ICI
         {'label': 'Résultats', 'url': None}
     ]
-    
+
     context = {
         'classe': classe,
         'classes': classes,
         'student_data': student_data,
         'form': form,
+        'selected_student_ids': selected_student_ids,
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/class_results.html', context)

@@ -268,3 +268,29 @@ def get_class_suggestable_sessions(classe):
         .select_related("sequence")
         .distinct()
     )
+
+
+def suggest_session_to_students(classe, teacher, session, students, message=""):
+    """Crée une suggestion de séance pour les élèves retenus d'une classe.
+
+    Quand toute la classe est retenue, une seule ligne suffit ; sinon une ligne
+    par élève garde les lectures séparées.
+    """
+    students = list(students)
+    if students and len(students) == classe.students.count():
+        Suggestion.objects.create(
+            teacher=teacher,
+            classe=classe,
+            session=session,
+            message=message,
+        )
+        return 1
+
+    for student in students:
+        Suggestion.objects.create(
+            teacher=teacher,
+            student=student,
+            session=session,
+            message=message,
+        )
+    return len(students)

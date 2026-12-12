@@ -14,8 +14,8 @@ function getCookie(name) {
   return null;
 }
 
-async function fetchProgram(signal) {
-  const response = await fetch('/eleve/api/progression/', {
+async function fetchJson(url, signal) {
+  const response = await fetch(url, {
     headers: { Accept: 'application/json' },
     signal,
   });
@@ -27,11 +27,17 @@ async function fetchProgram(signal) {
   return response.json();
 }
 
-/** Display the student's programme, ordered, with a separate waiting list. */
+async function fetchProgram(signal) {
+  return fetchJson('/eleve/api/progression/', signal);
+}
+
+/** Affiche la progression de l'élève : séquences ordonnées, séances dépliables. */
 export default function StudentProgression() {
   const [sequences, setSequences] = useState(null);
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [openSequenceId, setOpenSequenceId] = useState(null);
+  const [sessionsBySequence, setSessionsBySequence] = useState({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -46,7 +52,6 @@ export default function StudentProgression() {
 
     return () => controller.abort();
   }, []);
-
 
   const refresh = async () => {
     try {
@@ -110,7 +115,7 @@ export default function StudentProgression() {
     }
   };
 
-    const moveSequence = (index, offset) => {
+  const moveSequence = (index, offset) => {
     if (sequences === null) {
       return;
     }
@@ -133,6 +138,132 @@ export default function StudentProgression() {
     saveOrder(ordered);
   };
 
+  const loadSessions = async (sequence) => {
+    if (sessionsBySequence[sequence.id]) {
+      return;
+    }
+
+    try {
+      const sessions = await fetchJson(
+        `/eleve/api/sequences/${sequence.id}/sessions/`
+      );
+      setSessionsBySequence((current) => ({
+        ...current,
+        [sequence.id]: sessions,
+      }));
+    } catch {
+      setError('Impossible de charger les séances.');
+    }
+  };
+
+  const toggleSessions = (sequence) => {
+    if (openSequenceId === sequence.id) {
+      setOpenSequenceId(null);
+      return;
+    }
+
+    setOpenSequenceId(sequence.id);
+    loadSessions(sequence);
+  };
+
+  const saveSessionOrder = async (sequenceId, ordered) => {
+    setIsSaving(true);
+    setError('');
+
+    try {
+      const response = await fetch(
+        `/eleve/api/sequences/${sequenceId}/sessions/order/`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: JSON.stringify({ sessions: ordered.map((item) => item.id) }),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+    } catch {
+      setError("L'ordre des séances n'a pas pu être enregistré.");
+      try {
+        const sessions = await fetchJson(
+          `/eleve/api/sequences/${sequenceId}/sessions/`
+        );
+        setSessionsBySequence((current) => ({
+          ...current,
+          [sequenceId]: sessions,
+        }));
+      } catch {
+        // L'erreur d'ordre est déjà affichée.
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const moveSession = (sequenceId, index, offset) => {
+    const current = sessionsBySequence[sequenceId];
+
+    if (!current) {
+      return;
+    }
+
+    const activeSessions = current.filter((item) => !item.is_postponed);
+    const postponedSessions = current.filter((item) => item.is_postponed);
+    const target = index + offset;
+
+    if (target < 0 || target >= activeSessions.length) {
+      return;
+    }
+
+    const reordered = [...activeSessions];
+    [reordered[index], reordered[target]] = [
+      reordered[target],
+      reordered[index],
+    ];
+    const ordered = [...reordered, ...postponedSessions];
+    setSessionsBySequence((all) => ({ ...all, [sequenceId]: ordered }));
+    saveSessionOrder(sequenceId, ordered);
+  };
+
+  const toggleSessionPostponed = async (sequence, session, postponed) => {
+    setIsSaving(true);
+    setError('');
+
+    try {
+      const response = await fetch(
+        `/eleve/api/sessions/${session.id}/postpone/`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: JSON.stringify({ postponed }),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const sessions = await fetchJson(
+        `/eleve/api/sequences/${sequence.id}/sessions/`
+      );
+      setSessionsBySequence((current) => ({
+        ...current,
+        [sequence.id]: sessions,
+      }));
+    } catch {
+      setError("Le changement n'a pas pu être enregistré.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const active = (sequences ?? []).filter((item) => !item.is_postponed);
   const postponed = (sequences ?? []).filter((item) => item.is_postponed);
 
@@ -143,9 +274,9 @@ export default function StudentProgression() {
       </Link>
       <h1 className="h4 fw-bold mb-1">Progression</h1>
       <p className="text-muted small mb-2">
-        Utilise les flèches pour choisir ton ordre.
+        Utilise les flèches pour choisir ton ordre ; ouvre une séquence pour
+        régler ses séances.
       </p>
-
 
       {error && <p role="alert" className="text-danger small">{error}</p>}
 
@@ -173,6 +304,17 @@ export default function StudentProgression() {
                     </div>
                   </div>
                   <div className="d-flex gap-1">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm rounded-pill px-3 py-0"
+                      onClick={() => toggleSessions(sequence)}
+                      aria-expanded={openSequenceId === sequence.id}
+                      aria-label={`${
+                        openSequenceId === sequence.id ? 'Fermer' : 'Ouvrir'
+                      } les séances de ${sequence.name}`}
+                    >
+                      {openSequenceId === sequence.id ? 'Fermer' : 'Ouvrir'}
+                    </button>
                     <button
                       type="button"
                       className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
@@ -208,6 +350,29 @@ export default function StudentProgression() {
                   />
                   <span className="mb-0">Mettre en attente</span>
                 </div>
+                {openSequenceId === sequence.id && (
+                  <div className="mt-2">
+                    {!sessionsBySequence[sequence.id] ? (
+                      <p className="small text-muted mb-0">
+                        Chargement des séances…
+                      </p>
+                    ) : (
+                      <SessionList
+                        sequence={sequence}
+                        sessions={sessionsBySequence[sequence.id]}
+                        isSaving={isSaving}
+                        onMove={moveSession}
+                        onPostpone={(session, postponedSession) =>
+                          toggleSessionPostponed(
+                            sequence,
+                            session,
+                            postponedSession
+                          )
+                        }
+                      />
+                    )}
+                  </div>
+                )}
               </div>
             </li>
           ))}
@@ -258,5 +423,85 @@ export default function StudentProgression() {
         </details>
       )}
     </main>
+  );
+}
+
+function SessionList({ sequence, sessions, isSaving, onMove, onPostpone }) {
+  const active = sessions.filter((item) => !item.is_postponed);
+  const postponed = sessions.filter((item) => item.is_postponed);
+
+  return (
+    <>
+      {active.length === 0 && postponed.length === 0 && (
+        <p className="small text-muted mb-0">Aucune séance.</p>
+      )}
+
+      {active.length > 0 && (
+        <ul className="list-unstyled mb-0">
+          {active.map((session, index) => (
+            <li
+              key={session.id}
+              className="d-flex align-items-center gap-2 border-top py-1"
+            >
+              <input
+                type="checkbox"
+                className="form-check-input mt-0"
+                style={{ accentColor: '#e65100' }}
+                checked={false}
+                disabled={isSaving}
+                onChange={() => onPostpone(session, true)}
+                aria-label={`Mettre ${session.name} en attente`}
+              />
+              <span className="small flex-grow-1">{session.name}</span>
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
+                onClick={() => onMove(sequence.id, index, -1)}
+                disabled={isSaving || index === 0}
+                aria-label={`Monter ${session.name}`}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
+                onClick={() => onMove(sequence.id, index, 1)}
+                disabled={isSaving || index === active.length - 1}
+                aria-label={`Descendre ${session.name}`}
+              >
+                ↓
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {postponed.length > 0 && (
+        <details className="mt-1">
+          <summary className="small text-muted">
+            En attente ({postponed.length})
+          </summary>
+          <ul className="list-unstyled mt-1 mb-0">
+            {postponed.map((session) => (
+              <li
+                key={session.id}
+                className="d-flex align-items-center gap-2 border-top py-1"
+              >
+                <input
+                  type="checkbox"
+                  className="form-check-input mt-0"
+                  style={{ accentColor: '#1565c0' }}
+                  checked={false}
+                  disabled={isSaving}
+                  onChange={() => onPostpone(session, false)}
+                  aria-label={`Remettre ${session.name} dans la progression`}
+                />
+                <span className="small flex-grow-1">{session.name}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
 }

@@ -14,10 +14,14 @@ from apps.accounts.decorators import can_enroll_as_student, is_teacher
 from apps.pedagogy.models import Sequence
 
 from ..enrollment import enroll_student, is_enrolled_in_another_class
-from ..forms import AddStudentForm, ImportStudentsCSVForm
+from ..forms import AddStudentForm, ClassSuggestionForm, ImportStudentsCSVForm
 from ..models import Classe, SessionCompletion
 from ..student_import import read_student_workbook
-from ..utils import get_student_global_score, score_color
+from ..utils import (
+    get_class_suggestable_sessions,
+    get_student_global_score,
+    score_color,
+)
 
 
 @login_required
@@ -241,6 +245,24 @@ def class_results(request, class_id):
     
     # On récupère les élèves triés par ordre alphabétique
     students = classe.students.all().order_by('username')
+
+    form = ClassSuggestionForm(request.POST or None)
+    form.fields["session"].queryset = get_class_suggestable_sessions(
+        classe
+    ).order_by("sequence__name", "order")
+
+    if request.method == "POST":
+        if form.is_valid():
+            suggestion = form.save(commit=False)
+            suggestion.teacher = request.user
+            suggestion.classe = classe
+            suggestion.save()
+            messages.success(
+                request,
+                f"La suggestion a bien été envoyée à {classe.name}.",
+            )
+            return redirect('class_results', class_id=classe.id)
+        messages.error(request, "Choisissez une séance avant d'envoyer.")
     
     # On prépare les données pour le template
     student_data = []
@@ -265,6 +287,7 @@ def class_results(request, class_id):
         'classe': classe,
         'classes': classes,
         'student_data': student_data,
+        'form': form,
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/class_results.html', context)

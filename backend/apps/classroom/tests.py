@@ -481,6 +481,36 @@ class StudentFollowUpTests(RevisetechTestCase):
             ).exists()
         )
 
+    def test_teacher_sends_a_session_suggestion_to_the_whole_class(self):
+        sequence, _, _ = self.make_published_quiz()
+        session = self.make_session(sequence, order=2, is_validated=True)
+        SessionCompletion.objects.create(
+            classe=self.classe, session=session, is_included=True
+        )
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_results", args=[self.classe.id]),
+            {"session": session.id, "message": "Toute la classe."},
+        )
+
+        suggestion = Suggestion.objects.get()
+        self.assertEqual(suggestion.classe, self.classe)
+        self.assertIsNone(suggestion.student)
+        self.assertEqual(suggestion.session, session)
+
+    def test_a_class_suggestion_refuses_a_session_outside_the_class(self):
+        other = self.make_sequence(status="VALIDEE", name="Hors classe")
+        session = self.make_session(other, is_validated=True)
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_results", args=[self.classe.id]),
+            {"session": session.id},
+        )
+
+        self.assertFalse(Suggestion.objects.exists())
+
     def test_the_profile_lists_the_sequence_the_student_postponed(self):
         StudentSequencePlan.objects.create(
             student=self.student,

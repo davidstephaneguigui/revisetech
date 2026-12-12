@@ -250,3 +250,21 @@ def suggestions_visible_to(student):
     return Suggestion.objects.filter(
         Q(student=student) | Q(classe__in=student.student_classes.all())
     )
+
+
+def get_class_suggestable_sessions(classe):
+    """Les séances qu'un enseignant peut suggérer à une classe entière.
+
+    Séquences affectées à la classe et validées, séances validées et retenues
+    pour la classe.
+    """
+    return (
+        Session.objects.filter(
+            sequence__in=classe.sequences.filter(status="VALIDEE"),
+            is_validated=True,
+            completions__classe=classe,
+            completions__is_included=True,
+        )
+        .select_related("sequence")
+        .distinct()
+    )

@@ -89,6 +89,24 @@ class SuggestionForm(forms.ModelForm):
         return cleaned
 
 
+class ClassSuggestionForm(forms.ModelForm):
+    session = SuggestionSessionChoiceField(
+        queryset=Session.objects.none(),
+        label="Séance à suggérer",
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
+    class Meta:
+        model = Suggestion
+        fields = ['session', 'message']
+        widgets = {
+            'message': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Ex: Revois cette séance avant le contrôle.'}),
+        }
+        labels = {
+            'message': 'Message (optionnel)',
+        }
+
+
 class AddSequenceToClassForm(forms.Form):
     sequences = forms.ModelMultipleChoiceField(
         queryset=Sequence.objects.none(), # We'll populate this in the view

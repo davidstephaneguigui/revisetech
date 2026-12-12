@@ -7,6 +7,10 @@
         <h3 class="mb-0 fw-bold text-muted">Résultats de la classe {{ classe.name }}</h3>
         <div class="d-flex flex-wrap gap-2 justify-content-end">
             <a href="{% url 'teacher_results' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Toutes les classes</a>
+            <button type="button" class="btn btn-sm btn-warning rounded-pill px-3"
+                    data-bs-toggle="modal" data-bs-target="#classSuggestionModal">
+                Suggérer une séance
+            </button>            
             {% for item in classes %}
                 <a href="{% url 'class_results' item.id %}" class="btn btn-sm rounded-pill px-3 {% if item.id == classe.id %}btn-primary{% else %}btn-outline-primary{% endif %}"{% if item.id == classe.id %} aria-current="page"{% endif %}>{{ item.name }}</a>
             {% endfor %}
@@ -56,6 +60,38 @@
                         {% endfor %}
                     </tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="classSuggestionModal" tabindex="-1"
+         aria-labelledby="classSuggestionModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: 16px;">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="modal-header border-0">
+                        <h5 class="modal-title fw-bold" id="classSuggestionModalLabel">
+                            Suggérer une séance à {{ classe.name }}
+                        </h5>
+                        <button type="button" class="btn-close"
+                                data-bs-dismiss="modal" aria-label="Fermer"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="{{ form.session.id_for_label }}" class="form-label">{{ form.session.label }}</label>
+                            {{ form.session }}
+                        </div>
+                        <div class="mb-3">
+                            <label for="{{ form.message.id_for_label }}" class="form-label">{{ form.message.label }}</label>
+                            {{ form.message }}
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0">
+                        <button type="button" class="btn btn-outline-secondary rounded-pill"
+                                data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" class="btn btn-warning rounded-pill px-4">Envoyer</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

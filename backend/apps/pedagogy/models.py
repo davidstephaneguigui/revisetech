@@ -1,7 +1,9 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
 from django.db import models
 
+ALLOWED_ATTACHMENT_EXTENSIONS = ["pdf", "zip", "scorm", "h5p", "png", "jpg", "jpeg"]
 
 class SequenceStatus(models.TextChoices):
     """Les quatre états du cycle de vie d'une séquence."""
@@ -208,7 +210,21 @@ class Activity(models.Model):
     
     content = models.TextField(blank=True, null=True, verbose_name="Contenu textuel (Cours, consignes)")
     external_url = models.URLField(blank=True, null=True, verbose_name="Lien externe (Vidéo, simulateur...)")
-    file_upload = models.FileField(upload_to='activities/', blank=True, null=True, verbose_name="Fichier joint (SCORM, H5P, PDF...)")
+    file_upload = models.FileField(
+        upload_to='activities/',
+        blank=True,
+        null=True,
+        verbose_name="Fichier joint (SCORM, H5P, PDF...)",
+        validators=[
+            FileExtensionValidator(
+                ALLOWED_ATTACHMENT_EXTENSIONS,
+                message=(
+                    "Ce type de fichier n'est pas accepté. "
+                    "Formats autorisés : PDF, ZIP, SCORM, H5P, PNG ou JPEG."
+                ),
+            )
+        ],
+    )
 
     is_local = models.BooleanField(default=False, verbose_name="Activité locale", help_text="Si coché, cette activité n'apparaît que pour la classe spécifiée.")
     creator = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='created_activities', verbose_name="Créateur (si local)")

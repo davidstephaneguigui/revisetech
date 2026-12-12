@@ -1,13 +1,13 @@
 """Atelier du concepteur : séquences, séances, quiz, propositions d'activités."""
 
 import tempfile
-from unittest import expectedFailure
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.authoring.forms import ActivityForm
 from apps.authoring.models import ActivityProposal
 from apps.authoring.prompts import PROMPTS, prompt_text
 from apps.classroom.models import ActivitySelection
@@ -213,7 +213,6 @@ class ActivityAndQuizTests(RevisetechTestCase):
         self.client.post(reverse("delete_question", args=[quiz.questions.first().id]))
         self.assertEqual(quiz.questions.count(), 1)
 
-    @expectedFailure
     def test_html_file_upload_is_refused(self):
         """Rapport 2.6 : le type des fichiers envoyés n'est pas contrôlé."""
         page = SimpleUploadedFile(
@@ -224,6 +223,19 @@ class ActivityAndQuizTests(RevisetechTestCase):
             {"title": "Fichier piégé", "activity_type": "COURSE", "file_upload": page},
         )
         self.assertFalse(Activity.objects.filter(title="Fichier piégé").exists())
+
+    def test_a_pdf_file_is_accepted(self):
+        """Un fichier de la liste fermée passe la validation."""
+        form = ActivityForm(
+            data={"title": "Cours en PDF", "activity_type": "COURSE"},
+            files={
+                "file_upload": SimpleUploadedFile(
+                    "cours.pdf", b"%PDF-1.4", content_type="application/pdf"
+                )
+            },
+        )
+
+        self.assertTrue(form.is_valid())
 
     def test_editing_a_published_activity_flags_the_sequence_for_review(self):
         """Rapport 3.9 : un contenu publié se modifie sans nouvelle relecture."""

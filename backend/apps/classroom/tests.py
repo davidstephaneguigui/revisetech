@@ -566,6 +566,21 @@ class StudentFollowUpTests(RevisetechTestCase):
 
         self.assertFalse(Suggestion.objects.exists())
 
+    def test_the_results_page_shows_a_score_for_each_sequence(self):
+        sequence, _, quiz = self.make_published_quiz()
+        Result.objects.create(
+            student=self.student, activity=quiz, score=5, max_score=10
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(
+            reverse("class_results", args=[self.classe.id])
+        )
+
+        self.assertContains(response, "accordion")
+        self.assertContains(response, sequence.name)
+        self.assertContains(response, "10,0/20")
+
     def test_the_profile_lists_the_sequence_the_student_postponed(self):
         StudentSequencePlan.objects.create(
             student=self.student,

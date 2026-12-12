@@ -252,6 +252,44 @@ def suggestions_visible_to(student):
     )
 
 
+def get_class_sequence_scores(classe, sequences):
+    """Score sur 20 par élève et par séquence pour une classe.
+
+    Retourne un dictionnaire {student_id: {sequence_id: score}}, sans entrée
+    pour les élèves qui n'ont aucun résultat.
+    """
+    sequence_ids = [sequence.id for sequence in sequences]
+    rows = (
+        Result.objects.filter(
+            student__student_classes=classe,
+            activity__sessions__sequence_id__in=sequence_ids,
+        )
+        .values(
+            "student_id",
+            "activity__sessions__sequence_id",
+            "id",
+            "score",
+            "max_score",
+        )
+        .distinct()
+    )
+
+    totals = {}
+    for row in rows:
+        key = (row["student_id"], row["activity__sessions__sequence_id"])
+        obtained, total = totals.get(key, (0, 0))
+        totals[key] = (obtained + row["score"], total + row["max_score"])
+
+    scores = {}
+    for (student_id, sequence_id), (obtained, total) in totals.items():
+        if total <= 0:
+            continue
+        scores.setdefault(student_id, {})[sequence_id] = round(
+            (obtained / total) * 20, 1
+        )
+    return scores
+
+
 def get_class_suggestable_sessions(classe):
     """Les séances qu'un enseignant peut suggérer à une classe entière.
 

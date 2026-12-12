@@ -18,6 +18,7 @@ from ..forms import AddStudentForm, ClassSuggestionForm, ImportStudentsCSVForm
 from ..models import Classe, SessionCompletion, Suggestion
 from ..student_import import read_student_workbook
 from ..utils import (
+    get_class_sequence_scores,
     get_class_suggestable_sessions,
     get_student_global_score,
     score_color,
@@ -269,14 +270,33 @@ def class_results(request, class_id):
     # On récupère les élèves triés par ordre alphabétique
     students = classe.students.all().order_by('username')
 
+    assigned_sequences = list(
+        classe.sequences.select_related("chapter").order_by(
+            "chapter__name", "chapter_id", "name", "id"
+        )
+    )
+    sequence_scores = get_class_sequence_scores(classe, assigned_sequences)
+
     # On prépare les données pour le template
     student_data = []
     for student in students:
         score, color = get_student_global_score(student)
+        per_sequence = sequence_scores.get(student.id, {})
         student_data.append({
             'student': student,
             'score': score,
-            'color': color
+            'color': color,
+            'sequence_scores': [
+                {
+                    'sequence': sequence,
+                    'score': per_sequence.get(sequence.id),
+                    'color': (
+                        score_color(per_sequence[sequence.id])
+                        if sequence.id in per_sequence else None
+                    ),
+                }
+                for sequence in assigned_sequences
+            ],
         })
 
     form = ClassSuggestionForm(request.POST or None)

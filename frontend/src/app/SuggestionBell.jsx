@@ -156,7 +156,20 @@ export default function SuggestionBell() {
                       <span className="small text-muted">
                         {new Date(suggestion.created_at).toLocaleDateString('fr-FR')}
                       </span>
-                      {suggestion.sequence_id
+                      {suggestion.target === 'session' ? (
+                        <Link
+                          to={`/classeur/sequence/${suggestion.sequence_id}?session=${suggestion.session_id}`}
+                          className={`btn btn-sm ${
+                            suggestion.is_read ? 'btn-secondary' : 'btn-primary'
+                          }`}
+                          onClick={() => {
+                            markRead(suggestion);
+                            setIsOpen(false);
+                          }}
+                        >
+                          Ouvrir la séance
+                        </Link>
+                      ) : suggestion.sequence_id
                         && ['QUIZ', 'EXERCISE'].includes(suggestion.activity_type) ? (
                           <Link
                             to={`/classeur/sequence/${suggestion.sequence_id}/activite/${suggestion.activity_id}`}

@@ -32,6 +32,7 @@ export default function SequenceDetail() {
   const { sequenceId } = useParams();
   const [searchParams] = useSearchParams();
   const isCours = searchParams.get('tab') !== 'exercices';
+  const highlightedSessionId = Number(searchParams.get('session')) || null;
   const section = isCours ? 'cours' : 'exercices';
   const tab = isCours ? '' : '?tab=exercices';
 
@@ -73,6 +74,17 @@ export default function SequenceDetail() {
 
     return () => controller.abort();
   }, [sequenceId, section]);
+
+  useEffect(() => {
+    if (!highlightedSessionId || !sessions) {
+      return;
+    }
+    document
+      .querySelector(`[data-session-id="${highlightedSessionId}"]`)
+      ?.scrollIntoView({ block: 'center' });
+  }, [highlightedSessionId, sessions]);
+    
+
 
   const refresh = async () => {
     try {
@@ -279,6 +291,7 @@ export default function SequenceDetail() {
               {activeSessions.map((session) => {
                 const sessionActivities =
                   activitiesBySession.get(session.id) ?? [];
+                const isHighlighted = session.id === highlightedSessionId;
 
                 return (
                   <li
@@ -288,8 +301,11 @@ export default function SequenceDetail() {
                     className="card shadow-sm border-0 rounded-3 mb-2"
                     style={{
                       cursor: isSaving ? 'default' : 'grab',
-                      outline:
-                        activeId === session.id ? '2px solid #6c757d' : 'none',
+                      outline: activeId === session.id
+                        ? '2px solid #6c757d'
+                        : isHighlighted
+                          ? '2px solid #6a1b9a'
+                          : 'none',
                       touchAction: 'pan-y',
                       userSelect: 'none',
                     }}

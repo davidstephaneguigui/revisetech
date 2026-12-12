@@ -16,6 +16,7 @@ from apps.classroom.models import (
     Suggestion,
     SuggestionRead,
 )
+from apps.learning.models import Result
 from apps.pedagogy.models import (
     Activity,
     Chapter,
@@ -41,6 +42,16 @@ class StudentVisibilityTests(RevisetechTestCase):
     def test_published_activity_is_visible(self):
         response = self.client.get(reverse("activity_detail", args=[self.quiz.id]))
         self.assertEqual(response.status_code, 200)
+
+    def test_posting_to_the_activity_page_creates_no_result(self):
+        """Rapport 3.2 : l'ancienne page ne doit plus enregistrer de résultat."""
+        self.client.post(reverse("activity_detail", args=[self.quiz.id]), {})
+
+        self.assertFalse(
+            Result.objects.filter(
+                student=self.student, activity=self.quiz
+            ).exists()
+        )
 
     def test_unpublished_activity_is_hidden(self):
         response = self.client.get(reverse("activity_detail", args=[self.draft_quiz.id]))

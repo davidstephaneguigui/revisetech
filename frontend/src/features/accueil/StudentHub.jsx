@@ -98,7 +98,9 @@ export default function StudentHub() {
                   className="fw-normal mb-0 px-2"
                   style={{
                     fontSize: 'clamp(0.95rem, 1.6vw, 1.05rem)',
-                    lineHeight: '1.1'
+                    lineHeight: '1.1',
+                    maxWidth: '100%',
+                    overflowWrap: 'break-word'
                   }}
                 >
                   {card.title}

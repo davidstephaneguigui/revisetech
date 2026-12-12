@@ -8,11 +8,11 @@
         <h4 class="text-muted mb-4">Espace {{ role }}</h4>
     </div>
 
-    <div class="row justify-content-center g-4">
+    <div class="space-grid">
 
         {% if role == 'Concepteur' %}
             <!-- Atelier de conception -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'designer_dashboard' %}" class="d-block h-100 text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2" aria-hidden="true">📚</div>
@@ -24,7 +24,7 @@
             </div>
 
             <!-- Banque des activités -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'activity_bank' %}" class="d-block h-100 text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2" aria-hidden="true">🧩</div>
@@ -36,7 +36,7 @@
             </div>
 
             <!-- Séquences validées -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'designer_validated' %}" class="d-block h-100 text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2" aria-hidden="true">✅</div>
@@ -48,7 +48,7 @@
             </div>
 
             <!-- Suivi des apprentissages -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'apprenticeship_stats' %}" class="d-block h-100 text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4 px-2" style="border-radius: 16px;">
                         <div class="fs-1 mb-2" aria-hidden="true">📊</div>
@@ -61,7 +61,7 @@
 
         {% elif role == 'Régulateur' %}
             <!-- Intentions (à valider) -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'regulator_dashboard' %}?section=intentions" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">📝</div>
@@ -73,7 +73,7 @@
             </div>
 
             <!-- Contenus (à valider) -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'regulator_dashboard' %}?section=contents" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">📖</div>
@@ -85,7 +85,7 @@
             </div>
 
             <!-- Projets / À publier -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'regulator_dashboard' %}?section=published" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">🚀</div>
@@ -97,7 +97,7 @@
             </div>
 
             <!-- Suivi des apprentissages -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'apprenticeship_stats' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">📊</div>
@@ -111,7 +111,7 @@
 
         {% elif role == 'Enseignant' %}
             <!-- Mes Classes -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'teacher_classes' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">🏫</div>
@@ -127,7 +127,7 @@
             </div>
 
             <!-- Mes Élèves (Annuaire global) -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'student_directory' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">🎒</div>
@@ -143,7 +143,7 @@
             </div>
             
             <!-- Mes préparations -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'teacher_contents' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">📋</div>
@@ -155,7 +155,7 @@
             </div>
 
             <!-- Résultats -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'teacher_results' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">📊</div>
@@ -172,7 +172,7 @@
 
         {% elif role == 'Élève' %}
             <!-- Mes cours (ou Mon Espace) -->
-            <div class="col-12 col-md-6 col-lg-4">
+            <div>
                 <a href="{% url 'student_home' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">🎒</div>
@@ -184,7 +184,7 @@
             </div>
         {% else %}
             <!-- Administrateur ou autres -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="/admin/" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">⚙️</div>

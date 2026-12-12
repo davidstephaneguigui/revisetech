@@ -218,3 +218,21 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
     .hub-page { max-width: none; }
     .hub-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+
+
+/* Grilles des espaces de l'atelier : 2 colonnes en portrait, 4 en paysage. */
+.space-grid {
+    display: grid;
+    gap: 1.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.space-grid > div:only-child {
+    grid-column: 1 / -1;
+    max-width: 32rem;
+    margin-inline: auto;
+}
+
+@media (orientation: landscape) {
+    .space-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

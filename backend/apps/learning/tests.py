@@ -12,7 +12,7 @@ from ai_services.services import (
     score_written_answer,
 )
 from apps.classroom.models import ActivitySelection, SessionCompletion, Suggestion
-from apps.learning.models import Badge, Result, StudentSequencePlan
+from apps.learning.models import Badge, Result, StudentSequencePlan, StudentSessionPlan
 from apps.learning.preview import (
     clear_preview,
     is_catalogue,
@@ -607,7 +607,17 @@ class CatalogueViewTests(RevisetechTestCase):
         self.open_catalogue()
         response = self.client.get(reverse("api_get_quiz", args=[quiz.id]))
         self.assertEqual(response.status_code, 403)
-        
+
+    def test_the_catalogue_cannot_submit_a_quiz(self):
+        _, _, quiz = self.make_published_quiz()
+        self.open_catalogue()
+        response = self.client.post(
+            reverse("api_submit_quiz", args=[quiz.id]),
+            data=json.dumps({"answers": {}}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Result.objects.exists())
 
 class PreviewViewTests(RevisetechTestCase):
     def test_a_teacher_gets_the_picker_instead_of_a_redirect(self):
@@ -658,6 +668,48 @@ class PreviewViewTests(RevisetechTestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Result.objects.filter(student=self.student).exists())
+
+    def test_a_preview_cannot_reorder_the_programme(self):
+        sequence, _, _ = self.make_published_quiz()
+        self.login(self.teacher)
+        self.client.post(reverse("preview_start", args=[self.student.id]))
+        response = self.client.post(
+            reverse("api_reorder_progression"),
+            data=json.dumps({"sequences": [sequence.id]}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(StudentSequencePlan.objects.exists())
+
+    def test_a_preview_cannot_postpone_a_sequence(self):
+        sequence, _, _ = self.make_published_quiz()
+        self.login(self.teacher)
+        self.client.post(reverse("preview_start", args=[self.student.id]))
+        response = self.client.post(
+            reverse("api_postpone_sequence", args=[sequence.id]),
+            data=json.dumps({"postponed": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(StudentSequencePlan.objects.exists())
+
+    def test_a_preview_cannot_touch_the_session_order(self):
+        sequence, session, _ = self.make_published_quiz()
+        self.login(self.teacher)
+        self.client.post(reverse("preview_start", args=[self.student.id]))
+        reorder = self.client.post(
+            reverse("api_reorder_sequence_sessions", args=[sequence.id]),
+            data=json.dumps({"sessions": [session.id]}),
+            content_type="application/json",
+        )
+        postpone = self.client.post(
+            reverse("api_postpone_session", args=[session.id]),
+            data=json.dumps({"postponed": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(reorder.status_code, 403)
+        self.assertEqual(postpone.status_code, 403)
+        self.assertFalse(StudentSessionPlan.objects.exists())
 
 
 class ChallengeApiTests(RevisetechTestCase):

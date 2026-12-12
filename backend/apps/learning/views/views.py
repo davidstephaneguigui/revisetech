@@ -35,6 +35,7 @@ from apps.learning.preview import (
     clear_preview,
     is_catalogue,
     is_preview,
+    is_read_only,
     previewed_student,
     resolve_subject,
     set_catalogue,
@@ -231,9 +232,9 @@ def api_student_sequence_sessions(request, sequence_id):
 @permission_classes([IsAuthenticated])
 def api_reorder_sequence_sessions(request, sequence_id):
     """Assign the student's order to every session of one sequence."""
-    if is_catalogue(request):
+    if is_read_only(request):
         return Response(
-            {"error": "Le programme du catalogue est en lecture seule."},
+            {"error": "L'aperçu est en lecture seule."},
             status=403,
         )
 
@@ -275,9 +276,9 @@ def api_reorder_sequence_sessions(request, sequence_id):
 @permission_classes([IsAuthenticated])
 def api_postpone_session(request, session_id):
     """Put a session in its sequence's waiting list, or bring it back."""
-    if is_catalogue(request):
+    if is_read_only(request):
         return Response(
-            {"error": "Le programme du catalogue est en lecture seule."},
+            {"error": "L'aperçu est en lecture seule."},
             status=403,
         )
 
@@ -681,9 +682,9 @@ def api_student_progression(request):
 @permission_classes([IsAuthenticated])
 def api_reorder_progression(request):
     """Assign the student's order to the whole programme they send."""
-    if is_catalogue(request):
+    if is_read_only(request):
         return Response(
-            {"error": "Le programme du catalogue est en lecture seule."},
+            {"error": "L'aperçu est en lecture seule."},
             status=403,
         )
 
@@ -722,9 +723,9 @@ def api_reorder_progression(request):
 @permission_classes([IsAuthenticated])
 def api_postpone_sequence(request, sequence_id):
     """Put a programme sequence in the waiting list, or bring it back."""
-    if is_catalogue(request):
+    if is_read_only(request):
         return Response(
-            {"error": "Le programme du catalogue est en lecture seule."},
+            {"error": "L'aperçu est en lecture seule."},
             status=403,
         )
 
@@ -821,7 +822,7 @@ def api_student_score(request):
 @require_POST
 @login_required
 def api_submit_quiz(request, activity_id):
-    if previewed_student(request) is not None:
+    if is_read_only(request):
         return JsonResponse(
             {
                 "status": "error",

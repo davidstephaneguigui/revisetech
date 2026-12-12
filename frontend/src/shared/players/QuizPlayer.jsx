@@ -82,7 +82,7 @@ export default function QuizPlayer({
         setResult({ score: data.score, max_score: data.max_score });
         setIsFinished(true);
       } else {
-        alert("Une erreur est survenue lors de l'envoi du quiz.");
+        alert(data.message || "Une erreur est survenue lors de l'envoi du quiz.");
       }
     } catch (error) {
       console.error("Erreur réseau", error);

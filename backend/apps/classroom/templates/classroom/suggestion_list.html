@@ -27,7 +27,7 @@
                         <div class="text-muted small">{{ suggestion.created_at|date:"d/m/Y" }}</div>
                     </div>
                     
-                    <h5 class="fw-bold mb-2">{{ suggestion.activity.title }}</h5>
+                    <h5 class="fw-bold mb-2">{{ suggestion.target_title }}</h5>
                     
                     {% if suggestion.message %}
                         <div class="p-3 bg-light rounded mb-3" style="font-style: italic;">
@@ -36,7 +36,11 @@
                     {% endif %}
 
                     <div class="text-end">
-                        <a href="{% url 'activity_detail' suggestion.activity.id %}" class="btn btn-primary btn-sm rounded-pill px-4">Aller à l'activité</a>
+                        {% if suggestion.activity_id %}
+                            <a href="{% url 'activity_detail' suggestion.activity.id %}" class="btn btn-primary btn-sm rounded-pill px-4">Aller à l'activité</a>
+                        {% else %}
+                            <a href="/eleve/classeur/sequence/{{ suggestion.session.sequence_id }}/?session={{ suggestion.session_id }}" class="btn btn-primary btn-sm rounded-pill px-4">Ouvrir la séance</a>
+                        {% endif %}
                     </div>
                 </div>
             {% empty %}

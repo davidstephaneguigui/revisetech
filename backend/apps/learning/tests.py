@@ -1209,6 +1209,41 @@ class SuggestionApiTests(RevisetechTestCase):
         self.assertEqual(payload[0]["sequence_id"], sequence.id)
         self.assertEqual(payload[0]["sequence_name"], sequence.name)
 
+    def test_a_session_suggestion_points_at_its_sequence(self):
+        sequence, session, _ = self.make_published_quiz()
+        Suggestion.objects.create(
+            teacher=self.teacher, student=self.student, session=session
+        )
+        self.login(self.student)
+
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["target"], "session")
+        self.assertEqual(payload[0]["session_id"], session.id)
+        self.assertEqual(
+            payload[0]["activity_title"],
+            f"Séance {session.order} : {session.name}",
+        )
+        self.assertEqual(payload[0]["sequence_id"], sequence.id)
+
+    def test_a_session_suggestion_on_a_postponed_sequence_stays_hidden(self):
+        sequence, session, _ = self.make_published_quiz()
+        StudentSequencePlan.objects.create(
+            student=self.student,
+            sequence=sequence,
+            position=1,
+            is_postponed=True,
+        )
+        Suggestion.objects.create(
+            teacher=self.teacher, student=self.student, session=session
+        )
+        self.login(self.student)
+
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+
+        self.assertEqual(payload, [])
+
     def test_the_suggestion_skips_a_session_where_the_activity_is_not_validated(self):
         other = self.make_sequence(status="VALIDEE", name="Séquence incomplète")
         self.classe.sequences.add(other)

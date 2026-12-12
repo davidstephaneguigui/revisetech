@@ -3,7 +3,7 @@ import json
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import F
+from django.db.models import F, Q
 from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -23,6 +23,7 @@ from apps.classroom.utils import (
     get_sequences_available_to_student,
     get_suggestable_activities,
     get_suggestable_sequences,
+    get_suggestable_sessions,
     student_sequence_activities,
 )
 from apps.learning.catalogue import (
@@ -333,18 +334,44 @@ def api_student_suggestions(request):
         get_suggestable_sequences(subject).values_list("pk", flat=True)
     )
     suggestions = (
-        Suggestion.objects.filter(
-            student=subject,
-            activity_id__in=get_suggestable_activities(subject).values_list(
+        Suggestion.objects.filter(student=subject)
+        .filter(
+            Q(activity_id__in=get_suggestable_activities(subject).values_list(
                 "pk", flat=True
-            ),
+            ))
+            | Q(session_id__in=get_suggestable_sessions(subject).values_list(
+                "pk", flat=True
+            ))
         )
-        .select_related("teacher", "activity")
+        .select_related("teacher", "activity", "session__sequence")
         .order_by("-created_at", "-pk")
     )
 
     payload = []
     for suggestion in suggestions:
+        teacher_name = (
+            suggestion.teacher.get_full_name() or suggestion.teacher.username
+        )
+        if suggestion.session_id:
+            session = suggestion.session
+            payload.append({
+                "id": suggestion.pk,
+                "target": "session",
+                "activity_id": None,
+                "activity_title": f"Séance {session.order} : {session.name}",
+                "activity_type": None,
+                "session_id": session.pk,
+                "session_name": session.name,
+                "session_order": session.order,
+                "sequence_id": session.sequence_id,
+                "sequence_name": session.sequence.name,
+                "teacher_name": teacher_name,
+                "message": suggestion.message or "",
+                "created_at": suggestion.created_at.isoformat(),
+                "is_read": suggestion.is_read,
+            })
+            continue
+
         session = (
             suggestion.activity.sessions.select_related("sequence")
             .filter(
@@ -360,14 +387,16 @@ def api_student_suggestions(request):
         )
         payload.append({
             "id": suggestion.pk,
+            "target": "activity",
             "activity_id": suggestion.activity_id,
             "activity_title": suggestion.activity.title,
             "activity_type": suggestion.activity.activity_type,
+            "session_id": None,
+            "session_name": "",
+            "session_order": None,
             "sequence_id": session.sequence_id if session else None,
             "sequence_name": session.sequence.name if session else None,
-            "teacher_name": (
-                suggestion.teacher.get_full_name() or suggestion.teacher.username
-            ),
+            "teacher_name": teacher_name,
             "message": suggestion.message or "",
             "created_at": suggestion.created_at.isoformat(),
             "is_read": suggestion.is_read,

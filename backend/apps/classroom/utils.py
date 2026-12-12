@@ -2,7 +2,7 @@ from django.db.models import Exists, OuterRef, Q
 
 from apps.classroom.models import ActivitySelection, SessionCompletion
 from apps.learning.models import Result, StudentSequencePlan
-from apps.pedagogy.models import Activity, Sequence, SessionActivity
+from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
 
 
 def score_color(score_20):
@@ -225,3 +225,21 @@ def get_suggestable_activities(student):
             )
         )
     return Activity.objects.filter(pk__in=activity_ids)
+
+
+def get_suggestable_sessions(student):
+    """Les séances qu'un enseignant peut suggérer à cet élève.
+
+    Celles des séquences suggérables, validées et retenues pour une classe
+    de l'élève.
+    """
+    return (
+        Session.objects.filter(
+            sequence__in=get_suggestable_sequences(student),
+            is_validated=True,
+            completions__classe__in=student.student_classes.all(),
+            completions__is_included=True,
+        )
+        .select_related("sequence")
+        .distinct()
+    )

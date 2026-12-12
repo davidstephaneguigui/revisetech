@@ -30,4 +30,9 @@ def mark_suggestion_read(request, suggestion_id):
     suggestion = get_object_or_404(Suggestion, id=suggestion_id, student=request.user)
     suggestion.is_read = True
     suggestion.save()
+    if suggestion.session_id:
+        return redirect(
+            f"/eleve/classeur/sequence/{suggestion.session.sequence_id}/"
+            f"?session={suggestion.session_id}"
+        )
     return redirect('activity_detail', activity_id=suggestion.activity.id)

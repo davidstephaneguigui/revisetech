@@ -79,7 +79,8 @@ class ActivitySelection(models.Model):
 class Suggestion(models.Model):
     teacher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_suggestions", verbose_name="Enseignant")
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="received_suggestions", verbose_name="Élève")
-    activity = models.ForeignKey(Activity, on_delete=models.CASCADE, verbose_name="Activité suggérée")
+    activity = models.ForeignKey(Activity, on_delete=models.CASCADE, null=True, blank=True, verbose_name="Activité suggérée")
+    session = models.ForeignKey('pedagogy.Session', on_delete=models.CASCADE, null=True, blank=True, verbose_name="Séance suggérée")
     message = models.TextField(blank=True, null=True, verbose_name="Message personnalisé")
     is_read = models.BooleanField(default=False, verbose_name="Lu par l'élève")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Date de création")
@@ -87,8 +88,25 @@ class Suggestion(models.Model):
     class Meta:
         verbose_name = "Suggestion"
         verbose_name_plural = "Suggestions"
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(activity__isnull=False, session__isnull=True)
+                    | models.Q(activity__isnull=True, session__isnull=False)
+                ),
+                name="suggestion_single_target",
+                violation_error_message="Une suggestion vise une activité ou une séance, pas les deux.",
+            )
+        ]
 
     def __str__(self):
-        return f"Suggestion pour {self.student.username} - {self.activity.title}"
+        return f"Suggestion pour {self.student.username} - {self.target_title}"
+
+    @property
+    def target_title(self):
+        """Titre de la cible : l'activité, ou la séance numérotée."""
+        if self.activity_id:
+            return self.activity.title
+        return f"Séance {self.session.order} : {self.session.name}"
 
     

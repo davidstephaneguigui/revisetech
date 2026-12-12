@@ -929,7 +929,7 @@ def api_submit_quiz(request, activity_id):
         
         activity = get_object_or_404(Activity, id=activity_id)
 
-        if not can_view_unpublished(request.user) and not can_student_access_activity(request.user, activity):
+        if not can_student_access_activity(request.user, activity):
             return JsonResponse(
                 {"status": "error", "message": "Vous n’avez pas accès à ce quiz."},
                 status=403,

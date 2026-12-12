@@ -246,6 +246,21 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
         self.submit(quiz, self.answers(quiz))
         self.assertEqual(Result.objects.count(), 0)
 
+    def test_the_author_cannot_submit_a_draft_quiz(self):
+        """Rapport 3.5 : un quiz en brouillon ne s'écrit pas au nom de son auteur."""
+        draft = self.make_sequence(status="EN_COURS")
+        quiz = self.make_quiz(self.make_session(draft))
+
+        self.login(self.designer)
+        response = self.client.post(
+            reverse("api_submit_quiz", args=[quiz.id]),
+            data=json.dumps({"answers": {}}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Result.objects.filter(student=self.designer).exists())
+
     def test_error_response_does_not_leak_python_messages(self):
         """Rapport 2.3 : le message d'exception brut est renvoyé au navigateur."""
         _, _, quiz = self.make_published_quiz()

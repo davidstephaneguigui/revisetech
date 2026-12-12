@@ -132,8 +132,10 @@ export default function SuggestionBell() {
                 {suggestions.map((suggestion) => (
                   <li
                     key={suggestion.id}
-                    className={`border-top py-2 ${
-                      suggestion.is_read ? 'text-muted' : ''
+                    className={`border-top py-2 px-2 ${
+                      suggestion.is_read
+                        ? 'text-muted bg-secondary-subtle rounded'
+                        : ''
                     }`}
                   >
                     <div className="fw-semibold small">
@@ -158,7 +160,9 @@ export default function SuggestionBell() {
                         && ['QUIZ', 'EXERCISE'].includes(suggestion.activity_type) ? (
                           <Link
                             to={`/classeur/sequence/${suggestion.sequence_id}/activite/${suggestion.activity_id}`}
-                            className="btn btn-primary btn-sm"
+                            className={`btn btn-sm ${
+                              suggestion.is_read ? 'btn-secondary' : 'btn-primary'
+                            }`}
                             onClick={() => {
                               markRead(suggestion);
                               setIsOpen(false);
@@ -169,7 +173,11 @@ export default function SuggestionBell() {
                         ) : (
                           <a
                             href={`/activite/${suggestion.activity_id}/`}
-                            className="btn btn-outline-primary btn-sm"
+                            className={`btn btn-sm ${
+                              suggestion.is_read
+                                ? 'btn-outline-secondary'
+                                : 'btn-outline-primary'
+                            }`}
                             onClick={() => markRead(suggestion)}
                           >
                             Ouvrir l&apos;activité

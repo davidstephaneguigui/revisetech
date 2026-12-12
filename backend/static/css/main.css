@@ -15,7 +15,9 @@ body {
 .card {
     border-radius: 12px;
     border: none;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    box-shadow:
+        0 0 0 1px #ced4da,
+        0 4px 6px rgba(0, 0, 0, 0.08) !important;
 }
 
 /* Dashboard Layout (Sidebar) */
@@ -235,4 +237,37 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
 
 @media (orientation: landscape) {
     .space-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Contraste des contrôles secondaires : pastilles et boutons. */
+.nav-pills .nav-link {
+    color: #5e167d;
+}
+
+.nav-pills .nav-link:hover,
+.nav-pills .nav-link:focus {
+    color: #4a148c;
+    background-color: rgba(106, 27, 154, 0.1);
+}
+
+.nav-pills .nav-link.active,
+.nav-pills .show > .nav-link {
+    background-color: #6a1b9a;
+    color: #ffffff;
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: #495057;
+    --bs-btn-border-color: #495057;
+    --bs-btn-hover-bg: #495057;
+    --bs-btn-hover-border-color: #495057;
+    --bs-btn-active-bg: #343a40;
+    --bs-btn-active-border-color: #343a40;
+}
+
+.btn-outline-primary {
+    --bs-btn-color: #0a58ca;
+    --bs-btn-border-color: #0a58ca;
+    --bs-btn-hover-bg: #0a58ca;
+    --bs-btn-hover-border-color: #0a58ca;
 }

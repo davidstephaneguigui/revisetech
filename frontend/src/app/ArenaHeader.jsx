@@ -55,7 +55,7 @@ export default function ArenaHeader({ student = {} }) {
   return (
     <header
       className="bg-white shadow-sm position-relative z-3 mb-3"
-      style={{ marginTop: '0.75rem', marginInline: '-1.5rem' }}
+      style={{ marginTop: '0.75rem' }}
     >
       <div
         className="d-flex justify-content-between align-items-center"

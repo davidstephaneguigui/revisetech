@@ -55,7 +55,7 @@ export default function StudentHub() {
   const lastSequenceTitle = userData.lastSequenceTitle?.trim();
 
   return (
-    <main className="py-3 py-md-4" style={{ maxWidth: '540px', margin: '0 auto' }}>
+    <main className="hub-page px-3 py-3 py-md-4">
       <header className="text-center mb-4">
         <h1 className="h4 fw-bold mb-2">Bonjour {userData.firstName} !</h1>
         <p className="text-muted mb-0 mx-auto" style={{ maxWidth: '36ch', fontSize: '0.95rem' }}>
@@ -67,12 +67,9 @@ export default function StudentHub() {
         </p>
       </header>
 
-      <div
-        className="row g-2 g-md-3 justify-content-center"
-        style={{ marginInline: '-1rem' }}
-      >
+      <div className="hub-grid">
         {cards.map((card, index) => (
-          <div className="col-6" key={index}>
+          <div key={index}>
             <Link 
               to={card.url} 
               className="text-decoration-none"

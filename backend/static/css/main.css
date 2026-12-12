@@ -184,3 +184,33 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
     display: inline-block;
     transform: rotate(-90deg);
 }
+
+/* Arène élève : pleine largeur sous md, le gabarit réserve 24 px de chaque côté. */
+@media (max-width: 767.98px) {
+    #arena-root { margin-inline: -1.5rem; }
+}
+
+/* Hub élève : 2 colonnes en portrait, 3 en paysage, 6 sur ordinateur. */
+.hub-page {
+    max-width: 540px;
+    margin-inline: auto;
+}
+
+.hub-grid {
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (orientation: landscape) {
+    .hub-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (pointer: coarse) and (min-width: 576px) {
+    .hub-page { max-width: 720px; }
+}
+
+@media (pointer: fine) and (min-width: 992px) {
+    .hub-page { max-width: 1080px; }
+    .hub-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}

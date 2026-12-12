@@ -577,6 +577,22 @@ class StudentFollowUpTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Suggestion.objects.exists())
 
+    def test_the_profile_hides_an_activity_of_a_postponed_sequence(self):
+        StudentSequencePlan.objects.create(
+            student=self.student,
+            sequence=self.sequence,
+            position=1,
+            is_postponed=True,
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertNotIn(
+            self.quiz,
+            response.context["form"].fields["activity"].queryset,
+        )
+
     def test_the_results_page_refuses_an_activity_the_student_cannot_open(self):
         ActivitySelection.objects.filter(activity=self.quiz).update(is_used=False)
         self.login(self.teacher)

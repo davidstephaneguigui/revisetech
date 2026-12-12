@@ -12,7 +12,7 @@ from ai_services.services import (
     score_written_answer,
 )
 from apps.classroom.models import ActivitySelection, SessionCompletion, Suggestion
-from apps.learning.models import Badge, Result
+from apps.learning.models import Badge, Result, StudentSequencePlan
 from apps.learning.preview import (
     clear_preview,
     is_catalogue,
@@ -578,6 +578,8 @@ class CatalogueViewTests(RevisetechTestCase):
         self.assertIn(quiz.title, titles)
         self.assertNotIn("Exercice local", titles)
 
+
+
     def test_the_catalogue_progression_is_empty(self):
         self.make_published_quiz()
         self.open_catalogue()
@@ -1111,6 +1113,66 @@ class SuggestionApiTests(RevisetechTestCase):
         payload = self.client.get(reverse("api_student_suggestions")).json()
 
         self.assertEqual(payload, [])
+
+    def test_a_suggestion_on_a_postponed_sequence_stays_hidden(self):
+        sequence, _, quiz = self.make_published_quiz()
+        StudentSequencePlan.objects.create(
+            student=self.student,
+            sequence=sequence,
+            position=1,
+            is_postponed=True,
+        )
+        self.make_suggestion(quiz, self.student)
+        self.login(self.student)
+
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+
+        self.assertEqual(payload, [])
+
+    def test_a_suggestion_on_a_sequence_under_review_stays_hidden(self):
+        sequence, _, quiz = self.make_published_quiz()
+        sequence.status = "SOUMISE"
+        sequence.creator = self.teacher
+        sequence.save(update_fields=["status", "creator"])
+        self.make_suggestion(quiz, self.student)
+        self.login(self.student)
+
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+
+        self.assertEqual(payload, [])
+
+    def test_the_suggestion_points_at_the_sequence_the_student_can_open(self):
+        other = self.make_sequence(status="VALIDEE", name="Séquence hors classe")
+        sequence, _, quiz = self.make_published_quiz()
+        session = self.make_session(other, is_validated=True)
+        SessionActivity.objects.create(
+            session=session, activity=quiz, is_validated=True
+        )
+        self.make_suggestion(quiz, self.student)
+        self.login(self.student)
+
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+
+        self.assertEqual(payload[0]["sequence_id"], sequence.id)
+        self.assertEqual(payload[0]["sequence_name"], sequence.name)
+
+    def test_the_suggestion_skips_a_session_where_the_activity_is_not_validated(self):
+        other = self.make_sequence(status="VALIDEE", name="Séquence incomplète")
+        self.classe.sequences.add(other)
+        sequence, _, quiz = self.make_published_quiz()
+        session = self.make_session(other, is_validated=True)
+        SessionCompletion.objects.create(
+            classe=self.classe, session=session, is_included=True
+        )
+        SessionActivity.objects.create(
+            session=session, activity=quiz, is_validated=False
+        )
+        self.make_suggestion(quiz, self.student)
+        self.login(self.student)
+
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+
+        self.assertEqual(payload[0]["sequence_id"], sequence.id)
 
     def test_marking_every_suggestion_read(self):
         _, _, quiz = self.make_published_quiz()

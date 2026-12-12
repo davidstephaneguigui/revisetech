@@ -1,7 +1,7 @@
 from django.db.models import Exists, OuterRef, Q
 
 from apps.classroom.models import ActivitySelection, SessionCompletion
-from apps.learning.models import Result
+from apps.learning.models import Result, StudentSequencePlan
 from apps.pedagogy.models import Activity, Sequence, SessionActivity
 
 
@@ -195,5 +195,33 @@ def get_activities_available_to_student(student):
     for sequence in get_sequences_available_to_student(student):
         activity_ids.update(
             student_sequence_activities(student, sequence).values_list("pk", flat=True)
+        )
+    return Activity.objects.filter(pk__in=activity_ids)
+
+
+def get_suggestable_sequences(student):
+    """Les séquences qu'une suggestion peut viser.
+
+    Attribuées à une classe de l'élève, validées et encore au programme :
+    une séquence mise en attente ne reçoit plus de suggestion.
+    """
+    postponed = StudentSequencePlan.objects.filter(
+        student=student, is_postponed=True
+    ).values("sequence_id")
+    return (
+        get_sequences_available_to_student(student)
+        .filter(status="VALIDEE")
+        .exclude(pk__in=postponed)
+    )
+
+
+def get_suggestable_activities(student):
+    """Les activités qu'un enseignant peut suggérer à cet élève."""
+    activity_ids = set()
+    for sequence in get_suggestable_sequences(student):
+        activity_ids.update(
+            student_sequence_activities(student, sequence).values_list(
+                "pk", flat=True
+            )
         )
     return Activity.objects.filter(pk__in=activity_ids)

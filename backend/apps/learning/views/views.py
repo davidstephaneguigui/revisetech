@@ -21,6 +21,8 @@ from apps.classroom.models import Classe, Suggestion
 from apps.classroom.utils import (
     can_student_access_activity,
     get_sequences_available_to_student,
+    get_suggestable_activities,
+    get_suggestable_sequences,
     student_sequence_activities,
 )
 from apps.learning.catalogue import (
@@ -326,8 +328,16 @@ def api_postpone_session(request, session_id):
 def api_student_suggestions(request):
     """List the suggestions the student received, newest first."""
     subject = resolve_subject(request)
+    sequence_ids = list(
+        get_suggestable_sequences(subject).values_list("pk", flat=True)
+    )
     suggestions = (
-        Suggestion.objects.filter(student=subject)
+        Suggestion.objects.filter(
+            student=subject,
+            activity_id__in=get_suggestable_activities(subject).values_list(
+                "pk", flat=True
+            ),
+        )
         .select_related("teacher", "activity")
         .order_by("-created_at", "-pk")
     )
@@ -336,6 +346,14 @@ def api_student_suggestions(request):
     for suggestion in suggestions:
         session = (
             suggestion.activity.sessions.select_related("sequence")
+            .filter(
+                sequence_id__in=sequence_ids,
+                session_activities__activity=suggestion.activity,
+                session_activities__is_validated=True,
+                is_validated=True,
+                completions__classe__in=subject.student_classes.all(),
+                completions__is_included=True,
+            )
             .order_by("sequence_id", "pk")
             .first()
         )

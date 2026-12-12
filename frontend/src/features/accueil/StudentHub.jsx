@@ -15,13 +15,13 @@ export default function StudentHub() {
 
   const cards = [
     {
-      title: "Cours",
+      title: "Cours et TP",
       icon: "📖",
       color: "linear-gradient(135deg, #7b1fa2, #4a148c)", // Violet
       url: "/classeur"
     },
     {
-      title: "Exercices",
+      title: "Exercices et Quiz",
       icon: "✏️",
       color: "linear-gradient(135deg, #1976d2, #0d47a1)", // Bleu
       url: "/classeur?tab=exercices"

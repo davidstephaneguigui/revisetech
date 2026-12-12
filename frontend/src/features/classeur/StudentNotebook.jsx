@@ -69,7 +69,7 @@ export default function StudentNotebook() {
     <div className="container py-3 px-2 mx-auto" style={{ maxWidth: '720px' }}>
       {/* 1. Fil d'Ariane tout en haut */}
       <div className="text-muted small fw-bold mb-3">
-        {isCours ? 'Cours' : 'Exercices'}
+        {isCours ? 'Cours et TP' : 'Exercices et Quiz'}
       </div>
 
       {/* 2. Ligne de navigation : Retour (Gauche) et Bascule (Droite) */}
@@ -87,7 +87,7 @@ export default function StudentNotebook() {
             border: `2px solid ${themeColor}`
           }}
         >
-          {isCours ? '🎯 Exercices' : '📖 Cours'}
+          {isCours ? '🎯 Exercices et Quiz' : '📖 Cours et TP'}
         </button>
       </div>
 

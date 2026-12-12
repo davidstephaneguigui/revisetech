@@ -13,6 +13,7 @@ from apps.classroom.models import (
     Classe,
     SessionCompletion,
     Suggestion,
+    SuggestionRead,
 )
 from apps.classroom.utils import compute_sequence_stats, get_student_global_score
 from apps.learning.models import Result, StudentSequencePlan, StudentSessionPlan
@@ -466,13 +467,19 @@ class StudentFollowUpTests(RevisetechTestCase):
         )
         suggestion = Suggestion.objects.get()
         self.assertEqual((suggestion.teacher, suggestion.student), (self.teacher, self.student))
-        self.assertFalse(suggestion.is_read)
+        self.assertFalse(SuggestionRead.objects.filter(suggestion=suggestion).exists())
 
     def test_suggestion_list_marks_everything_read(self):
-        Suggestion.objects.create(teacher=self.teacher, student=self.student, activity=self.quiz)
+        suggestion = Suggestion.objects.create(
+            teacher=self.teacher, student=self.student, activity=self.quiz
+        )
         self.login(self.student)
         self.client.get(reverse("suggestion_list"))
-        self.assertFalse(Suggestion.objects.filter(is_read=False).exists())
+        self.assertTrue(
+            SuggestionRead.objects.filter(
+                suggestion=suggestion, student=self.student
+            ).exists()
+        )
 
     def test_the_profile_lists_the_sequence_the_student_postponed(self):
         StudentSequencePlan.objects.create(

@@ -3,7 +3,7 @@ import json
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import F, Q
+from django.db.models import F, Prefetch, Q
 from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -17,7 +17,7 @@ from apps.accounts.decorators import can_enroll_as_student
 from apps.accounts.models import User
 from apps.classroom.enrollment import enroll_student
 from apps.classroom.forms import JoinClassForm
-from apps.classroom.models import Classe, Suggestion
+from apps.classroom.models import Classe, SuggestionRead
 from apps.classroom.utils import (
     can_student_access_activity,
     get_sequences_available_to_student,
@@ -25,6 +25,7 @@ from apps.classroom.utils import (
     get_suggestable_sequences,
     get_suggestable_sessions,
     student_sequence_activities,
+    suggestions_visible_to,
 )
 from apps.learning.catalogue import (
     can_catalogue_access_activity,
@@ -334,7 +335,7 @@ def api_student_suggestions(request):
         get_suggestable_sequences(subject).values_list("pk", flat=True)
     )
     suggestions = (
-        Suggestion.objects.filter(student=subject)
+        suggestions_visible_to(subject)
         .filter(
             Q(activity_id__in=get_suggestable_activities(subject).values_list(
                 "pk", flat=True
@@ -344,11 +345,19 @@ def api_student_suggestions(request):
             ))
         )
         .select_related("teacher", "activity", "session__sequence")
+        .prefetch_related(
+            Prefetch(
+                "reads",
+                queryset=SuggestionRead.objects.filter(student=subject),
+                to_attr="my_reads",
+            )
+        )
         .order_by("-created_at", "-pk")
     )
 
     payload = []
     for suggestion in suggestions:
+        is_read = bool(suggestion.my_reads)
         teacher_name = (
             suggestion.teacher.get_full_name() or suggestion.teacher.username
         )
@@ -368,7 +377,7 @@ def api_student_suggestions(request):
                 "teacher_name": teacher_name,
                 "message": suggestion.message or "",
                 "created_at": suggestion.created_at.isoformat(),
-                "is_read": suggestion.is_read,
+                "is_read": is_read,
             })
             continue
 
@@ -399,7 +408,7 @@ def api_student_suggestions(request):
             "teacher_name": teacher_name,
             "message": suggestion.message or "",
             "created_at": suggestion.created_at.isoformat(),
-            "is_read": suggestion.is_read,
+            "is_read": is_read,
         })
 
     return Response(payload)
@@ -418,9 +427,14 @@ def api_mark_suggestions_read(request):
         return Response({"status": "ok", "updated": 0})
 
     subject = resolve_subject(request)
-    updated = Suggestion.objects.filter(
-        student=subject, is_read=False
-    ).update(is_read=True)
+    updated = 0
+    for suggestion in suggestions_visible_to(subject).exclude(
+        reads__student=subject
+    ):
+        _, created = SuggestionRead.objects.get_or_create(
+            suggestion=suggestion, student=subject
+        )
+        updated += int(created)
     return Response({"status": "ok", "updated": updated})
 
 
@@ -436,15 +450,14 @@ def api_mark_suggestion_read(request, suggestion_id):
     if is_preview(request):
         return Response({"status": "ok", "updated": 0})
 
+    subject = resolve_subject(request)
     suggestion = get_object_or_404(
-        Suggestion, pk=suggestion_id, student=resolve_subject(request)
+        suggestions_visible_to(subject), pk=suggestion_id
     )
-    if suggestion.is_read:
-        return Response({"status": "ok", "updated": 0})
-
-    suggestion.is_read = True
-    suggestion.save(update_fields=["is_read"])
-    return Response({"status": "ok", "updated": 1})
+    _, created = SuggestionRead.objects.get_or_create(
+        suggestion=suggestion, student=subject
+    )
+    return Response({"status": "ok", "updated": int(created)})
 
 
 @api_view(['GET'])

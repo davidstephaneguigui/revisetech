@@ -9,7 +9,13 @@ from django.db.models import ProtectedError
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.classroom.models import ActivitySelection, Classe, SessionCompletion, Suggestion
+from apps.classroom.models import (
+    ActivitySelection,
+    Classe,
+    SessionCompletion,
+    Suggestion,
+    SuggestionRead,
+)
 from apps.pedagogy.models import (
     Activity,
     Chapter,
@@ -92,14 +98,18 @@ class SuggestionReadTests(RevisetechTestCase):
             reverse("activity_detail", args=[self.quiz.id]),
             fetch_redirect_response=False,
         )
-        self.suggestion.refresh_from_db()
-        self.assertTrue(self.suggestion.is_read)
+        self.assertTrue(
+            SuggestionRead.objects.filter(
+                suggestion=self.suggestion, student=self.student
+            ).exists()
+        )
 
     def test_another_student_cannot_open_the_suggestion(self):
         self.login(self.outsider)
         self.assertEqual(self.client.get(self.url).status_code, 404)
-        self.suggestion.refresh_from_db()
-        self.assertFalse(self.suggestion.is_read)
+        self.assertFalse(
+            SuggestionRead.objects.filter(suggestion=self.suggestion).exists()
+        )
 
 
 class DataIntegrityTests(RevisetechTestCase):

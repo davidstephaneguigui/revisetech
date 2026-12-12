@@ -78,11 +78,11 @@ class ActivitySelection(models.Model):
 
 class Suggestion(models.Model):
     teacher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_suggestions", verbose_name="Enseignant")
-    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="received_suggestions", verbose_name="Élève")
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="received_suggestions", verbose_name="Élève")
+    classe = models.ForeignKey(Classe, on_delete=models.CASCADE, null=True, blank=True, related_name="suggestions", verbose_name="Classe")
     activity = models.ForeignKey(Activity, on_delete=models.CASCADE, null=True, blank=True, verbose_name="Activité suggérée")
     session = models.ForeignKey('pedagogy.Session', on_delete=models.CASCADE, null=True, blank=True, verbose_name="Séance suggérée")
     message = models.TextField(blank=True, null=True, verbose_name="Message personnalisé")
-    is_read = models.BooleanField(default=False, verbose_name="Lu par l'élève")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Date de création")
 
     class Meta:
@@ -96,11 +96,20 @@ class Suggestion(models.Model):
                 ),
                 name="suggestion_single_target",
                 violation_error_message="Une suggestion vise une activité ou une séance, pas les deux.",
-            )
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(student__isnull=False, classe__isnull=True)
+                    | models.Q(student__isnull=True, classe__isnull=False)
+                ),
+                name="suggestion_single_audience",
+                violation_error_message="Une suggestion vise un élève ou une classe, pas les deux.",
+            ),
         ]
 
     def __str__(self):
-        return f"Suggestion pour {self.student.username} - {self.target_title}"
+        audience = self.student or self.classe
+        return f"Suggestion pour {audience} - {self.target_title}"
 
     @property
     def target_title(self):
@@ -109,4 +118,18 @@ class Suggestion(models.Model):
             return self.activity.title
         return f"Séance {self.session.order} : {self.session.name}"
 
-    
+
+class SuggestionRead(models.Model):
+    suggestion = models.ForeignKey(Suggestion, on_delete=models.CASCADE, related_name="reads", verbose_name="Suggestion")
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="read_suggestions", verbose_name="Élève")
+    read_at = models.DateTimeField(auto_now_add=True, verbose_name="Lue le")
+
+    class Meta:
+        verbose_name = "Lecture de suggestion"
+        verbose_name_plural = "Lectures de suggestion"
+        constraints = [
+            models.UniqueConstraint(fields=["suggestion", "student"], name="suggestion_read_once"),
+        ]
+
+    def __str__(self):
+        return f"{self.student.username} - {self.suggestion.target_title}"

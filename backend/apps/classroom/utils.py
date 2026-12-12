@@ -1,6 +1,6 @@
 from django.db.models import Exists, OuterRef, Q
 
-from apps.classroom.models import ActivitySelection, SessionCompletion
+from apps.classroom.models import ActivitySelection, SessionCompletion, Suggestion
 from apps.learning.models import Result, StudentSequencePlan
 from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
 
@@ -242,4 +242,11 @@ def get_suggestable_sessions(student):
         )
         .select_related("sequence")
         .distinct()
+    )
+
+
+def suggestions_visible_to(student):
+    """Les suggestions qu'un élève voit : les siennes et celles de ses classes."""
+    return Suggestion.objects.filter(
+        Q(student=student) | Q(classe__in=student.student_classes.all())
     )

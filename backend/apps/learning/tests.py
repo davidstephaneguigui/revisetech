@@ -11,7 +11,12 @@ from ai_services.services import (
     WrittenAnswerError,
     score_written_answer,
 )
-from apps.classroom.models import ActivitySelection, SessionCompletion, Suggestion
+from apps.classroom.models import (
+    ActivitySelection,
+    SessionCompletion,
+    Suggestion,
+    SuggestionRead,
+)
 from apps.learning.models import Badge, Result, StudentSequencePlan, StudentSessionPlan
 from apps.learning.preview import (
     clear_preview,
@@ -1244,6 +1249,54 @@ class SuggestionApiTests(RevisetechTestCase):
 
         self.assertEqual(payload, [])
 
+
+    def test_a_class_suggestion_reaches_every_student(self):
+        sequence, session, _ = self.make_published_quiz()
+        Suggestion.objects.create(
+            teacher=self.teacher, classe=self.classe, session=session
+        )
+        self.login(self.student)
+
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["session_id"], session.id)
+        self.assertFalse(payload[0]["is_read"])
+
+    def test_a_class_suggestion_stays_hidden_from_outsiders(self):
+        _, session, _ = self.make_published_quiz()
+        Suggestion.objects.create(
+            teacher=self.teacher, classe=self.classe, session=session
+        )
+        self.login(self.outsider)
+
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+
+        self.assertEqual(payload, [])
+
+    def test_reading_a_class_suggestion_leaves_classmates_unread(self):
+        _, session, _ = self.make_published_quiz()
+        suggestion = Suggestion.objects.create(
+            teacher=self.teacher, classe=self.classe, session=session
+        )
+        self.classe.students.add(self.outsider)
+        self.login(self.student)
+
+        self.client.post(
+            reverse("api_mark_suggestion_read", args=[suggestion.id])
+        )
+
+        self.assertTrue(
+            SuggestionRead.objects.filter(
+                suggestion=suggestion, student=self.student
+            ).exists()
+        )
+        self.assertFalse(
+            SuggestionRead.objects.filter(
+                suggestion=suggestion, student=self.outsider
+            ).exists()
+        )
+
     def test_the_suggestion_skips_a_session_where_the_activity_is_not_validated(self):
         other = self.make_sequence(status="VALIDEE", name="Séquence incomplète")
         self.classe.sequences.add(other)
@@ -1273,8 +1326,8 @@ class SuggestionApiTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["updated"], 2)
         self.assertEqual(
-            Suggestion.objects.filter(
-                pk__in=[first.pk, second.pk], is_read=True
+            SuggestionRead.objects.filter(
+                suggestion_id__in=[first.pk, second.pk]
             ).count(),
             2,
         )
@@ -1287,10 +1340,14 @@ class SuggestionApiTests(RevisetechTestCase):
 
         self.client.post(reverse("api_mark_suggestions_read"))
 
-        mine.refresh_from_db()
-        theirs.refresh_from_db()
-        self.assertTrue(mine.is_read)
-        self.assertFalse(theirs.is_read)
+        self.assertTrue(
+            SuggestionRead.objects.filter(
+                suggestion=mine, student=self.student
+            ).exists()
+        )
+        self.assertFalse(
+            SuggestionRead.objects.filter(suggestion=theirs).exists()
+        )
 
     def test_previewing_the_student_does_not_mark_the_suggestions_read(self):
         _, _, quiz = self.make_published_quiz()
@@ -1301,8 +1358,9 @@ class SuggestionApiTests(RevisetechTestCase):
         response = self.client.post(reverse("api_mark_suggestions_read"))
 
         self.assertEqual(response.json()["updated"], 0)
-        suggestion.refresh_from_db()
-        self.assertFalse(suggestion.is_read)
+        self.assertFalse(
+            SuggestionRead.objects.filter(suggestion=suggestion).exists()
+        )
 
     def test_marking_one_suggestion_read_leaves_the_other_unread(self):
         _, _, quiz = self.make_published_quiz()
@@ -1315,16 +1373,17 @@ class SuggestionApiTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.json()["updated"], 1)
-        first.refresh_from_db()
-        second.refresh_from_db()
-        self.assertTrue(first.is_read)
-        self.assertFalse(second.is_read)
+        self.assertTrue(
+            SuggestionRead.objects.filter(suggestion=first).exists()
+        )
+        self.assertFalse(
+            SuggestionRead.objects.filter(suggestion=second).exists()
+        )
 
     def test_marking_the_same_suggestion_twice_updates_nothing(self):
         _, _, quiz = self.make_published_quiz()
         suggestion = self.make_suggestion(quiz, self.student)
-        suggestion.is_read = True
-        suggestion.save(update_fields=["is_read"])
+        SuggestionRead.objects.create(suggestion=suggestion, student=self.student)
         self.login(self.student)
 
         response = self.client.post(
@@ -1343,8 +1402,9 @@ class SuggestionApiTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.status_code, 404)
-        theirs.refresh_from_db()
-        self.assertFalse(theirs.is_read)
+        self.assertFalse(
+            SuggestionRead.objects.filter(suggestion=theirs).exists()
+        )
 
     def test_previewing_the_student_does_not_mark_one_suggestion_read(self):
         _, _, quiz = self.make_published_quiz()
@@ -1357,5 +1417,6 @@ class SuggestionApiTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.json()["updated"], 0)
-        suggestion.refresh_from_db()
-        self.assertFalse(suggestion.is_read)
+        self.assertFalse(
+            SuggestionRead.objects.filter(suggestion=suggestion).exists()
+        )

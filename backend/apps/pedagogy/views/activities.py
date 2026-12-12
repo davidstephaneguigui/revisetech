@@ -2,7 +2,8 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect
 
 from apps.accounts.decorators import get_user_roles
-from apps.classroom.models import Suggestion
+from apps.classroom.models import SuggestionRead
+from apps.classroom.utils import suggestions_visible_to
 
 
 def can_view_unpublished(user):
@@ -27,9 +28,12 @@ def mark_suggestion_read(request, suggestion_id):
     """
     Marks a suggestion as read and redirects the student to the activity.
     """
-    suggestion = get_object_or_404(Suggestion, id=suggestion_id, student=request.user)
-    suggestion.is_read = True
-    suggestion.save()
+    suggestion = get_object_or_404(
+        suggestions_visible_to(request.user), id=suggestion_id
+    )
+    SuggestionRead.objects.get_or_create(
+        suggestion=suggestion, student=request.user
+    )
     if suggestion.session_id:
         return redirect(
             f"/eleve/classeur/sequence/{suggestion.session.sequence_id}/"

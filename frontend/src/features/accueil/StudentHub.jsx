@@ -55,7 +55,7 @@ export default function StudentHub() {
   const lastSequenceTitle = userData.lastSequenceTitle?.trim();
 
   return (
-    <main className="container mx-auto py-3 py-md-4 px-3" style={{ maxWidth: '540px' }}>
+    <main className="py-3 py-md-4" style={{ maxWidth: '540px', margin: '0 auto' }}>
       <header className="text-center mb-4">
         <h1 className="h4 fw-bold mb-2">Bonjour {userData.firstName} !</h1>
         <p className="text-muted mb-0 mx-auto" style={{ maxWidth: '36ch', fontSize: '0.95rem' }}>
@@ -67,7 +67,10 @@ export default function StudentHub() {
         </p>
       </header>
 
-      <div className="row g-2 g-md-3 justify-content-center">
+      <div
+        className="row g-2 g-md-3 justify-content-center"
+        style={{ marginInline: '-1rem' }}
+      >
         {cards.map((card, index) => (
           <div className="col-6" key={index}>
             <Link 
@@ -85,7 +88,7 @@ export default function StudentHub() {
                   flexDirection: 'column',
                   justifyContent: 'center',
                   alignItems: 'center',
-                  aspectRatio: '1 / 1'
+                  aspectRatio: '4 / 3'
                 }}
               >
                 {/* Icône : Taille fluide */}
@@ -110,7 +113,10 @@ export default function StudentHub() {
       </div>
 
       <p className="text-center fst-italic text-muted small mt-4 mb-0">
-        Chaque petit pas compte. À ton rythme !
+        Va à ton rythme !
+      </p>
+      <p className="text-center fst-italic text-muted small mt-2 mb-0">
+        Chaque petit pas compte.
       </p>
     </main>
   );

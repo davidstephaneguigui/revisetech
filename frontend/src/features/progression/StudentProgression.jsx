@@ -27,24 +27,9 @@ async function fetchProgram(signal) {
   return response.json();
 }
 
-async function fetchSuggestions(signal) {
-  const response = await fetch('/eleve/api/suggestions/', {
-    headers: { Accept: 'application/json' },
-    signal,
-  });
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-
-  return response.json();
-}
-
 /** Display the student's programme, ordered, with a separate waiting list. */
 export default function StudentProgression() {
   const [sequences, setSequences] = useState(null);
-  const [suggestions, setSuggestions] = useState([]);
-  const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [error, setError] = useState('');
   const draggedId = useRef(null);
   const [activeId, setActiveId] = useState(null);
@@ -61,47 +46,9 @@ export default function StudentProgression() {
         }
       });
 
-    fetchSuggestions(controller.signal).then(setSuggestions).catch(() => {});
-
     return () => controller.abort();
   }, []);
 
-  const openSuggestions = () => {
-    setIsSuggestionsOpen(true);
-  };
-
-  const markRead = async (suggestion) => {
-    if (suggestion.is_read) {
-      return;
-    }
-
-    try {
-      const response = await fetch(
-        `/eleve/api/suggestions/${suggestion.id}/read/`,
-        {
-          method: 'POST',
-          headers: { 'X-CSRFToken': getCookie('csrftoken') },
-          keepalive: true,
-        },
-      );
-
-      if (!response.ok) {
-        return;
-      }
-
-      const data = await response.json();
-
-      if (data.updated > 0) {
-        setSuggestions((current) =>
-          current.map((item) =>
-            item.id === suggestion.id ? { ...item, is_read: true } : item,
-          ),
-        );
-      }
-    } catch {
-      // Leaving the page cancels the update; the next load reads the server.
-    }
-  };
 
   const refresh = async () => {
     try {
@@ -237,7 +184,6 @@ export default function StudentProgression() {
 
   const active = (sequences ?? []).filter((item) => !item.is_postponed);
   const postponed = (sequences ?? []).filter((item) => item.is_postponed);
-  const unreadCount = suggestions.filter((item) => !item.is_read).length;
 
   return (
     <main className="container py-3 px-3" style={{ maxWidth: '540px' }}>
@@ -249,16 +195,6 @@ export default function StudentProgression() {
         Glisse les séquences pour choisir ton ordre.
       </p>
 
-      <button
-        type="button"
-        className="btn btn-sm btn-outline-primary rounded-pill mb-3"
-        onClick={openSuggestions}
-      >
-        Suggestions
-        {unreadCount > 0 && (
-          <span className="badge text-bg-primary ms-2">{unreadCount}</span>
-        )}
-      </button>
 
       {error && <p role="alert" className="text-danger small">{error}</p>}
 
@@ -359,80 +295,6 @@ export default function StudentProgression() {
             ))}
           </ul>
         </details>
-      )}
-      {isSuggestionsOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Suggestions de l'enseignant"
-          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.45)', zIndex: 1050 }}
-          onClick={() => setIsSuggestionsOpen(false)}
-        >
-          <div
-            className="bg-white rounded-3 shadow p-3 w-100"
-            style={{ maxWidth: '460px', maxHeight: '80vh', overflowY: 'auto' }}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="d-flex align-items-center justify-content-between mb-2">
-              <h2 className="h6 fw-bold mb-0">Suggestions</h2>
-              <button
-                type="button"
-                className="btn-close"
-                aria-label="Fermer"
-                onClick={() => setIsSuggestionsOpen(false)}
-              />
-            </div>
-
-            {suggestions.length === 0 ? (
-              <p className="text-muted small mb-0">
-                Aucune suggestion pour le moment.
-              </p>
-            ) : (
-              <ul className="list-unstyled mb-0">
-                {suggestions.map((suggestion) => (
-                  <li key={suggestion.id} className="border-top py-2">
-                    <div className="fw-semibold small">
-                      {suggestion.activity_title}
-                    </div>
-                    <div className="small text-muted">
-                      {suggestion.sequence_name} · {suggestion.teacher_name}
-                    </div>
-                    {suggestion.message && (
-                      <p className="small mb-1">{suggestion.message}</p>
-                    )}
-                    <div className="d-flex align-items-center justify-content-between mt-2">
-                      <span className="small text-muted">
-                        {new Date(suggestion.created_at).toLocaleDateString('fr-FR')}
-                      </span>
-                      {suggestion.sequence_id
-                        && ['QUIZ', 'EXERCISE'].includes(suggestion.activity_type) ? (
-                          <Link
-                            to={`/classeur/sequence/${suggestion.sequence_id}/activite/${suggestion.activity_id}`}
-                            className="btn btn-primary btn-sm"
-                            onClick={() => {
-                              markRead(suggestion);
-                              setIsSuggestionsOpen(false);
-                            }}
-                          >
-                            Ouvrir l&apos;exercice
-                          </Link>
-                        ) : (
-                          <a
-                            href={`/activite/${suggestion.activity_id}/`}
-                            className="btn btn-outline-primary btn-sm"
-                            onClick={() => markRead(suggestion)}
-                          >
-                            Ouvrir l&apos;activité
-                          </a>
-                        )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
       )}
     </main>
   );

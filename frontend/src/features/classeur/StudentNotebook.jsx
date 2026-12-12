@@ -66,7 +66,7 @@ export default function StudentNotebook() {
   };
 
   return (
-    <div className="container py-3 px-2">
+    <div className="container py-3 px-2 mx-auto" style={{ maxWidth: '720px' }}>
       {/* 1. Fil d'Ariane tout en haut */}
       <div className="text-muted small fw-bold mb-3">
         {isCours ? 'Cours' : 'Exercices'}

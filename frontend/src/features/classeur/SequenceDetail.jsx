@@ -244,7 +244,7 @@ export default function SequenceDetail() {
   const postponedSessions = (sessions ?? []).filter((item) => item.is_postponed);
 
   return (
-    <div className="container py-3 px-2">
+    <div className="container py-3 px-2 mx-auto" style={{ maxWidth: '720px' }}>
       <Link
         to={`/classeur${tab}`}
         className="btn btn-outline-secondary btn-sm rounded-pill px-3 mb-4"

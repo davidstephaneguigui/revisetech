@@ -38,7 +38,7 @@ export default function ActivityPlayer() {
   }, [activityId]);
 
   return (
-    <div className="container py-3 px-2">
+    <div className="container py-3 px-2 mx-auto" style={{ maxWidth: '720px' }}>
       <Link to={sequencePath} className="btn btn-outline-secondary btn-sm rounded-pill px-3 mb-3">
         ← Retour
       </Link>

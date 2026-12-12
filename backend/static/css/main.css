@@ -211,6 +211,6 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
 }
 
 @media (pointer: fine) and (min-width: 992px) {
-    .hub-page { max-width: 1080px; }
+    .hub-page { max-width: none; }
     .hub-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }

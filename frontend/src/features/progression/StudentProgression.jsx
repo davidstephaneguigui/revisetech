@@ -186,7 +186,7 @@ export default function StudentProgression() {
   const postponed = (sequences ?? []).filter((item) => item.is_postponed);
 
   return (
-    <main className="container py-3 px-3" style={{ maxWidth: '540px' }}>
+    <main className="container py-3 px-2 mx-auto" style={{ maxWidth: '720px' }}>
       <Link to="/" className="btn btn-outline-secondary btn-sm rounded-pill mb-3">
         ← Retour
       </Link>

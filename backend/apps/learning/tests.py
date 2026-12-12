@@ -1420,3 +1420,65 @@ class SuggestionApiTests(RevisetechTestCase):
         self.assertFalse(
             SuggestionRead.objects.filter(suggestion=suggestion).exists()
         )
+
+
+    def test_clearing_removes_individual_suggestions_that_were_read(self):
+        _, _, quiz = self.make_published_quiz()
+        read = self.make_suggestion(quiz, self.student)
+        unread = self.make_suggestion(quiz, self.student)
+        SuggestionRead.objects.create(suggestion=read, student=self.student)
+        self.login(self.student)
+
+        response = self.client.post(reverse("api_clear_read_suggestions"))
+
+        self.assertEqual(response.json()["removed"], 1)
+        self.assertEqual(
+            list(Suggestion.objects.values_list("pk", flat=True)), [unread.pk]
+        )
+
+    def test_clearing_hides_a_class_suggestion_for_that_student_only(self):
+        _, session, _ = self.make_published_quiz()
+        suggestion = Suggestion.objects.create(
+            teacher=self.teacher, classe=self.classe, session=session
+        )
+        self.classe.students.add(self.outsider)
+        SuggestionRead.objects.create(
+            suggestion=suggestion, student=self.student
+        )
+        self.login(self.student)
+
+        self.client.post(reverse("api_clear_read_suggestions"))
+
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+        self.assertEqual(payload, [])
+
+        self.login(self.outsider)
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+        self.assertEqual(len(payload), 1)
+
+    def test_clearing_keeps_unread_class_suggestions(self):
+        _, session, _ = self.make_published_quiz()
+        Suggestion.objects.create(
+            teacher=self.teacher, classe=self.classe, session=session
+        )
+        self.login(self.student)
+
+        response = self.client.post(reverse("api_clear_read_suggestions"))
+
+        self.assertEqual(response.json()["removed"], 0)
+        payload = self.client.get(reverse("api_student_suggestions")).json()
+        self.assertEqual(len(payload), 1)
+
+    def test_previewing_does_not_clear_the_suggestions(self):
+        _, _, quiz = self.make_published_quiz()
+        suggestion = self.make_suggestion(quiz, self.student)
+        SuggestionRead.objects.create(
+            suggestion=suggestion, student=self.student
+        )
+        self.login(self.teacher)
+        self.client.post(reverse("preview_start", args=[self.student.id]))
+
+        response = self.client.post(reverse("api_clear_read_suggestions"))
+
+        self.assertEqual(response.json()["removed"], 0)
+        self.assertTrue(Suggestion.objects.filter(pk=suggestion.pk).exists())

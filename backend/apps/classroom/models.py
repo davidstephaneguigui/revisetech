@@ -123,6 +123,9 @@ class SuggestionRead(models.Model):
     suggestion = models.ForeignKey(Suggestion, on_delete=models.CASCADE, related_name="reads", verbose_name="Suggestion")
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="read_suggestions", verbose_name="Élève")
     read_at = models.DateTimeField(auto_now_add=True, verbose_name="Lue le")
+    is_cleared = models.BooleanField(
+        default=False, verbose_name="Effacée par l'élève"
+    )
 
     class Meta:
         verbose_name = "Lecture de suggestion"

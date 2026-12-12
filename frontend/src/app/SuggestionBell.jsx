@@ -41,6 +41,7 @@ export default function SuggestionBell() {
   }, []);
 
   const unreadCount = suggestions.filter((item) => !item.is_read).length;
+  const readCount = suggestions.filter((item) => item.is_read).length;
 
   const markRead = async (suggestion) => {
     if (suggestion.is_read) {
@@ -72,6 +73,23 @@ export default function SuggestionBell() {
       }
     } catch {
       // Leaving the page cancels the update; the next load reads the server.
+    }
+  };
+
+  const clearRead = async () => {
+    try {
+      const response = await fetch('/eleve/api/suggestions/clear/', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCookie('csrftoken') },
+      });
+
+      if (!response.ok) {
+        return;
+      }
+
+      setSuggestions((current) => current.filter((item) => !item.is_read));
+    } catch {
+      // Le prochain chargement lira l'état du serveur.
     }
   };
 
@@ -115,12 +133,23 @@ export default function SuggestionBell() {
           >
             <div className="d-flex align-items-center justify-content-between mb-2">
               <h2 className="h6 fw-bold mb-0">Suggestions</h2>
-              <button
-                type="button"
-                className="btn-close"
-                aria-label="Fermer"
-                onClick={() => setIsOpen(false)}
-              />
+              <div className="d-flex align-items-center gap-2">
+                {readCount > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-link btn-sm text-secondary p-0"
+                    onClick={clearRead}
+                  >
+                    Effacer les lues
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Fermer"
+                  onClick={() => setIsOpen(false)}
+                />
+              </div>
             </div>
 
             {suggestions.length === 0 ? (

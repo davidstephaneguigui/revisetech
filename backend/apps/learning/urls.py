@@ -73,6 +73,11 @@ urlpatterns = [
         views.api_mark_suggestion_read,
         name='api_mark_suggestion_read',
     ),
+    path(
+        'api/suggestions/clear/',
+        views.api_clear_read_suggestions,
+        name='api_clear_read_suggestions',
+    ),    
     path('api/sequences/', views.api_student_sequences, name='api_student_sequences'),
     path('api/sequences/<int:sequence_id>/activities/', 
          views.api_student_sequence_activities, 

@@ -172,15 +172,15 @@ class SpaceHomeTests(RevisetechTestCase):
 
     def test_the_teacher_catalogue_is_offered_from_preparations(self):
         self.login(self.teacher)
-        response = self.client.get(reverse("teacher_contents"))
+        response = self.client.get(reverse("teacher:preparation"))
         self.assertContains(
             response,
             f'href="{reverse("teacher_catalogue_index")}"',
         )
-        self.assertContains(response, "Bibliothèque de séquences")
+        self.assertContains(response, "Tout le catalogue")
         response = self.client.get(reverse("teacher_classes"))
         self.assertNotContains(response, reverse("teacher_catalogue_index"))
-
+    
     def test_the_regulator_home_opens_publication(self):
         self.login(self.regulator2)
         response = self.client.get(reverse("regulator_dashboard"))

@@ -239,10 +239,11 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
     .space-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-/* Contraste des contrôles secondaires : pastilles et boutons. */
-.nav-pills .nav-link {
-    color: #5e167d;
+/* L'accueil enseignant ne porte que trois tuiles : trois colonnes en paysage. */
+@media (orientation: landscape) {
+    .space-grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
 
 .nav-pills .nav-link:hover,
 .nav-pills .nav-link:focus {

@@ -306,11 +306,15 @@ class ClassTests(RevisetechTestCase):
             self.client.get(reverse("teacher_classes")).status_code, 200
         )
 
-    def test_old_preparations_url_redirects_to_contents(self):
+    def test_old_preparations_url_redirects_to_the_preparation_page(self):
         self.login(self.teacher)
         response = self.client.get("/teacher/preparations/")
         self.assertEqual(response.status_code, 301)
-        self.assertEqual(response["Location"], reverse("teacher_contents"))
+        self.assertEqual(response["Location"], reverse("teacher:preparation"))
+        
+    def test_a_student_cannot_open_the_teacher_grid(self):
+        self.login(self.student)
+        self.assertEqual(self.client.get(reverse("teacher:classes")).status_code, 403)
 
     def test_class_work_lives_under_the_teacher_tree(self):
         self.assertEqual(
@@ -810,9 +814,9 @@ class TeacherResultsTests(RevisetechTestCase):
 
 
 class NewPreparationTests(RevisetechTestCase):
-    def test_the_contents_hub_offers_a_new_preparation(self):
+    def test_the_preparation_page_offers_a_new_preparation(self):
         self.login(self.teacher)
-        response = self.client.get(reverse("teacher_contents"))
+        response = self.client.get(reverse("teacher:preparation"))
         self.assertContains(
             response,
             f'href="{reverse("teacher_preparation_new")}"',
@@ -834,14 +838,45 @@ class NewPreparationTests(RevisetechTestCase):
         )
 
 
+class PreparationPageTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.assigned = self.make_sequence(status="VALIDEE", name="Séquence affectée")
+        self.classe.sequences.add(self.assigned)
+
+    def test_the_page_lists_the_sequences_assigned_to_the_teacher(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher:preparation"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Séquence affectée")
+        self.assertContains(response, self.classe.name)
+
+    def test_sequences_of_other_teachers_stay_out(self):
+        foreign = Classe.objects.create(
+            name="2nde B", level="Seconde", specialty="SNT",
+            main_teacher=self.other_teacher,
+        )
+        other = self.make_sequence(status="VALIDEE", name="Séquence d'ailleurs")
+        foreign.sequences.add(other)
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher:preparation"))
+        self.assertNotContains(response, "Séquence d'ailleurs")
+        self.assertNotContains(response, foreign.name)
+
+    def test_an_empty_page_invites_to_the_catalogue(self):
+        self.login(self.other_teacher)
+        response = self.client.get(reverse("teacher:preparation"))
+        self.assertContains(response, "Parcourir le catalogue")
+
+
 class PreparedSessionsTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
         self.sequence, self.session, self.quiz = self.make_published_quiz()
 
-    def test_the_contents_hub_links_to_prepared_sessions(self):
+    def test_the_preparation_page_links_to_prepared_sessions(self):
         self.login(self.teacher)
-        response = self.client.get(reverse("teacher_contents"))
+        response = self.client.get(reverse("teacher:preparation"))
         self.assertContains(
             response,
             f'href="{reverse("teacher_sessions")}"',

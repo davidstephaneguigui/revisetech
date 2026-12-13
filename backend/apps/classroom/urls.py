@@ -52,13 +52,11 @@ urlpatterns = [
     path('teacher/student/<int:student_id>/results/', RedirectView.as_view(pattern_name='student_results', permanent=True), name='student_results_legacy'),
     path('teacher/student/<int:student_id>/activation/', RedirectView.as_view(pattern_name='generate_student_activation', permanent=True), name='generate_student_activation_legacy'),
     
-    # Preparations: contents hub, prepared sessions and the activity bank.
-    path('teacher/contents/', views.teacher_preparations, name='teacher_contents'),
+    # Preparations: the sequence grid, prepared sessions and the activity bank.
     path('teacher/contents/sessions/', views.teacher_sessions, name='teacher_sessions'),
     path('teacher/contents/sessions/new/', views.teacher_preparation_new, name='teacher_preparation_new'),
     path('teacher/contents/activities/<int:activity_id>/import/', views.import_global_activity, name='import_global_activity'),
-    path('teacher/preparations/', RedirectView.as_view(pattern_name='teacher_contents', permanent=True), name='teacher_contents_legacy'),
-
+    
     # Class work ------------------------------------------------------------
     # A class follows a sequence; a session is prepared, then its activities are selected and ordered.
     path('teacher/classes/<int:class_id>/sequences/<int:sequence_id>/', views.class_sequence_detail, name='class_sequence_detail'),

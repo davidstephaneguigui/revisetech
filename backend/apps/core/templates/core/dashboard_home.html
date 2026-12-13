@@ -8,9 +8,67 @@
         <h4 class="text-muted mb-4">Espace {{ role }}</h4>
     </div>
 
-    <div class="space-grid">
+    <div class="space-grid{% if role == 'Enseignant' %} space-grid--three{% endif %}">
 
-        {% if role == 'Concepteur' %}
+        {% if role == 'Élève' %}
+            <!-- Mes cours (ou Mon Espace) -->
+            <div>
+                <a href="{% url 'student_home' %}" class="text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2">🎒</div>
+                        <h5 class="fw-bold text-dark">Mon Espace Élève</h5>
+                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
+                        <p class="text-muted small mb-0">Accéder à mes cours et quiz</p>
+                    </div>
+                </a>
+            </div>
+
+        {% elif role == 'Enseignant' %}
+            <!-- Mes Classes -->
+            <div>
+                <a href="{% url 'teacher:classes' %}" class="text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2">🏫</div>
+                        <h5 class="fw-bold text-dark">Mes Classes</h5>
+                        {% if classes_count > 0 %}
+                            <h2 class="display-5 fw-bold text-primary mb-0">{{ classes_count }}</h2>
+                        {% else %}
+                            <h2 class="display-5 fw-bold text-secondary mb-0">0</h2>
+                        {% endif %}
+                        <p class="text-muted small mb-0">Classes gérées</p>
+                    </div>
+                </a>
+            </div>
+
+            <!-- Préparation -->
+            <div>
+                <a href="{% url 'teacher:preparation' %}" class="text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2">📋</div>
+                        <h5 class="fw-bold text-dark">Préparation</h5>
+                        <h2 class="display-5 fw-bold text-info mb-0 mt-3">➔</h2>
+                        <p class="text-muted small mb-0">Séquences &amp; séances</p>
+                    </div>
+                </a>
+            </div>
+
+            <!-- Résultats -->
+            <div>
+                <a href="{% url 'teacher_results' %}" class="text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2">📊</div>
+                        <h5 class="fw-bold text-dark">Résultats</h5>
+                        {% if results_count > 0 %}
+                            <h2 class="display-5 fw-bold text-success mb-0">{{ results_count }}</h2>
+                        {% else %}
+                            <h2 class="display-5 fw-bold text-secondary mb-0">0</h2>
+                        {% endif %}
+                        <p class="text-muted small mb-0">Quiz réalisés</p>
+                    </div>
+                </a>
+            </div>
+
+        {% elif role == 'Concepteur' %}
             <!-- Atelier de conception -->
             <div>
                 <a href="{% url 'designer_dashboard' %}" class="d-block h-100 text-decoration-none">
@@ -108,80 +166,6 @@
                 </a>
             </div>
 
-
-        {% elif role == 'Enseignant' %}
-            <!-- Mes Classes -->
-            <div>
-                <a href="{% url 'teacher_classes' %}" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">🏫</div>
-                        <h5 class="fw-bold text-dark">Mes Classes</h5>
-                        {% if classes_count > 0 %}
-                            <h2 class="display-5 fw-bold text-primary mb-0">{{ classes_count }}</h2>
-                        {% else %}
-                            <h2 class="display-5 fw-bold text-secondary mb-0">0</h2>
-                        {% endif %}
-                        <p class="text-muted small mb-0">Classes gérées</p>
-                    </div>
-                </a>
-            </div>
-
-            <!-- Mes Élèves (Annuaire global) -->
-            <div>
-                <a href="{% url 'student_directory' %}" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">🎒</div>
-                        <h5 class="fw-bold text-dark">Mes Élèves</h5>
-                        {% if students_count > 0 %}
-                            <h2 class="display-5 fw-bold text-primary mb-0">{{ students_count }}</h2>
-                        {% else %}
-                            <h2 class="display-5 fw-bold text-secondary mb-0">0</h2>
-                        {% endif %}
-                        <p class="text-muted small mb-0">Annuaire & Recherche</p>
-                    </div>
-                </a>
-            </div>
-            
-            <!-- Mes préparations -->
-            <div>
-                <a href="{% url 'teacher_contents' %}" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">📋</div>
-                        <h5 class="fw-bold text-dark">Mes préparations</h5>
-                        <h2 class="display-5 fw-bold text-info mb-0">➔</h2>
-                        <p class="text-muted small mb-0">Séances & Banque</p>
-                    </div>
-                </a>
-            </div>
-
-            <!-- Résultats -->
-            <div>
-                <a href="{% url 'teacher_results' %}" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">📊</div>
-                        <h5 class="fw-bold text-dark">Résultats</h5>
-                        {% if results_count > 0 %}
-                            <h2 class="display-5 fw-bold text-success mb-0">{{ results_count }}</h2>
-                        {% else %}
-                            <h2 class="display-5 fw-bold text-secondary mb-0">0</h2>
-                        {% endif %}
-                        <p class="text-muted small mb-0">Quiz réalisés</p>
-                    </div>
-                </a>
-            </div>
-
-        {% elif role == 'Élève' %}
-            <!-- Mes cours (ou Mon Espace) -->
-            <div>
-                <a href="{% url 'student_home' %}" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">🎒</div>
-                        <h5 class="fw-bold text-dark">Mon Espace Élève</h5>
-                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
-                        <p class="text-muted small mb-0">Accéder à mes cours et quiz</p>
-                    </div>
-                </a>
-            </div>
         {% else %}
             <!-- Administrateur ou autres -->
             <div>

@@ -5,13 +5,15 @@
 #   cd revisetech && bash deploy/ec2-demo.sh
 #
 # Ce que fait le script, sans aucune question :
-#   1. vérifie la machine (OS, disque, RAM) ;
-#   2. installe Podman si besoin ;
+#   1. vérifie la machine (OS, disque, RAM, port publiable en rootless) ;
+#   2. installe Podman si besoin et vérifie que Quadlet est disponible ;
 #   3. construit l'image de l'application ;
-#   4. démarre PostgreSQL et Django dans un pod, sans volume : tout est
-#      éphémère, redémarrer l'instance remet la démo à zéro ;
-#   5. crée le compte d'administration ;
-#   6. affiche l'URL, le mot de passe et la règle de sécurité à ouvrir.
+#   4. crée deux volumes nommés (base PostgreSQL, médias) et écrit les unités
+#      Quadlet : ce n'est plus le script qui lance les conteneurs, c'est
+#      systemd ;
+#   5. active linger puis démarre la pile, qui redémarre donc seule au boot ;
+#   6. crée le compte d'administration ;
+#   7. affiche l'URL, le mot de passe et la règle de sécurité à ouvrir.
 #
 # Caddy et TLS sont volontairement absents : Django écoute directement sur
 # DEMO_PORT, ce qui suffit pour une démonstration. Ne pas mettre DEBUG=1 :
@@ -21,9 +23,9 @@ set -Eeuo pipefail
 
 # --- Réglages (surchargables par variable d'environnement) -------------------
 
+if [ -n "${DEMO_PORT:-}" ]; then DEMO_PORT_EXPLICIT=1; else DEMO_PORT_EXPLICIT=0; fi
 DEMO_PORT="${DEMO_PORT:-80}"
 DEMO_ADMIN_USER="${DEMO_ADMIN_USER:-admin}"
-DEMO_ADMIN_PASSWORD="${DEMO_ADMIN_PASSWORD:-revisetechdemo2026}"
 
 POD=revisetech-demo
 WEB=revisetech-web
@@ -31,6 +33,12 @@ DB=revisetech-db
 IMAGE=localhost/revisetech:demo
 DB_NAME=revisetech
 DB_USER=revisetech
+PGVOL=revisetech-demo-pgdata
+MEDIAVOL=revisetech-demo-media
+STATE_DIR="${DEMO_STATE_DIR:-$HOME/.local/state/revisetech-demo}"
+# Quadlet lit les unités ici ; les secrets d'exécution vivent à côté.
+QUADLET_DIR="$HOME/.config/containers/systemd"
+ENV_DIR="$HOME/.config/revisetech-demo"
 
 TOTAL=7
 STEP=0
@@ -53,11 +61,17 @@ die()  { printf '\n%s✘ %s%s\n' "$R" "$1" "$N" >&2; exit 1; }
 on_error() {
     local code=$?
     printf '\n%s✘ Arrêt à l’étape %d/%d (code %s).%s\n' "$R" "$STEP" "$TOTAL" "$code" "$N" >&2
-    if command -v podman >/dev/null 2>&1 && podman container exists "$WEB" >/dev/null 2>&1; then
+    if systemctl --user is-failed --quiet "$WEB.service" 2>/dev/null; then
+        printf '%sjournalctl --user -u %s -n 30 :%s\n' "$D" "$WEB" "$N" >&2
+        journalctl --user -u "$WEB" -n 30 --no-pager 2>/dev/null | sed 's/^/    /' >&2 || true
+    elif command -v podman >/dev/null 2>&1 && podman container exists "$WEB" >/dev/null 2>&1; then
         printf '%sDernières lignes du conteneur web :%s\n' "$D" "$N" >&2
         podman logs --tail 30 "$WEB" 2>&1 | sed 's/^/    /' >&2 || true
     fi
-    printf '\nNettoyage : podman pod rm -f %s\n' "$POD" >&2
+    printf '\nDonnées conservées dans les volumes %s et %s.\n' "$PGVOL" "$MEDIAVOL" >&2
+    printf 'Remise à zéro :\n' >&2
+    printf '  systemctl --user disable --now %s %s\n' "$WEB" "$DB" >&2
+    printf '  podman volume rm %s %s && rm -rf %s %s\n' "$PGVOL" "$MEDIAVOL" "$STATE_DIR" "$ENV_DIR" >&2
 }
 trap on_error ERR
 
@@ -65,10 +79,48 @@ trap on_error ERR
 
 random_hex() {
     if command -v openssl >/dev/null 2>&1; then
-        openssl rand -hex 24
+        openssl rand -hex "${1:-24}"
     else
-        od -An -tx1 -N 24 /dev/urandom | tr -d ' \n'
+        od -An -tx1 -N "${1:-24}" /dev/urandom | tr -d ' \n'
     fi
+}
+
+# Crée un volume nommé s'il manque. Les volumes survivent à l'arrêt des unités
+# et au redémarrage de l'instance : c'est ce qui rend la base persistante.
+ensure_volume() {
+    if podman volume exists "$1" >/dev/null 2>&1; then
+        info "volume $1 déjà présent, données conservées"
+    else
+        podman volume create "$1" >/dev/null
+        info "volume $1 créé"
+    fi
+}
+
+# Tire un secret une seule fois et le garde hors du dépôt, en 0600.
+# POSTGRES_PASSWORD ne sert qu'au premier initdb : un mot de passe régénéré à
+# chaque exécution n'authentifierait plus l'application contre le volume.
+secret_file() {
+    local name=$1 bytes=${2:-24}
+    mkdir -p "$STATE_DIR"
+    chmod 700 "$STATE_DIR"
+    if [ ! -s "$STATE_DIR/$name" ]; then
+        random_hex "$bytes" >"$STATE_DIR/$name"
+    fi
+    chmod 600 "$STATE_DIR/$name"
+    cat "$STATE_DIR/$name"
+}
+
+# En rootless, le noyau refuse de publier un port sous la limite sysctl.
+can_publish_port() {
+    local limit
+    limit=$(cat /proc/sys/net/ipv4/ip_unprivileged_port_start 2>/dev/null || echo 1024)
+    [ "$1" -ge "$limit" ]
+}
+
+# Écrit un fichier d'environnement sans fenêtre où il serait lisible par tous :
+# les secrets passeraient par l'umask ambiant sinon.
+write_env() {
+    (umask 077; cat >"$1")
 }
 
 # Lit une entrée de l'API de métadonnées EC2 (IMDSv2, avec repli IMDSv1).
@@ -131,6 +183,20 @@ else
     ok "mémoire : ${ram_mb} Mo"
 fi
 
+# systemd publie le port à la place de l'utilisateur : sous 1024, le noyau
+# refuse en rootless tant que ip_unprivileged_port_start n'est pas baissé.
+if can_publish_port "$DEMO_PORT"; then
+    ok "port publié : ${DEMO_PORT}"
+elif [ "$DEMO_PORT_EXPLICIT" -eq 1 ]; then
+    die "port ${DEMO_PORT} refusé en rootless (limite $(cat /proc/sys/net/ipv4/ip_unprivileged_port_start 2>/dev/null || echo 1024)).
+Relancez avec DEMO_PORT=8000, ou baissez la limite en root :
+  sudo sysctl -w net.ipv4.ip_unprivileged_port_start=${DEMO_PORT}"
+else
+    warn "port ${DEMO_PORT} refusé en rootless (limite $(cat /proc/sys/net/ipv4/ip_unprivileged_port_start 2>/dev/null || echo 1024)) : bascule sur 8000"
+    DEMO_PORT=8000
+    ok "port publié : ${DEMO_PORT}"
+fi
+
 # --- 2. Podman ---------------------------------------------------------------
 
 step "Installation de Podman"
@@ -151,6 +217,18 @@ fi
 
 podman info >/dev/null 2>&1 || die "Podman ne démarre pas avec cet utilisateur."
 ok "le moteur Podman répond"
+
+# Quadlet (génération d'unités systemd depuis des fichiers .container) exige
+# Podman 4.4. Amazon Linux 2023 fournit 4.9 ; Amazon Linux 2 est trop ancien.
+podman_version=$(podman --version | awk '{print $3}')
+version_major=${podman_version%%.*}
+version_minor=$(printf '%s' "$podman_version" | cut -d. -f2)
+if [ "$version_major" -lt 4 ] ||
+    { [ "$version_major" -eq 4 ] && [ "$version_minor" -lt 4 ]; }; then
+    die "Quadlet demande Podman 4.4 ou plus (${podman_version} installé).
+Amazon Linux 2023 convient ; sur Amazon Linux 2, utilisez deploy/alma-linux.sh en root."
+fi
+ok "Quadlet disponible (Podman ${podman_version})"
 
 # --- 3. Dépôt ----------------------------------------------------------------
 
@@ -181,56 +259,123 @@ revision=$(cd "$REPO_DIR" && git rev-parse --short HEAD 2>/dev/null || echo demo
 podman image exists "$IMAGE" || die "L'image n'est pas présente après la construction."
 ok "image prête : $IMAGE ($revision)"
 
-# --- 5. Pod et PostgreSQL ----------------------------------------------------
+# --- 5. Volumes, unités Quadlet et secrets -----------------------------------
 
-step "Démarrage de la base de données (éphémère)"
+step "Volumes, unités Quadlet et secrets"
 
+# systemd possède désormais les conteneurs : on arrête l'installation
+# précédente avant de réécrire les unités. Les volumes ne bougent pas.
+systemctl --user stop "$WEB.service" "$DB.service" "$POD-pod.service" >/dev/null 2>&1 || true
+
+# Un pod créé à la main par une version antérieure du script n'est pas connu
+# de systemd : `podman pod create` refuserait de le recréer.
 if podman pod exists "$POD" >/dev/null 2>&1; then
-    info "un pod $POD existait : il est supprimé, rien n'est conservé."
+    info "pod $POD hérité d'une exécution précédente : il est supprimé, les volumes restent"
     podman pod rm -f "$POD" >/dev/null 2>&1 || true
 fi
 
-podman pod create --name "$POD" --publish "${DEMO_PORT}:8000" >/dev/null
-ok "pod créé, port ${DEMO_PORT} publié sur la machine"
+ensure_volume "$PGVOL"
+ensure_volume "$MEDIAVOL"
+ok "volumes prêts : $PGVOL (base), $MEDIAVOL (médias)"
 
-db_password=$(random_hex)
-info "téléchargement de l'image PostgreSQL au premier lancement (~80 Mo)…"
-podman run -d --pod "$POD" --name "$DB" \
-    -e POSTGRES_DB="$DB_NAME" \
-    -e POSTGRES_USER="$DB_USER" \
-    -e POSTGRES_PASSWORD="$db_password" \
-    --tmpfs /var/lib/postgresql/data:rw,size=1g,mode=1777 \
-    docker.io/library/postgres:17-alpine >/dev/null
-ok "PostgreSQL démarré, données uniquement en mémoire"
+mkdir -p "$QUADLET_DIR" "$ENV_DIR"
+chmod 700 "$ENV_DIR"
 
-# --- 6. Django ---------------------------------------------------------------
+secret_key=$(secret_file secret_key)
+db_password=$(secret_file db_password)
+if [ -n "${DEMO_ADMIN_PASSWORD:-}" ]; then
+    admin_password=$DEMO_ADMIN_PASSWORD
+    info "mot de passe administrateur imposé par DEMO_ADMIN_PASSWORD"
+else
+    admin_password=$(secret_file admin_password 12)
+fi
 
-step "Démarrage de Django (migrations comprises)"
+write_env "$ENV_DIR/db.env" <<EOF
+POSTGRES_DB=$DB_NAME
+POSTGRES_USER=$DB_USER
+POSTGRES_PASSWORD=$db_password
+EOF
 
+write_env "$ENV_DIR/web.env" <<EOF
+SECRET_KEY=$secret_key
+DEBUG=False
+DJANGO_ALLOWED_HOSTS=*
+DJANGO_CSRF_TRUSTED_ORIGINS=
+DJANGO_BEHIND_PROXY=0
+DJANGO_SECURE_COOKIES=0
+SERVE_MEDIA=1
+RUN_MIGRATIONS=1
+WAIT_FOR_DB=1
+DB_WAIT_SECONDS=180
+DB_NAME=$DB_NAME
+DB_USER=$DB_USER
+DB_PASSWORD=$db_password
+DB_HOST=127.0.0.1
+DB_PORT=5432
+PORT=8000
+GUNICORN_WORKERS=3
+FORWARDED_ALLOW_IPS=127.0.0.1
+EOF
+chmod 600 "$ENV_DIR/db.env" "$ENV_DIR/web.env"
+ok "secrets dans $STATE_DIR, environnement dans $ENV_DIR (0600)"
+
+cat >"$QUADLET_DIR/$POD.pod" <<EOF
+[Pod]
+PodName=$POD
+PublishPort=${DEMO_PORT}:8000
+EOF
+
+cat >"$QUADLET_DIR/$DB.container" <<EOF
+[Unit]
+Description=Revisetech PostgreSQL
+
+[Container]
+Image=docker.io/library/postgres:17-alpine
+ContainerName=$DB
+Pod=$POD.pod
+EnvironmentFile=%h/.config/revisetech-demo/db.env
+Volume=$PGVOL:/var/lib/postgresql/data
+
+[Install]
+WantedBy=default.target
+EOF
+
+cat >"$QUADLET_DIR/$WEB.container" <<EOF
+[Unit]
+Description=Revisetech Django
+Wants=$DB.service
+After=$DB.service
+
+[Container]
+Image=$IMAGE
+ContainerName=$WEB
+Pod=$POD.pod
+EnvironmentFile=%h/.config/revisetech-demo/web.env
+Volume=$MEDIAVOL:/app/backend/media
+
+[Install]
+WantedBy=default.target
+EOF
+ok "unités écrites dans $QUADLET_DIR"
+
+# --- 6. Démarrage par systemd ------------------------------------------------
+
+step "Démarrage par systemd (migrations comprises)"
+
+if [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null || echo no)" = "yes" ]; then
+    ok "linger déjà activé : la pile démarre au boot sans session ouverte"
+else
+    sudo loginctl enable-linger "$(id -un)" \
+        || die "loginctl enable-linger a échoué : la pile ne démarrerait pas au boot."
+    ok "linger activé : la pile démarre au boot sans session ouverte"
+fi
+
+systemctl --user daemon-reload
 info "le conteneur attend la base, applique les migrations, puis lance Gunicorn."
-
-secret_key=$(random_hex)
-podman run -d --pod "$POD" --name "$WEB" \
-    -e SECRET_KEY="$secret_key" \
-    -e DEBUG=False \
-    -e DJANGO_ALLOWED_HOSTS='*' \
-    -e DJANGO_CSRF_TRUSTED_ORIGINS= \
-    -e DJANGO_BEHIND_PROXY=0 \
-    -e DJANGO_SECURE_COOKIES=0 \
-    -e SERVE_MEDIA=1 \
-    -e RUN_MIGRATIONS=1 \
-    -e WAIT_FOR_DB=1 \
-    -e DB_WAIT_SECONDS=180 \
-    -e DB_NAME="$DB_NAME" \
-    -e DB_USER="$DB_USER" \
-    -e DB_PASSWORD="$db_password" \
-    -e DB_HOST=127.0.0.1 \
-    -e DB_PORT=5432 \
-    -e PORT=8000 \
-    -e GUNICORN_WORKERS=3 \
-    -e FORWARDED_ALLOW_IPS=127.0.0.1 \
-    --tmpfs /app/backend/media:rw,size=256m \
-    "$IMAGE" >/dev/null
+systemctl --user enable --now "$DB.service" >/dev/null 2>&1 \
+    || die "systemd n'a pas démarré $DB. Journal : journalctl --user -u $DB -n 50"
+systemctl --user enable --now "$WEB.service" >/dev/null 2>&1 \
+    || die "systemd n'a pas démarré $WEB. Journal : journalctl --user -u $WEB -n 50"
 
 info "attente de la réponse de /healthz (jusqu'à 3 minutes)…"
 ready=0
@@ -239,20 +384,18 @@ for i in $(seq 1 90); do
         ready=1
         break
     fi
-    if ! podman container exists "$WEB" >/dev/null 2>&1; then
-        die "Le conteneur web s'est arrêté. Journaux : podman logs $WEB"
+    if ! systemctl --user is-active --quiet "$WEB.service"; then
+        die "Le service $WEB s'est arrêté. Journal : journalctl --user -u $WEB -n 50"
     fi
     if [ -t 1 ]; then
         printf '\r    %s·%s attente %ds…' "$D" "$N" "$((i * 2))"
     fi
     sleep 2
 done
-if [ "$ready" -ne 1 ]; then
-    die "Django n'a pas répondu. Journaux : podman logs $WEB"
-fi
 if [ -t 1 ]; then
     printf '\r\033[K'
 fi
+[ "$ready" -eq 1 ] || die "Django n'a pas répondu. Journal : journalctl --user -u $WEB -n 50"
 ok "Django répond sur le port ${DEMO_PORT}"
 
 # --- 7. Compte de démonstration ----------------------------------------------
@@ -261,7 +404,7 @@ step "Création du compte ${DEMO_ADMIN_USER}"
 
 podman exec -i \
     -e "DEMO_ADMIN_USER=$DEMO_ADMIN_USER" \
-    -e "DEMO_ADMIN_PASSWORD=$DEMO_ADMIN_PASSWORD" \
+    -e "DEMO_ADMIN_PASSWORD=$admin_password" \
     "$WEB" python - <<'PY'
 import os
 
@@ -310,13 +453,19 @@ if [ -z "$public_ip" ]; then
     warn "IP publique introuvable : utilisez celle de la console EC2."
 fi
 
+if [ "$DEMO_PORT" = "80" ]; then
+    base_url="http://$public_ip"
+else
+    base_url="http://$public_ip:$DEMO_PORT"
+fi
+
 printf '\n%s════════════════════════════════════════════════════════════════%s\n' "$B" "$N"
 printf '  %sDémonstration prête%s\n' "$B" "$N"
 printf '%s════════════════════════════════════════════════════════════════%s\n' "$B" "$N"
-printf '  Adresse      : %shttp://%s:%s%s\n' "$G" "$public_ip" "$DEMO_PORT" "$N"
+printf '  Adresse      : %s%s%s\n' "$G" "$base_url" "$N"
 printf '  Identifiant  : %s%s%s\n' "$B" "$DEMO_ADMIN_USER" "$N"
-printf '  Mot de passe : %s%s%s\n' "$B" "$DEMO_ADMIN_PASSWORD" "$N"
-printf '  Page de login: http://%s:%s/login/\n' "$public_ip" "$DEMO_PORT"
+printf '  Mot de passe : %s%s%s\n' "$B" "$admin_password" "$N"
+printf '  Page de login: %s/login/\n' "$base_url"
 printf '\n  Espaces à montrer :\n'
 printf '    /admin/        administration Django\n'
 printf '    /teacher/      atelier enseignant\n'
@@ -349,7 +498,12 @@ else
 fi
 
 printf '\n  Si la page ne charge pas, la règle ci-dessus est la cause dans 9 cas sur 10.\n'
-printf '\n%sRappel :%s aucune donnée n’est conservée.\n' "$B" "$N"
-printf '  Arrêt     : podman pod rm -f %s\n' "$POD"
-printf '  Journaux  : podman logs -f %s\n' "$WEB"
-printf '  Redémarrage de l’instance = table rase ; relancer ce script recrée la démo.\n'
+printf '\n%sDonnées :%s volumes %s (base) et %s (médias).\n' "$B" "$N" "$PGVOL" "$MEDIAVOL"
+printf '  Services : systemctl --user status %s %s\n' "$WEB" "$DB"
+printf '  Journaux : journalctl --user -u %s -f\n' "$WEB"
+printf '  Boot     : linger activé, unités Quadlet → la pile redémarre seule\n'
+printf '  Arrêt    : systemctl --user disable --now %s %s\n' "$WEB" "$DB"
+printf '  Remise à zéro : systemctl --user disable --now %s %s\n' "$WEB" "$DB"
+printf '                  podman volume rm %s %s && rm -rf %s %s\n' \
+    "$PGVOL" "$MEDIAVOL" "$STATE_DIR" "$ENV_DIR"
+printf '  Terminer l’instance perd les volumes : ils vivent sur le volume EBS racine.\n'

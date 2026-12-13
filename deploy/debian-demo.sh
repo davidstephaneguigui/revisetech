@@ -4,8 +4,8 @@
 #
 #   sudo bash deploy/debian-demo.sh
 #
-# Même séquence que deploy/ec2-demo.sh (Podman, PostgreSQL en mémoire, Django
-# sur :8000, compte admin), avec quatre différences :
+# Même séquence que deploy/ec2-demo.sh (Podman, PostgreSQL, Django sur :8000,
+# compte admin), avec quatre différences :
 #   - pas de sudo, le script tourne déjà en root ;
 #   - pas de métadonnées EC2 ni de groupe de sécurité : tout est local ;
 #   - la construction utilise le réseau hôte, et la pile bascule d'elle-même en
@@ -16,7 +16,7 @@
 # Forcer un mode réseau : DEMO_NETWORK=host|bridge|auto (défaut auto).
 #
 # C'est un script de recette, pas le script de démonstration client.
-# Aucune donnée n'est conservée.
+# Les données vivent dans deux volumes nommés et survivent aux relances.
 
 set -Eeuo pipefail
 
@@ -30,6 +30,9 @@ DB=revisetech-db
 IMAGE=localhost/revisetech:demo
 DB_NAME=revisetech
 DB_USER=revisetech
+PGVOL=revisetech-demo-pgdata
+MEDIAVOL=revisetech-demo-media
+STATE_DIR="${DEMO_STATE_DIR:-${HOME:-/root}/.local/state/revisetech-demo}"
 
 TOTAL=7
 STEP=0
@@ -58,6 +61,9 @@ on_error() {
         podman logs --tail 30 "$WEB" 2>&1 | sed 's/^/    /' >&2 || true
     fi
     printf '\nNettoyage : podman pod rm -f %s\n' "$POD" >&2
+    printf 'Données conservées dans les volumes.\n' >&2
+    printf 'Si l’échec vient de l’authentification PostgreSQL, réinitialisez :\n' >&2
+    printf '  podman volume rm %s %s && rm -f %s/db_password\n' "$PGVOL" "$MEDIAVOL" "$STATE_DIR" >&2
 }
 trap on_error ERR
 
@@ -69,6 +75,31 @@ random_hex() {
     else
         od -An -tx1 -N 24 /dev/urandom | tr -d ' \n'
     fi
+}
+
+# Crée un volume nommé s'il manque : c'est lui qui rend la base persistante
+# d'un démarrage à l'autre, y compris quand le pod est recréé par le repli
+# réseau ci-dessous.
+ensure_volume() {
+    if podman volume exists "$1" >/dev/null 2>&1; then
+        info "volume $1 déjà présent, données conservées"
+    else
+        podman volume create "$1" >/dev/null
+        info "volume $1 créé"
+    fi
+}
+
+# POSTGRES_PASSWORD ne s'applique qu'au premier initdb : sur un volume déjà
+# initialisé, un mot de passe retiré au hasard à chaque exécution ne
+# correspondrait plus au rôle stocké. On le conserve hors du dépôt.
+db_password_file() {
+    mkdir -p "$STATE_DIR"
+    chmod 700 "$STATE_DIR"
+    if [ ! -s "$STATE_DIR/db_password" ]; then
+        random_hex >"$STATE_DIR/db_password"
+    fi
+    chmod 600 "$STATE_DIR/db_password"
+    cat "$STATE_DIR/db_password"
 }
 
 check_url() {
@@ -211,7 +242,12 @@ ok "image prête : $IMAGE ($revision)"
 step "Démarrage de PostgreSQL et de Django"
 
 secret_key=$(random_hex)
-db_password=$(random_hex)
+db_password=$(db_password_file)
+
+# Les volumes sont créés avant le pod : le repli réseau peut recréer le pod,
+# pas les données.
+ensure_volume "$PGVOL"
+ensure_volume "$MEDIAVOL"
 
 # Démarre la pile dans un mode réseau donné. Retourne 1 si l'environnement
 # refuse (pasta sans /dev/net/tun, pont indisponible, port occupé…), pour que
@@ -231,9 +267,9 @@ start_stack() {
         -e POSTGRES_DB="$DB_NAME" \
         -e POSTGRES_USER="$DB_USER" \
         -e POSTGRES_PASSWORD="$db_password" \
-        --tmpfs /var/lib/postgresql/data:rw,size=1g,mode=1777 \
+        -v "${PGVOL}:/var/lib/postgresql/data" \
         docker.io/library/postgres:17-alpine >/dev/null || return 1
-    info "PostgreSQL lancé, données uniquement en mémoire"
+    info "PostgreSQL lancé, données dans le volume $PGVOL"
 
     podman run -d --pod "$POD" --name "$WEB" \
         -e SECRET_KEY="$secret_key" \
@@ -254,7 +290,7 @@ start_stack() {
         -e PORT="$internal_port" \
         -e GUNICORN_WORKERS=3 \
         -e FORWARDED_ALLOW_IPS=127.0.0.1 \
-        --tmpfs /app/backend/media:rw,size=256m \
+        -v "${MEDIAVOL}:/app/backend/media" \
         "$IMAGE" >/dev/null || return 1
 
     info "attente de /healthz (jusqu'à 3 minutes)…"
@@ -294,7 +330,7 @@ case "${DEMO_NETWORK:-auto}" in
 esac
 
 if podman pod exists "$POD" >/dev/null 2>&1; then
-    info "un pod $POD existait : il est supprimé, rien n'est conservé."
+    info "un pod $POD existait : il est supprimé, les volumes restent en place."
     podman pod rm -f "$POD" >/dev/null 2>&1 || true
 fi
 
@@ -403,8 +439,9 @@ printf '  Identifiant  : %s%s%s\n' "$B" "$DEMO_ADMIN_USER" "$N"
 printf '  Mot de passe : %s%s%s\n' "$B" "$DEMO_ADMIN_PASSWORD" "$N"
 printf '\n  À essayer : /login/ · /admin/ · /teacher/ · /designer/ · /regulation/ · /eleve/\n'
 printf '\n  Journaux : podman logs -f %s\n' "$WEB"
-printf '  Arrêt    : podman pod rm -f %s\n' "$POD"
-printf '  Aucune donnée n’est conservée : relancer le script repart de zéro.\n'
+printf '  Arrêt    : podman pod rm -f %s   (relancer le script repart sur les mêmes données)\n' "$POD"
+printf '  Données  : volumes %s (base) et %s (médias)\n' "$PGVOL" "$MEDIAVOL"
+printf '  Remise à zéro : podman volume rm %s %s && rm -f %s/db_password\n' "$PGVOL" "$MEDIAVOL" "$STATE_DIR"
 if [ "${NET_MODE:-}" = "host" ]; then
     printf '\n  Réseau hôte (environnement sans /dev/net/tun) : PostgreSQL écoute aussi\n'
     printf '  sur le port 5432 de cette machine. Ne pas exposer ce port au réseau.\n'

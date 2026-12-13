@@ -1,8 +1,45 @@
 # Deployment package
 
 `deploy` is the delivery branch: it carries the container package, while `main`
-carries the application code and settings. Merge `main` into `deploy` before
-each build; do not edit application code here.
+carries the application code and settings. Do not edit application code here;
+see [Branches](#branches) for how the two are kept in sync.
+
+| File | Purpose |
+|---|---|
+| `Containerfile` | Image: Node 24 builds the SPA, Python 3.13 runs Django as UID 10001 on port 8000 |
+| `build.sh` | `podman build` wrapper, run from the repository root |
+| `entrypoint.sh` | Waits for PostgreSQL, applies migrations, starts Gunicorn |
+| `wait_for_db.py` | psycopg poll used by the entrypoint |
+| `ec2-demo.sh` | EC2 demo: Quadlet units, linger, EC2 metadata, security-group hint |
+| `debian-demo.sh` | Debian/Ubuntu rehearsal: network fallback, smoke tests |
+| `alma-linux.sh` | AlmaLinux/Rocky/RHEL install: dnf, firewalld, smoke tests |
+| `compose.public.yaml` | Server deployment: PostgreSQL + web + Caddy/TLS, named volumes |
+| `compose.local.yaml` | Overlay for the public stack: loopback port, no TLS |
+| `Caddyfile` | TLS termination, media from the shared volume, reverse proxy |
+| `.env.example`, `.env.public.example` | Environment templates |
+| `compose.yaml_backup` | Legacy pre-Caddy compose, superseded by `compose.public.yaml` |
+
+## Branches
+
+`main` carries the application. `deploy` adds the container package (`deploy/`,
+`.containerignore`) and nothing else. A GitHub Action
+(`.github/workflows/sync-branches.yml`) keeps them aligned:
+
+- on a push to `main` or `deploy`, it merges `main` into `deploy`;
+- it then regenerates `rebuild`, whose tree is `main` with `deploy/` and
+  `.containerignore` taken from `deploy`.
+
+Hosts follow `rebuild`: every directory except `deploy/` comes from `main`,
+while `deploy/` keeps the container scripts. Refreshing a host is therefore:
+
+```bash
+git fetch origin rebuild
+git reset --hard origin/rebuild
+```
+
+`rebuild` is generated: never commit to it, it is force-updated on every push.
+The action pushes with `GITHUB_TOKEN`, which does not re-trigger workflows, so
+there is no loop. It also runs on demand (`workflow_dispatch`).
 
 ## Build
 
@@ -27,11 +64,47 @@ runtime requirements and collects static files. The final image runs as UID
 
 ## Demo on EC2 (POC)
 
-`ec2-demo.sh` installs Podman, builds the image, starts PostgreSQL and Django in
-a single pod with **in-memory data only**, creates `admin` /
-`revisetechdemo2026`, and prints the security-group rule to open. No Caddy, no
-TLS, no volume: restarting the instance or rerunning the script starts from
-scratch.
+`ec2-demo.sh` installs Podman, builds the image, creates two named volumes
+(`revisetech-demo-pgdata` for PostgreSQL, `revisetech-demo-media` for uploads),
+writes three Quadlet units, enables `linger`, lets systemd start the pod,
+creates `admin`, and prints the security-group rule to open. No Caddy, no TLS.
+
+systemd owns the containers, not the script. It writes:
+
+- `~/.config/containers/systemd/revisetech-demo.pod` — the pod and its
+  published port;
+- `~/.config/containers/systemd/revisetech-db.container` — PostgreSQL, with
+  `Volume=revisetech-demo-pgdata:/var/lib/postgresql/data`;
+- `~/.config/containers/systemd/revisetech-web.container` — Django, with
+  `Volume=revisetech-demo-media:/app/backend/media`.
+
+So the management surface is `systemctl --user status revisetech-web`,
+`journalctl --user -u revisetech-web` and
+`systemctl --user restart revisetech-web`, and `linger` makes the stack come
+back by itself after a reboot. Quadlet needs Podman 4.4: Amazon Linux 2023
+ships 4.9, Amazon Linux 2 is too old and the script says so.
+
+The database and the media survive a restart of the units and a stop/start of
+the instance: the volumes live on the root EBS volume. Terminating the
+instance, or removing the volumes, is what loses the data. To start over:
+
+```bash
+systemctl --user disable --now revisetech-web revisetech-db
+podman volume rm revisetech-demo-pgdata revisetech-demo-media
+rm -rf ~/.local/state/revisetech-demo ~/.config/revisetech-demo
+rm -f ~/.config/containers/systemd/revisetech-demo.pod \
+      ~/.config/containers/systemd/revisetech-db.container \
+      ~/.config/containers/systemd/revisetech-web.container
+```
+
+Three secrets are drawn once and kept in `~/.local/state/revisetech-demo`
+(mode 0600): `secret_key`, `db_password` and `admin_password` (24 hex
+characters, printed once at the end). `POSTGRES_PASSWORD` only applies to the
+first `initdb`, so a fresh password on every run would not match the role
+already stored in the volume; the admin password is kept so that a second run
+does not rotate the account. Set `DEMO_ADMIN_PASSWORD` to impose a memorable
+password instead. The runtime environment lives in
+`~/.config/revisetech-demo/*.env` and is read by the units.
 
 ```bash
 # on your machine
@@ -41,24 +114,82 @@ scp -r revisetech ec2-user@<public-ip>:~/
 cd ~/revisetech && bash deploy/ec2-demo.sh
 ```
 
-Then allow TCP 8000 from `0.0.0.0/0` in the instance's security group and open
-`http://<public-ip>:8000`. Amazon Linux 2023, t3.small and a 16 GiB root volume
-are comfortable; the script warns below that. Keep `DEBUG` false: the image has
-no Vite dev server, so `DEBUG=1` would break the assets.
+Then allow TCP 80 or 8000 — the port the script settled on, printed as
+`port publié` — from `0.0.0.0/0` in the instance's security group and open
+`http://<public-ip>:<port>`. Rootless Podman cannot publish a port below 1024
+unless `net.ipv4.ip_unprivileged_port_start` is lowered: the script tests it
+and falls back to 8000 on its own, so a fresh Amazon Linux 2023 usually runs
+the demo on 8000. Pass `DEMO_PORT` explicitly to make the choice yours; a port
+that cannot be bound then stops the script with the `sysctl` line to run.
+Amazon Linux 2023, t3.small and a 16 GiB root volume are comfortable; the
+script warns below that. Keep `DEBUG` false: the image has no Vite dev server,
+so `DEBUG=1` would break the assets.
 
-The demo password and session cookie travel in clear text over HTTP, and the
+The admin password and session cookie travel in clear text over HTTP, and the
 admin carries every role. Close the port when the demo ends.
 
 To rehearse the whole install away from AWS, `debian-demo.sh` runs the same
-sequence on a Debian/Ubuntu machine, as root, with no cloud metadata: it ends
-with a smoke test of `/healthz`, `/login/`, the static CSS and a real login
-with the demo account. Use it before touching the EC2 instance.
+sequence on a Debian/Ubuntu machine, as root, with no cloud metadata, on the
+same volumes: it ends with a smoke test of `/healthz`, `/login/`, the static
+CSS and a real login with the demo account. Use it before touching the EC2
+instance. `debian-demo.sh` builds with the host network on purpose, and the
+stack falls back to host networking when the machine cannot create network
+namespaces (no `/dev/net/tun`, the `pasta failed` error common in VMs and
+nested containers). Force a mode with `DEMO_NETWORK=host` or
+`DEMO_NETWORK=bridge`; in host mode PostgreSQL also listens on 5432 of the
+host, so keep that port closed.
 
-The build uses the host network on purpose, and the stack falls back to host
-networking when the machine cannot create network namespaces (no
-`/dev/net/tun`, the `pasta failed` error common in VMs and nested containers).
-Force a mode with `DEMO_NETWORK=host` or `DEMO_NETWORK=bridge`; in host mode
-PostgreSQL also listens on 5432 of the host, so keep that port closed.
+For a real install on a RHEL clone, use `alma-linux.sh` below rather than this
+rehearsal: same sequence, no network fallback, secrets kept in
+`/var/lib/revisetech`.
+
+## Install on AlmaLinux / Rocky / RHEL
+
+`alma-linux.sh` is the install path for the `dnf` family, run as root:
+
+```bash
+sudo bash deploy/alma-linux.sh
+```
+
+It installs Podman when missing, opens `DEMO_PORT` in firewalld when firewalld
+runs, builds the image, creates the volumes `revisetech-pgdata` and
+`revisetech-media`, starts PostgreSQL and Django in a pod named `revisetech`,
+creates the `admin` account, then checks `/healthz`, `/login/`,
+`/static/css/main.css`, `/admin/login/` and a real login. It exits non-zero if
+any of those checks fails.
+
+Defaults: port 80 (so the URL has no port), `DJANGO_ALLOWED_HOSTS=*`, user
+`admin`, state in `/var/lib/revisetech`. Override with `DEMO_PORT`,
+`DEMO_HOSTS`, `DEMO_ADMIN_USER`, `DEMO_STATE_DIR`, `GUNICORN_WORKERS`.
+
+Two secrets are generated once and kept in `/var/lib/revisetech` (mode 0600):
+
+- `db_password`, because `POSTGRES_PASSWORD` only applies to the first
+  `initdb` — a password drawn on every run would no longer match the role
+  stored in the volume;
+- `admin_password`, so a second run keeps the account password instead of
+  rotating it silently.
+
+Rerunning the script is safe: the pod is recreated, the volumes and the data
+stay.
+
+```bash
+# restart the stack on the existing data
+sudo bash deploy/alma-linux.sh
+
+# wipe everything
+podman pod rm -f revisetech
+podman volume rm revisetech-pgdata revisetech-media
+rm -rf /var/lib/revisetech
+```
+
+The script does not create a systemd unit: after a reboot the containers stay
+down until it runs again. For a service that restarts by itself, generate the
+units with `podman generate systemd --new --name revisetech`, or move to
+`compose.public.yaml`, which also terminates TLS.
+
+AlmaLinux ships SELinux in enforcing mode: named volumes are labelled by
+Podman, so no `:z` is needed, unlike a bind mount.
 
 ## Run with PostgreSQL
 

@@ -1,0 +1,59 @@
+name: Sync branches
+
+# main  → deploy : le paquet de conteneur suit le code applicatif.
+# main + deploy → rebuild : arborescence prête pour un hôte.
+#
+# Déclenché sur un push vers main ou deploy, et à la demande. Le workflow
+# pousse avec GITHUB_TOKEN, ce qui ne relance pas de workflow : pas de boucle.
+
+on:
+  push:
+    branches: [main, deploy]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-branches
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Identité du commit
+        run: |
+          git config user.name "revisetech-bot"
+          git config user.email "revisetech-bot@users.noreply.github.com"
+
+      # deploy ne porte que le paquet de conteneur : il doit contenir main.
+      - name: main → deploy
+        run: |
+          git fetch --no-tags origin main deploy
+          git checkout -B deploy origin/deploy
+          if ! git merge --no-edit origin/main; then
+            echo "::error::conflit en fusionnant main dans deploy : résolution manuelle requise"
+            git merge --abort || true
+            exit 1
+          fi
+          git push origin HEAD:deploy
+
+      # rebuild : tout vient de main, sauf deploy/ et .containerignore qui
+      # viennent de la branche deploy. Les hôtes suivent cette branche.
+      - name: rebuild = main + deploy/
+        run: |
+          git fetch --no-tags origin main deploy
+          git checkout -B rebuild origin/main
+          git checkout origin/deploy -- deploy .containerignore
+          git add -A
+          if git diff --cached --quiet; then
+            echo "rebuild déjà à jour"
+            exit 0
+          fi
+          git commit -m "rebuild: main@$(git rev-parse --short origin/main) + deploy@$(git rev-parse --short origin/deploy)"
+          git push --force origin rebuild

@@ -72,6 +72,9 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
     if comment and action in ["validate_content"]:
         sequence.regulator_comment = comment
 
+    if target == SequenceStatus.VALIDEE:
+        sequence.has_unreviewed_changes = False
+
     if target != previous:
         now = timezone.now()
         sequence.submitted_at = now if target == SequenceStatus.SOUMISE else None

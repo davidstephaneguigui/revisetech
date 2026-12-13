@@ -8,10 +8,16 @@
         <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
             <h1 class="h3 mb-0">{{ page_title }}</h1>
             <a
-                href="{{ import_back_url|default:dashboard_url }}"
-                class="btn btn-outline-secondary rounded-pill ms-auto"
+                href="{% url 'prompt_library' %}"
+                class="btn btn-outline-primary rounded-pill ms-auto"
             >
-                {{ import_back_label|default:"Retour à Mon Atelier" }}
+                Bibliothèque de prompts
+            </a>
+            <a
+                href="{{ import_back_url|default:dashboard_url }}"
+                class="btn btn-outline-secondary rounded-pill"
+            >
+                {{ import_back_label|default:"Retour à l’atelier de conception" }}
             </a>
         </header>
 

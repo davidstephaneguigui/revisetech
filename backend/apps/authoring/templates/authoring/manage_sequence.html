@@ -43,6 +43,12 @@
                         {{ sequence.get_status_display }}
                     </span>
 
+                    {% if sequence.status == 'VALIDEE' and sequence.has_unreviewed_changes %}
+                        <span class="badge bg-warning text-dark fs-6 rounded-pill px-3 py-2">
+                            Modifications à vérifier
+                        </span>
+                    {% endif %}
+
                     <!-- Bouton Supprimer (si brouillon) -->
                     {% if sequence.status == 'EN_COURS' %}
                         <form method="post" action="{% url 'delete_sequence' sequence.id %}" class="m-0" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer définitivement cette séquence ? Cette action est irréversible.');">
@@ -50,6 +56,8 @@
                             <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">Supprimer</button>
                         </form>
                     {% endif %}
+
+
 
                     <!-- Bouton retour -->
                     <a href="{% url 'designer_dashboard' %}{% if request.GET.from_status %}?status={{ request.GET.from_status|urlencode }}{% endif %}" class="btn btn-outline-secondary rounded-pill">
@@ -290,10 +298,12 @@
                 <form method="post">
                     {% csrf_token %}
                     <div class="modal-body">
-                        <div class="alert alert-warning">
-                            <strong>Attention :</strong> L'ajout d'une séance sera notifié au régulateur car il modifie la structure de la séquence, l'ajout de plusieurs séances peut entrainer
-                            une nouvelle demande de validation de l'intention par le régulateur.
-                        </div>
+                        {% if sequence.status == 'EN_COURS' %}
+                            <div class="alert alert-light border">
+                                Pour ajouter plusieurs séances d'un coup, passez par le
+                                <a href="{% url 'session_construction_guide' sequence.id %}">schéma et le prompt</a>.
+                            </div>
+                        {% endif %}
                         {% for field in session_form %}
                             <div class="mb-3">
                                 <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>

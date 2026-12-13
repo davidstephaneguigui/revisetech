@@ -26,12 +26,13 @@ def get_user_roles(user):
 # Du plus large au plus étroit : le compte lit son rôle le plus haut.
 ROLE_PRIORITY = ('Administrateur', 'Régulateur', 'Concepteur', 'Enseignant', 'Élève')
 
+# Page d'entrée de chaque espace : sa grille de tuiles, ou l'admin.
 PRIMARY_SPACES = {
     'Administrateur': 'admin:index',
     'Régulateur': 'regulator_space_home',
     'Concepteur': 'designer_space_home',
     'Enseignant': 'teacher_space_home',
-    'Élève': 'student_space_home',
+    'Élève': 'student_home',
 }
 
 # Préfixes d'URL : l'espace courant se lit dans l'adresse de la page.

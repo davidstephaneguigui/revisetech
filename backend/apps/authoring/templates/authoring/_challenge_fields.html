@@ -1,0 +1,66 @@
+<button
+    class="btn btn-outline-secondary w-100 text-start mb-2"
+    type="button"
+    data-bs-toggle="collapse"
+    data-bs-target="#challenge-fields"
+    aria-expanded="{% if form.is_challenge.value %}true{% else %}false{% endif %}"
+    aria-controls="challenge-fields"
+    id="challenge-fields-toggle"
+    {% if not form.is_challenge.value %}disabled{% endif %}
+>
+    Caractéristiques du défi
+</button>
+
+<div
+    class="collapse {% if form.is_challenge.value %}show{% endif %}"
+    id="challenge-fields"
+>
+    <div class="border rounded p-3 mb-3">
+        {% for field in form %}
+            {% if field.name == "difficulty" or field.name == "objective" %}
+                <div class="mb-3">
+                    <label for="{{ field.id_for_label }}" class="form-label">
+                        {{ field.label }}
+                    </label>
+                    {{ field }}
+                    {% if field.errors %}
+                        <div class="text-danger small">{{ field.errors.0 }}</div>
+                    {% endif %}
+                </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const checkbox = document.getElementById("id_is_challenge");
+        const section = document.getElementById("challenge-fields");
+        const button = document.getElementById("challenge-fields-toggle");
+
+        if (!checkbox || !section || !button || !window.bootstrap) {
+            return;
+        }
+
+        const fields = section.querySelectorAll("select, textarea, input");
+        const collapse = bootstrap.Collapse.getOrCreateInstance(section, {
+            toggle: false,
+        });
+
+        function sync() {
+            button.disabled = !checkbox.checked;
+            fields.forEach((field) => {
+                field.disabled = !checkbox.checked;
+            });
+
+            if (checkbox.checked) {
+                collapse.show();
+            } else {
+                collapse.hide();
+            }
+        }
+
+        checkbox.addEventListener("change", sync);
+        sync();
+    });
+</script>

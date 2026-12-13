@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import StudentProfileModal from './StudentProfileModal';
+import SuggestionBell from './SuggestionBell';
 
 export default function ArenaHeader({ student = {} }) {
   const profileDialog = useRef(null);
@@ -52,43 +53,57 @@ export default function ArenaHeader({ student = {} }) {
   };
   
   return (
-    <header className="bg-white shadow-sm position-relative z-3 mb-3">
-      <div className="d-flex justify-content-between align-items-center p-3">
+    <header
+      className="bg-white shadow-sm position-relative z-3 mb-3"
+      style={{ marginTop: '0.75rem' }}
+    >
+      <div
+        className="d-flex justify-content-between align-items-center"
+        style={{ padding: '0.75rem' }}
+      >
         
         <div className="d-flex align-items-center gap-3">
-          <button onClick={toggleMenu} className="btn btn-light border-0 p-1 fs-3" style={{ lineHeight: 1 }}>
+          <button onClick={toggleMenu} className="btn btn-light border-0 p-0 fs-5" style={{ lineHeight: 1 }}>
             {isMenuOpen ? '✕' : '☰'}
           </button>
           <Link to="/" className="text-decoration-none" onClick={closeMenu}>
-            <h4 className="fw-bold mb-0" style={{ color: '#6a1b9a' }}>Revisetech</h4>
+            <h5 className="fw-bold mb-0" style={{ color: '#6a1b9a' }}>Revisetech</h5>
           </Link>
         </div>
 
-        <button
-          ref={profileButton}
-          type="button"
-          aria-label="Mon profil"
-          aria-haspopup="dialog"
-          className="btn rounded-circle text-white fw-bold p-0"
-          style={{ width: '40px', height: '40px', backgroundColor: '#6a1b9a' }}
-          onClick={(event) => {
-            closeMenu();
+        <div className="d-flex align-items-center gap-3">
+          <SuggestionBell />
+          <button
+            ref={profileButton}
+            type="button"
+            aria-label="Mon profil"
+            aria-haspopup="dialog"
+            className="btn rounded-circle text-white fw-bold p-0"
+            style={{
+              width: '34px',
+              height: '34px',
+              fontSize: '0.9rem',
+              backgroundColor: '#6a1b9a',
+            }}
+            onClick={(event) => {
+              closeMenu();
 
-            const button = event.currentTarget.getBoundingClientRect();
-            const dialog = profileDialog.current;
-            if (dialog.open) {
-              dialog.close();
-              return;
-            }
-            const top = button.bottom + 8;
-            dialog.style.top = `${top}px`;
-            dialog.style.right = 'max(1rem, calc((100% - 420px) / 2))';
-            dialog.style.maxHeight = `calc(100dvh - ${top + 16}px)`;
-            dialog.show();
-          }}
-        >
-          {initials}
-        </button>
+              const button = event.currentTarget.getBoundingClientRect();
+              const dialog = profileDialog.current;
+              if (dialog.open) {
+                dialog.close();
+                return;
+              }
+              const top = button.bottom + 8;
+              dialog.style.top = `${top}px`;
+              dialog.style.right = 'max(1rem, calc((100% - 420px) / 2))';
+              dialog.style.maxHeight = `calc(100dvh - ${top + 16}px)`;
+              dialog.show();
+            }}
+          >
+            {initials}
+          </button>
+        </div>
       </div>
 
       <StudentProfileModal
@@ -111,12 +126,6 @@ export default function ArenaHeader({ student = {} }) {
                 <a href="/i18n/setlang/?language=en" className="btn btn-sm btn-outline-secondary" onClick={closeMenu}>EN</a>
               </div>
             </div>
-
-            {/* Notifications */}
-            <a href="#" onClick={(e) => { e.preventDefault(); alert("Les notifications arrivent bientôt !"); }} className="d-flex justify-content-between align-items-center border-bottom pb-2 text-decoration-none text-dark">
-              <span className="text-muted fw-bold">Notifications</span>
-              <span className="btn btn-light rounded-circle p-2 fs-5">🔔</span>
-            </a>
 
             {/* Aide */}
             <a href="/help/" className="d-flex justify-content-between align-items-center border-bottom pb-2 text-decoration-none text-dark" onClick={closeMenu}>

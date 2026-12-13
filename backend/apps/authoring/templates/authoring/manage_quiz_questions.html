@@ -16,7 +16,7 @@
                 </a>
             </div>
 
-            <h2 class="mb-4">Questions du Quiz : {{ activity.title }}</h2>
+            <h2 class="mb-4">Questions : {{ activity.title }}</h2>
 
             <!-- Messages -->
             {% if messages %}
@@ -39,7 +39,9 @@
                                 <strong>{{ question.text }}</strong>
                             </div>
                             <div class="d-flex gap-2">
-                                <a href="{% url 'manage_question_choices' question.id %}" class="btn btn-sm btn-outline-primary rounded-pill">Gérer les choix</a>
+                                {% if question.question_type == 'CHOICE' %}
+                                    <a href="{% url 'manage_question_choices' question.id %}" class="btn btn-sm btn-outline-primary rounded-pill">Gérer les choix</a>
+                                {% endif %}
                                 <form method="post" action="{% url 'delete_question' question.id %}" class="m-0" onsubmit="return confirm('Supprimer cette question ?');">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Supprimer</button>
@@ -61,6 +63,14 @@
                     <form method="post">
                         {% csrf_token %}
                         
+                        {% if form.errors %}
+                            <div class="alert alert-danger small">
+                                Vérifiez la question.
+                                {{ form.non_field_errors }}
+                                {{ form.expected_answer.errors }}
+                            </div>
+                        {% endif %}
+
                         <div class="row mb-3">
                             <div class="col-md-2">
                                 <label for="{{ form.order.id_for_label }}" class="form-label fw-bold">{{ form.order.label }}</label>
@@ -72,13 +82,36 @@
                             </div>
                         </div>
 
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label for="{{ form.question_type.id_for_label }}" class="form-label fw-bold">{{ form.question_type.label }}</label>
+                                {{ form.question_type }}
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <label for="{{ form.expected_answer.id_for_label }}" class="form-label fw-bold">{{ form.expected_answer.label }}</label>
+                                {{ form.expected_answer }}
+                                <div class="form-text">Pour une réponse écrite uniquement.</div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <label for="{{ form.keywords.id_for_label }}" class="form-label fw-bold">{{ form.keywords.label }}</label>
+                                {{ form.keywords }}
+                                <div class="form-text">Mots-clés séparés par des virgules ; pour une réponse écrite uniquement.</div>
+                            </div>
+                        </div>
+
                         <hr class="my-4">
-                        <h6 class="fw-bold mb-3">Choix de réponses (cochez la bonne réponse)</h6>
-                        
+                        <h6 class="fw-bold mb-3">Choix de réponses (questions à choix uniquement)</h6>
+
                         {% for i in "1234" %}
                         <div class="input-group mb-2">
                             <div class="input-group-text">
-                                <input class="form-check-input mt-0" type="radio" name="correct_choice" value="{{ forloop.counter }}" required>
+                                <input class="form-check-input mt-0" type="radio" name="correct_choice" value="{{ forloop.counter }}">
                             </div>
                             <input type="text" class="form-control" name="choice_{{ forloop.counter }}" placeholder="Texte du choix {{ forloop.counter }}">
                         </div>

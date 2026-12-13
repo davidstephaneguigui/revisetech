@@ -10,8 +10,10 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer
 from apps.pedagogy.models import Activity, Choice, Sequence, Session, SessionPhase
+from apps.pedagogy.services import flag_activity_sequences_for_review
 
 from ..forms import ActivityForm, SessionDetailImportForm, SessionForm
+from ..prompts import prompt_text
 
 
 @login_required
@@ -84,6 +86,11 @@ def session_detail_construction_guide(request, session_id):
                         question = activity.questions.create(
                             text=question_data["text"],
                             order=question_order,
+                            question_type=question_data.get(
+                                "question_type", "CHOICE"
+                            ),
+                            expected_answer=question_data.get("expected_answer", ""),
+                            keywords=question_data.get("keywords", ""),
                         )
                         Choice.objects.bulk_create(
                             [
@@ -92,7 +99,7 @@ def session_detail_construction_guide(request, session_id):
                                     text=choice["text"],
                                     is_correct=choice["is_correct"],
                                 )
-                                for choice in question_data["choices"]
+                                for choice in question_data.get("choices", [])
                             ]
                         )
 
@@ -122,18 +129,10 @@ def session_detail_construction_guide(request, session_id):
             "schema_filename": schema_path.name,
             "import_back_url": reverse("manage_session", args=[session.pk]),
             "import_back_label": "Retour à la séance",
-            "import_prompt": (
-                f"Prépare le déroulé de la séance « {session.name} » à partir "
-                f"du support joint. Objectif : {session.objective or 'à déduire du support'}.\n"
-                "Dans phases, décris les temps de travail dans l’ordre. "
-                "Pour chacun, indique ce que font l’enseignant et les élèves. "
-                "Ajoute une durée indicative si elle est raisonnablement estimable.\n"
-                "Lorsqu’une activité est utile dans Revisetech, rédige son texte, "
-                "son énoncé, son protocole ou ses questions de quiz. "
-                "Pour une mise en commun orale, les consignes dans instructions "
-                "peuvent suffire.\n"
-                "Renvoie uniquement un objet JSON conforme au schéma joint, "
-                "avec schema_version égal à 1."
+            "import_prompt": prompt_text(
+                "session_detail",
+                name=session.name,
+                objective=session.objective or "à déduire du support",
             ),
         },
     )
@@ -164,6 +163,7 @@ def manage_session(request, session_id, sequence_id=None):
             activity = form.save(commit=False)
             activity.save()
             activity.sessions.add(session)
+            flag_activity_sequences_for_review(activity)
             messages.success(request, "L'activité a été créée avec succès.")
             return redirect(
                 "manage_session",

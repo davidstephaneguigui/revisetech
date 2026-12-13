@@ -1,108 +1,507 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-/** Display the student's quiz results, completed sequences, and badges. */
+function getCookie(name) {
+  const cookies = document.cookie ? document.cookie.split(';') : [];
+
+  for (const cookie of cookies) {
+    const trimmed = cookie.trim();
+    if (trimmed.startsWith(`${name}=`)) {
+      return decodeURIComponent(trimmed.slice(name.length + 1));
+    }
+  }
+
+  return null;
+}
+
+async function fetchJson(url, signal) {
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  return response.json();
+}
+
+async function fetchProgram(signal) {
+  return fetchJson('/eleve/api/progression/', signal);
+}
+
+/** Affiche la progression de l'élève : séquences ordonnées, séances dépliables. */
 export default function StudentProgression() {
-  const [progress, setProgress] = useState(null);
+  const [sequences, setSequences] = useState(null);
   const [error, setError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [openSequenceId, setOpenSequenceId] = useState(null);
+  const [sessionsBySequence, setSessionsBySequence] = useState({});
 
   useEffect(() => {
     const controller = new AbortController();
 
-    fetch('/eleve/api/progression/', {
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
-        return response.json();
-      })
-      .then(setProgress)
+    fetchProgram(controller.signal)
+      .then(setSequences)
       .catch(() => {
         if (!controller.signal.aborted) {
-          setError('Impossible de charger ta progression.');
+          setError('Impossible de charger le programme.');
         }
       });
 
     return () => controller.abort();
   }, []);
 
-  const completionPercent = progress && progress.total_sequences > 0
-  ? Math.round(100 * progress.completed_sequences / progress.total_sequences)
-  : 0;
+  const refresh = async () => {
+    try {
+      setSequences(await fetchProgram());
+    } catch {
+      setError('Impossible de recharger le programme.');
+    }
+  };
+
+  const saveOrder = async (ordered) => {
+    setIsSaving(true);
+    setError('');
+
+    try {
+      const response = await fetch('/eleve/api/progression/order/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken'),
+        },
+        body: JSON.stringify({ sequences: ordered.map((item) => item.id) }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+    } catch {
+      setError("L'ordre n'a pas pu être enregistré.");
+      await refresh();
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const togglePostponed = async (sequence, postponed) => {
+    setIsSaving(true);
+    setError('');
+
+    try {
+      const response = await fetch(
+        `/eleve/api/progression/${sequence.id}/postpone/`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: JSON.stringify({ postponed }),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      await refresh();
+    } catch {
+      setError("Le changement n'a pas pu être enregistré.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const moveSequence = (index, offset) => {
+    if (sequences === null) {
+      return;
+    }
+
+    const active = sequences.filter((item) => !item.is_postponed);
+    const postponed = sequences.filter((item) => item.is_postponed);
+    const target = index + offset;
+
+    if (target < 0 || target >= active.length) {
+      return;
+    }
+
+    const reordered = [...active];
+    [reordered[index], reordered[target]] = [
+      reordered[target],
+      reordered[index],
+    ];
+    const ordered = [...reordered, ...postponed];
+    setSequences(ordered);
+    saveOrder(ordered);
+  };
+
+  const loadSessions = async (sequence) => {
+    if (sessionsBySequence[sequence.id]) {
+      return;
+    }
+
+    try {
+      const sessions = await fetchJson(
+        `/eleve/api/sequences/${sequence.id}/sessions/`
+      );
+      setSessionsBySequence((current) => ({
+        ...current,
+        [sequence.id]: sessions,
+      }));
+    } catch {
+      setError('Impossible de charger les séances.');
+    }
+  };
+
+  const toggleSessions = (sequence) => {
+    if (openSequenceId === sequence.id) {
+      setOpenSequenceId(null);
+      return;
+    }
+
+    setOpenSequenceId(sequence.id);
+    loadSessions(sequence);
+  };
+
+  const saveSessionOrder = async (sequenceId, ordered) => {
+    setIsSaving(true);
+    setError('');
+
+    try {
+      const response = await fetch(
+        `/eleve/api/sequences/${sequenceId}/sessions/order/`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: JSON.stringify({ sessions: ordered.map((item) => item.id) }),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+    } catch {
+      setError("L'ordre des séances n'a pas pu être enregistré.");
+      try {
+        const sessions = await fetchJson(
+          `/eleve/api/sequences/${sequenceId}/sessions/`
+        );
+        setSessionsBySequence((current) => ({
+          ...current,
+          [sequenceId]: sessions,
+        }));
+      } catch {
+        // L'erreur d'ordre est déjà affichée.
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const moveSession = (sequenceId, index, offset) => {
+    const current = sessionsBySequence[sequenceId];
+
+    if (!current) {
+      return;
+    }
+
+    const activeSessions = current.filter((item) => !item.is_postponed);
+    const postponedSessions = current.filter((item) => item.is_postponed);
+    const target = index + offset;
+
+    if (target < 0 || target >= activeSessions.length) {
+      return;
+    }
+
+    const reordered = [...activeSessions];
+    [reordered[index], reordered[target]] = [
+      reordered[target],
+      reordered[index],
+    ];
+    const ordered = [...reordered, ...postponedSessions];
+    setSessionsBySequence((all) => ({ ...all, [sequenceId]: ordered }));
+    saveSessionOrder(sequenceId, ordered);
+  };
+
+  const toggleSessionPostponed = async (sequence, session, postponed) => {
+    setIsSaving(true);
+    setError('');
+
+    try {
+      const response = await fetch(
+        `/eleve/api/sessions/${session.id}/postpone/`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: JSON.stringify({ postponed }),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const sessions = await fetchJson(
+        `/eleve/api/sequences/${sequence.id}/sessions/`
+      );
+      setSessionsBySequence((current) => ({
+        ...current,
+        [sequence.id]: sessions,
+      }));
+    } catch {
+      setError("Le changement n'a pas pu être enregistré.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const active = (sequences ?? []).filter((item) => !item.is_postponed);
+  const postponed = (sequences ?? []).filter((item) => item.is_postponed);
 
   return (
-    <main className="container py-3 px-3" style={{ maxWidth: '540px' }}>
+    <main className="container py-3 px-2 mx-auto" style={{ maxWidth: '720px' }}>
       <Link to="/" className="btn btn-outline-secondary btn-sm rounded-pill mb-3">
         ← Retour
       </Link>
-      <h1 className="h4 fw-bold mb-4">Ma progression</h1>
+      <h1 className="h4 fw-bold mb-1">Progression</h1>
+      <p className="text-muted small mb-2">
+        Utilise les flèches pour choisir ton ordre ; ouvre une séquence pour
+        régler ses séances.
+      </p>
 
-      {error && <p role="alert" className="text-danger">{error}</p>}
-      {!error && !progress && <p role="status">Chargement de ta progression…</p>}
+      {error && <p role="alert" className="text-danger small">{error}</p>}
 
-      {progress && (
-        <>
-          <section
-            className="card border-0 rounded-4 shadow-sm text-white p-4 mb-3"
-            style={{ background: 'linear-gradient(135deg, #4a148c, #7b1fa2)' }}
-          >
-            <h2 className="h6 mb-2">Score moyen</h2>
-            <p className="display-5 fw-bold mb-2">
-              {progress.average_score === null
-                ? '—'
-                : `${progress.average_score.toLocaleString('fr-FR')} / 20`}
-            </p>
-            <p className="mb-0">
-              {progress.average_score === null
-                ? 'Aucun score enregistré'
-                : `${progress.quizzes_done} ${progress.quizzes_done === 1 ? 'quiz réalisé' : 'quiz réalisés'}`}
-            </p>
-          </section>
+      {sequences === null && !error && (
+        <p role="status" className="text-muted">Chargement de ta progression…</p>
+      )}
 
-          <section className="card border-0 rounded-4 shadow-sm p-3 mb-4">
-            <div className="d-flex justify-content-between align-items-center gap-2 mb-2">
-              <h2 className="h6 mb-0">Séquences terminées</h2>
-              <span className="fw-bold">
-                {progress.completed_sequences} / {progress.total_sequences}
-              </span>
-            </div>
-            <div
-              className="progress"
-              role="progressbar"
-              aria-label="Séquences terminées"
-              aria-valuenow={completionPercent}
-              aria-valuemin={0}
-              aria-valuemax={100}
+      {sequences !== null && active.length === 0 && postponed.length === 0 && (
+        <p className="text-muted">Aucune séquence dans ta progression.</p>
+      )}
+
+      {active.length > 0 && (
+        <ul className="list-unstyled mb-2">
+          {active.map((sequence, index) => (
+            <li
+              key={sequence.id}
+              className="card shadow-sm border-0 rounded-3 mb-2"
             >
-              <div
-                className="progress-bar"
-                style={{ width: `${completionPercent}%`, backgroundColor: '#7b1fa2' }}
-              />
-            </div>
-          </section>
+              <div className="card-body py-2">
+                <div className="d-flex align-items-start gap-2">
+                  <div className="flex-grow-1">
+                    <div className="fw-semibold">{sequence.name}</div>
+                    <div className="small text-uppercase text-muted">
+                      {sequence.chapter_name}
+                    </div>
+                  </div>
+                  <div className="d-flex gap-1">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm rounded-pill px-3 py-0"
+                      onClick={() => toggleSessions(sequence)}
+                      aria-expanded={openSequenceId === sequence.id}
+                      aria-label={`${
+                        openSequenceId === sequence.id ? 'Fermer' : 'Ouvrir'
+                      } les séances de ${sequence.name}`}
+                    >
+                      {openSequenceId === sequence.id ? 'Fermer' : 'Ouvrir'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
+                      onClick={() => moveSequence(index, -1)}
+                      disabled={isSaving || index === 0}
+                      aria-label={`Monter ${sequence.name}`}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
+                      onClick={() => moveSequence(index, 1)}
+                      disabled={isSaving || index === active.length - 1}
+                      aria-label={`Descendre ${sequence.name}`}
+                    >
+                      ↓
+                    </button>
+                  </div>
+                </div>
+                <div
+                  className="d-flex align-items-center justify-content-end gap-1 mt-1 fst-italic"
+                  style={{ color: '#e65100', fontSize: '0.75rem' }}
+                >
+                  <input
+                    type="checkbox"
+                    className="form-check-input mt-0"
+                    style={{ accentColor: '#e65100' }}
+                    checked={false}
+                    disabled={isSaving}
+                    onChange={() => togglePostponed(sequence, true)}
+                    aria-label={`Mettre ${sequence.name} en attente`}
+                  />
+                  <span className="mb-0">Mettre en attente</span>
+                </div>
+                {openSequenceId === sequence.id && (
+                  <div className="mt-2">
+                    {!sessionsBySequence[sequence.id] ? (
+                      <p className="small text-muted mb-0">
+                        Chargement des séances…
+                      </p>
+                    ) : (
+                      <SessionList
+                        sequence={sequence}
+                        sessions={sessionsBySequence[sequence.id]}
+                        isSaving={isSaving}
+                        onMove={moveSession}
+                        onPostpone={(session, postponedSession) =>
+                          toggleSessionPostponed(
+                            sequence,
+                            session,
+                            postponedSession
+                          )
+                        }
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
-          <section>
-            <h2 className="h5">Mes badges</h2>
-            {progress.badges.length === 0 ? (
-              <p className="text-muted">Tu n’as pas encore obtenu de badge.</p>
-            ) : (
-              <ul className="list-group">
-                {progress.badges.map((badge) => (
-                  <li key={badge.id} className="list-group-item">
-                    <div className="fw-bold">{badge.sequence__name}</div>
-                    <small className="text-muted">
-                      Obtenu le {new Date(badge.date_obtained).toLocaleDateString('fr-FR')}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
+      {sequences !== null && active.length === 0 && postponed.length > 0 && (
+        <p className="text-muted">Aucune séquence active.</p>
+      )}
+
+      {postponed.length > 0 && (
+        <details className="mt-4">
+          <summary className="text-muted fw-semibold">
+            En attente ({postponed.length})
+          </summary>
+          <ul className="list-unstyled mt-2 mb-0">
+            {postponed.map((sequence) => (
+              <li
+                key={sequence.id}
+                className="card border-0 bg-light rounded-3 mb-2"
+              >
+                <div className="card-body py-2">
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="fw-semibold">{sequence.name}</span>
+                    <span className="ms-auto small text-uppercase text-muted">
+                      {sequence.chapter_name}
+                    </span>
+                  </div>
+                  <div
+                    className="d-flex align-items-center justify-content-end gap-1 mt-1 fst-italic"
+                    style={{ color: '#1565c0', fontSize: '0.75rem' }}
+                  >
+                    <input
+                      type="checkbox"
+                      className="form-check-input mt-0"
+                      style={{ accentColor: '#1565c0' }}
+                      checked={false}
+                      disabled={isSaving}
+                      onChange={() => togglePostponed(sequence, false)}
+                      aria-label={`Remettre ${sequence.name} dans la progression`}
+                    />
+                    <span className="mb-0">Remettre dans la progression</span>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </main>
+  );
+}
+
+function SessionList({ sequence, sessions, isSaving, onMove, onPostpone }) {
+  const active = sessions.filter((item) => !item.is_postponed);
+  const postponed = sessions.filter((item) => item.is_postponed);
+
+  return (
+    <>
+      {active.length === 0 && postponed.length === 0 && (
+        <p className="small text-muted mb-0">Aucune séance.</p>
+      )}
+
+      {active.length > 0 && (
+        <ul className="list-unstyled mb-0">
+          {active.map((session, index) => (
+            <li
+              key={session.id}
+              className="d-flex align-items-center gap-2 border-top py-1"
+            >
+              <input
+                type="checkbox"
+                className="form-check-input mt-0"
+                style={{ accentColor: '#e65100' }}
+                checked={false}
+                disabled={isSaving}
+                onChange={() => onPostpone(session, true)}
+                aria-label={`Mettre ${session.name} en attente`}
+              />
+              <span className="small flex-grow-1">{session.name}</span>
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
+                onClick={() => onMove(sequence.id, index, -1)}
+                disabled={isSaving || index === 0}
+                aria-label={`Monter ${session.name}`}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
+                onClick={() => onMove(sequence.id, index, 1)}
+                disabled={isSaving || index === active.length - 1}
+                aria-label={`Descendre ${session.name}`}
+              >
+                ↓
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {postponed.length > 0 && (
+        <details className="mt-1">
+          <summary className="small text-muted">
+            En attente ({postponed.length})
+          </summary>
+          <ul className="list-unstyled mt-1 mb-0">
+            {postponed.map((session) => (
+              <li
+                key={session.id}
+                className="d-flex align-items-center gap-2 border-top py-1"
+              >
+                <input
+                  type="checkbox"
+                  className="form-check-input mt-0"
+                  style={{ accentColor: '#1565c0' }}
+                  checked={false}
+                  disabled={isSaving}
+                  onChange={() => onPostpone(session, false)}
+                  aria-label={`Remettre ${session.name} dans la progression`}
+                />
+                <span className="small flex-grow-1">{session.name}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
 }

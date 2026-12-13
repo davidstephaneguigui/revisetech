@@ -1,6 +1,6 @@
 from django import forms
 
-from apps.pedagogy.models import Activity, Sequence
+from apps.pedagogy.models import Activity, Sequence, Session
 
 from .models import Classe, Suggestion
 
@@ -48,16 +48,61 @@ class JoinClassForm(forms.Form):
     )
 
 
+class SuggestionSessionChoiceField(forms.ModelChoiceField):
+    """Affiche la séance avec sa séquence, sans ambiguïté de numéro."""
+
+    def label_from_instance(self, session):
+        return f"{session.sequence.name} — Séance {session.order} : {session.name}"
+
+
 class SuggestionForm(forms.ModelForm):
+    session = SuggestionSessionChoiceField(
+        queryset=Session.objects.none(),
+        required=False,
+        label="Séance à suggérer",
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
+
     class Meta:
         model = Suggestion
-        fields = ['activity', 'message']
+        fields = ['activity', 'session', 'message']
         widgets = {
             'activity': forms.Select(attrs={'class': 'form-select'}),
             'message': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Ex: Révise bien ce chapitre avant le prochain contrôle.'}),
         }
         labels = {
-            'activity': 'Activité à suggérer',
+            'activity': 'Activité à suggérer (facultatif)',
+            'message': 'Message (optionnel)',
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.errors:
+            return cleaned
+        activity = cleaned.get('activity')
+        session = cleaned.get('session')
+        if bool(activity) == bool(session):
+            raise forms.ValidationError(
+                "Choisissez une activité ou une séance, et une seule."
+            )
+        return cleaned
+
+
+class ClassSuggestionForm(forms.ModelForm):
+    session = SuggestionSessionChoiceField(
+        queryset=Session.objects.none(),
+        label="Séance à suggérer",
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
+    class Meta:
+        model = Suggestion
+        fields = ['session', 'message']
+        widgets = {
+            'message': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Ex: Revois cette séance avant le contrôle.'}),
+        }
+        labels = {
             'message': 'Message (optionnel)',
         }
 

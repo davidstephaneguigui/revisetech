@@ -15,49 +15,61 @@ export default function StudentHub() {
 
   const cards = [
     {
-      title: "Mon classeur",
-      icon: "📚",
+      title: "Cours et TP",
+      icon: "📖",
       color: "linear-gradient(135deg, #7b1fa2, #4a148c)", // Violet
       url: "/classeur"
     },
     {
-      title: "Mes défis",
+      title: "Exercices et Quiz",
+      icon: "✏️",
+      color: "linear-gradient(135deg, #1976d2, #0d47a1)", // Bleu
+      url: "/classeur?tab=exercices"
+    },
+    {
+      title: "Défis",
       icon: "🎯",
       color: "linear-gradient(135deg, #d32f2f, #b71c1c)", // Rouge
       url: "/defis"
     },
     {
-      title: "Mes outils",
-      icon: "🛠️",
+      title: "Progression",
+      icon: "🗂️",
       color: "linear-gradient(135deg, #00897b, #004d40)", // Sarcelle
+      url: "/progression"
+    },
+    {
+      title: "Outils",
+      icon: "🛠️",
+      color: "linear-gradient(135deg, #ef6c00, #e65100)", // Orange
       url: "/outils"
     },
     {
-      title: "Ma progression",
+      title: "Score",
       icon: "📊",
-      color: "linear-gradient(135deg, #1976d2, #0d47a1)", // Bleu
-      url: "/progression"
+      color: "linear-gradient(135deg, #388e3c, #1b5e20)", // Vert
+      url: "/score"
     }
   ];
 
   const lastSequenceTitle = userData.lastSequenceTitle?.trim();
 
   return (
-    <main className="container mx-auto py-3 py-md-4 px-3" style={{ maxWidth: '540px' }}>
+    <main className="hub-page px-3 py-3 py-md-4">
       <header className="text-center mb-4">
         <h1 className="h4 fw-bold mb-2">Bonjour {userData.firstName} !</h1>
         <p className="text-muted mb-0 mx-auto" style={{ maxWidth: '36ch', fontSize: '0.95rem' }}>
           {lastSequenceTitle ? (
             <>Dernière séquence travaillée : <strong>{lastSequenceTitle}</strong>.</>
           ) : (
-            'Prêt pour tes révisions ? Choisis une rubrique pour commencer.'
+            'Choisis une rubrique.'
           )}
         </p>
       </header>
 
-      <div className="row g-3 justify-content-center">
+      <div className="hub-grid">
         {cards.map((card, index) => (
-          <div className="col-6" key={index}>
+          <div key={index}>
             <Link 
               to={card.url} 
               className="text-decoration-none"
@@ -73,7 +85,7 @@ export default function StudentHub() {
                   flexDirection: 'column',
                   justifyContent: 'center',
                   alignItems: 'center',
-                  aspectRatio: '1 / 1'
+                  aspectRatio: '4 / 3'
                 }}
               >
                 {/* Icône : Taille fluide */}
@@ -81,13 +93,14 @@ export default function StudentHub() {
                   {card.icon}
                 </div>
                 
-                {/* Titre : Taille fluide et en GRAS */}
-                <h6 
-                  className="fw-bold mb-0 px-2" 
-                  style={{ 
-                    fontSize: 'clamp(1.125rem, 2vw, 1.3rem)', 
-                    letterSpacing: '-0.3px',
-                    lineHeight: '1.1'
+                {/* Titre : fluide, une taille en moins et graisse normale */}
+                <h6
+                  className="fw-normal mb-0 px-2"
+                  style={{
+                    fontSize: 'clamp(0.95rem, 1.6vw, 1.05rem)',
+                    lineHeight: '1.1',
+                    maxWidth: '100%',
+                    overflowWrap: 'break-word'
                   }}
                 >
                   {card.title}
@@ -99,7 +112,10 @@ export default function StudentHub() {
       </div>
 
       <p className="text-center fst-italic text-muted small mt-4 mb-0">
-        Chaque petit pas compte. À ton rythme !
+        Va à ton rythme !
+      </p>
+      <p className="text-center fst-italic text-muted small mt-2 mb-0">
+        Chaque petit pas compte.
       </p>
     </main>
   );

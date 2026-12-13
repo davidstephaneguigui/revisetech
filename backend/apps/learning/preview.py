@@ -68,6 +68,16 @@ def is_catalogue(request):
     )
 
 
+def is_preview(request):
+    """Un compte consulte l'espace d'un élève sans être cet élève."""
+    return previewed_student(request) is not None
+
+
+def is_read_only(request):
+    """Un aperçu ne modifie rien : élève prévisualisé ou catalogue."""
+    return is_preview(request) or is_catalogue(request)
+
+
 def resolve_subject(request):
     """Le compte dont on lit les données : l'élève prévisualisé, ou soi-même."""
     return previewed_student(request) or request.user

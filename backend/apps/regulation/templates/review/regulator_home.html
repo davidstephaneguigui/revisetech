@@ -118,7 +118,11 @@
                                 {% for seq in tab.published %}
                                     <div class="list-group-item d-flex justify-content-between align-items-center p-3 bg-light">
                                         <div>
-                                            <strong>{{ seq.name }}</strong><br>
+                                            <strong>{{ seq.name }}</strong>
+                                            {% if seq.has_unreviewed_changes %}
+                                                <span class="badge bg-warning text-dark ms-2">Modifications à vérifier</span>
+                                            {% endif %}
+                                            <br>
                                             <span class="text-muted small">Par {{ seq.creator.username }}</span>
                                         </div>
                                         <a href="{% url 'regulator_sequence_exam' seq.id %}?type=published" class="btn btn-sm btn-outline-success rounded-pill px-3">Lire</a>
@@ -165,6 +169,9 @@
                                                     <span class="badge bg-primary">{{ seq.get_status_display }}</span>
                                                 {% else %}
                                                     <span class="badge bg-dark">{{ seq.get_status_display }}</span>
+                                                {% endif %}
+                                                {% if seq.has_unreviewed_changes %}
+                                                    <span class="badge bg-warning text-dark ms-1">Modifications à vérifier</span>
                                                 {% endif %}
                                             </td>
                                             <td class="text-end pe-4">

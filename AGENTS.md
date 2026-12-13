@@ -13,15 +13,15 @@ Deux applications partagent une seule base Django :
 
 ### Serveurs
 
-Lancer les commandes backend depuis `backend/`, sinon `load_dotenv()` ne trouve
-pas `backend/.env`. Un environnement Linux provisionné existe dans
-`backend/.venv` ; le `.venv` à la racine est un environnement Windows.
+  Lancer les commandes backend depuis `backend/`, sinon `load_dotenv()` ne trouve
+  pas `backend/.env`. Un environnement Linux provisionné existe dans
+  `backend/.venv` ; le `.venv` à la racine est un environnement Windows.
 
-```bash
-cd backend && ./.venv/bin/python manage.py migrate
-cd backend && ./.venv/bin/python manage.py runserver
-cd frontend && npm run dev
-```
+  ```bash
+  cd backend && ./.venv/bin/python manage.py migrate
+  cd backend && ./.venv/bin/python manage.py runserver
+  cd frontend && npm run dev
+  ```
 
 ### Lint et build
 
@@ -35,6 +35,7 @@ cd frontend && npm run build             # écrit frontend/dist/manifest.json
 ### Tests
 
 Toujours `--settings=config.settings_test`, et toujours restreindre la découverte à `apps` :
+(et toujours, toujours, toujours mettre le chemin de commande de tests en absolu)
 
 ```bash
 cd backend && ./.venv/bin/python manage.py test apps --settings=config.settings_test
@@ -190,19 +191,27 @@ de modèle sont en français : les conserver.
 Avant de retirer un champ, compter les tests et l'admin : ce sont eux qui
 cassent, pas la production.
 
+Quand on donne des numéros de ligne pour un copier-coller, recalculer les
+numéros après chaque ajout ou suppression : on sait combien de lignes on ajoute
+et combien on en retire, donc les indications suivantes doivent en tenir compte.
+
 ## Sessions
 
 Une session traite **un seul item du plan**, jamais un lot. Son périmètre est
 écrit au départ : ce qui entre, ce qui n'entre pas. Ce qui n'entre pas est
 reporté, pas traité « tant qu'on y est ».
 
-Son dernier message est une clôture, au format fixe :
+
+Son dernier message est une clôture, au format fixe. Les lignes de
+continuation s'alignent sous la valeur de leur rubrique, jamais en colonne 1 :
 
 ```text
 Fait    : hash, contenu du commit
+          suite du contenu
 Vérifié : tests, tables, greps, migrations
 Reste   : ce qui est reporté, et pourquoi
-Suivant : titre de la session suivante, périmètre, décision
+Suivant : titre de la session suivante, périmètre,
+          décision
 ```
 
 Après la clôture, la session est finie : aucune commande, aucune nouvelle

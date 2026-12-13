@@ -3,7 +3,8 @@ import ArenaHeader from './ArenaHeader';
 import StudentHub from '../features/accueil/StudentHub';
 import StudentChallenges, { ChallengeQuiz } from '../features/defis/StudentChallenges';
 import StudentNotebook from '../features/classeur/StudentNotebook';
-import ChapterDetail from '../features/classeur/ChapterDetail';
+import StudentProgression from '../features/progression/StudentProgression';
+import SequenceDetail from '../features/classeur/SequenceDetail';
 import ActivityPlayer from '../features/classeur/ActivityPlayer';
 import StudentTools from '../features/outils/StudentTools';
 import SimpleCalculator from '../features/outils/calculatrice/SimpleCalculator';
@@ -11,7 +12,7 @@ import ScientificCalculator from '../features/outils/calculatrice/ScientificCalc
 import BaseConverter from '../features/outils/convertisseur/BaseConverter';
 import ElectricityTools from '../features/outils/electricite/ElectricityTools';
 import LogicTools from '../features/outils/logique/LogicTools';
-import StudentProgression from '../features/progression/StudentProgression';
+import StudentScore from '../features/score/StudentScore';
 
 
 export default function ArenaApp() {
@@ -28,8 +29,8 @@ export default function ArenaApp() {
         <Route path="/defis" element={<StudentChallenges />} />
         <Route path="/defis/quiz/:id" element={<ChallengeQuiz />} />
         <Route path="/classeur" element={<StudentNotebook />} />
-        <Route path="/classeur/chapitre/:chapterId" element={<ChapterDetail />} />
-        <Route path="/classeur/chapitre/:chapterId/activite/:activityId" element={<ActivityPlayer />} />
+        <Route path="/classeur/sequence/:sequenceId" element={<SequenceDetail />} />
+        <Route path="/classeur/sequence/:sequenceId/activite/:activityId" element={<ActivityPlayer />} />
         <Route path="/outils" element={<StudentTools />} />
         <Route path="/outils/calculatrice" element={<SimpleCalculator />} />
         <Route path="/outils/calculatrice/scientifique" element={<ScientificCalculator />} />
@@ -37,6 +38,7 @@ export default function ArenaApp() {
         <Route path="/outils/electricite" element={<ElectricityTools />} />
         <Route path="/outils/logique" element={<LogicTools />} />
         <Route path="/progression" element={<StudentProgression />} />
+        <Route path="/score" element={<StudentScore />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

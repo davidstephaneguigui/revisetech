@@ -5,7 +5,8 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_teacher
-from apps.pedagogy.models import Activity, Sequence, Session
+from apps.learning.catalogue import catalogue_all_activities
+from apps.pedagogy.models import Sequence, Session
 
 from ..models import ActivitySelection, Classe, SessionCompletion
 from ..utils import get_assignable_sequences
@@ -41,7 +42,7 @@ def prepare_session(request, class_id, session_id):
     all_activities = [s.activity for s in selections]
     
     # (On garde all_global_activities pour la modale d'ajout)
-    all_global_activities = Activity.objects.filter(is_local=False).order_by('title')
+    all_global_activities = catalogue_all_activities().order_by('title')
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},

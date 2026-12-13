@@ -10,7 +10,8 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.activation import issue_student_activation
 from apps.accounts.decorators import is_teacher
-from apps.learning.models import Result
+from apps.classroom.utils import get_suggestable_activities, get_suggestable_sessions
+from apps.learning.models import Result, StudentSequencePlan, StudentSessionPlan
 
 from ..forms import SuggestionForm
 from ..models import Classe, Suggestion
@@ -70,6 +71,47 @@ def student_profile(request, student_id):
 
     # 3. Les suggestions
     suggestions = Suggestion.objects.filter(student=student).order_by('-id')
+
+    form = SuggestionForm(request.POST or None)
+    form.fields["activity"].queryset = get_suggestable_activities(student).order_by(
+        "title"
+    )
+    form.fields["session"].queryset = get_suggestable_sessions(student).order_by(
+        "sequence__name", "order"
+    )
+
+    if request.method == "POST" and form.is_valid():
+        suggestion = form.save(commit=False)
+        suggestion.teacher = request.user
+        suggestion.student = student
+        suggestion.save()
+        messages.success(
+            request,
+            f"La suggestion a bien été envoyée à {student.username}.",
+        )
+        return redirect('student_profile', student_id=student.id)
+
+    # 4. Ce que l'élève a mis en attente, limité aux classes de l'enseignant
+    postponed_sequences = (
+        StudentSequencePlan.objects.filter(
+            student=student,
+            is_postponed=True,
+            sequence__classes__in=teacher_classes,
+        )
+        .select_related("sequence__chapter")
+        .order_by("sequence__chapter__name", "sequence__name", "sequence__pk")
+        .distinct()
+    )
+    postponed_sessions = (
+        StudentSessionPlan.objects.filter(
+            student=student,
+            is_postponed=True,
+            session__sequence__classes__in=teacher_classes,
+        )
+        .select_related("session__sequence")
+        .order_by("session__sequence__name", "session__order", "session__pk")
+        .distinct()
+    )
     
     # Fil d'Ariane
     breadcrumbs = [
@@ -84,6 +126,10 @@ def student_profile(request, student_id):
         'results': results,
         'subjects_breakdown': subjects_breakdown,
         'suggestions': suggestions,
+        'form': form,
+        'postponed_sequences': postponed_sequences,
+        'postponed_sessions': postponed_sessions,
+        'attempt_count': results.count(),
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/student_profile.html', context)
@@ -106,17 +152,19 @@ def student_results(request, student_id):
 
     results = Result.objects.filter(student=student).order_by('-date_attempt')
     
-    if request.method == 'POST':
-        form = SuggestionForm(request.POST)
-        if form.is_valid():
-            suggestion = form.save(commit=False)
-            suggestion.teacher = request.user
-            suggestion.student = student
-            suggestion.save()
-            messages.success(request, f"La suggestion a bien été envoyée à {student.username}.")
-            return redirect('student_results', student_id=student.id)
-    else:
-        form = SuggestionForm()
+    form = SuggestionForm(request.POST or None)
+    form.fields["activity"].queryset = get_suggestable_activities(student).order_by("title")
+    form.fields["session"].queryset = get_suggestable_sessions(student).order_by(
+        "sequence__name", "order"
+    )
+
+    if request.method == 'POST' and form.is_valid():
+        suggestion = form.save(commit=False)
+        suggestion.teacher = request.user
+        suggestion.student = student
+        suggestion.save()
+        messages.success(request, f"La suggestion a bien été envoyée à {student.username}.")
+        return redirect('student_results', student_id=student.id)
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},

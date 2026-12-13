@@ -1,14 +1,15 @@
 """Atelier du concepteur : séquences, séances, quiz, propositions d'activités."""
 
 import tempfile
-from unittest import expectedFailure
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.authoring.forms import ActivityForm
 from apps.authoring.models import ActivityProposal
+from apps.authoring.prompts import PROMPTS, prompt_text
 from apps.classroom.models import ActivitySelection
 from apps.classroom.utils import can_student_access_activity
 from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
@@ -49,6 +50,31 @@ class SequenceTests(RevisetechTestCase):
         sequence.refresh_from_db()
         self.assertEqual(sequence.status, "EN_COURS")
         self.assertEqual(sequence.tags, "binaire, logique")
+
+    def test_the_new_session_modal_announces_no_notification(self):
+        sequence = self.make_sequence()
+        self.login(self.designer)
+        response = self.client.get(reverse("manage_sequence", args=[sequence.id]))
+        self.assertContains(response, "Nouvelle séance")
+        self.assertNotContains(response, "sera notifié au régulateur")
+
+    def test_a_draft_sequence_links_to_its_prompt_guide(self):
+        sequence = self.make_sequence()
+        self.login(self.designer)
+        response = self.client.get(reverse("manage_sequence", args=[sequence.id]))
+        self.assertContains(
+            response,
+            f'href="{reverse("session_construction_guide", args=[sequence.id])}"',
+        )
+
+    def test_a_submitted_sequence_hides_the_prompt_guide(self):
+        sequence = self.make_sequence(status="SOUMISE")
+        self.login(self.designer)
+        response = self.client.get(reverse("manage_sequence", args=[sequence.id]))
+        self.assertNotContains(
+            response,
+            reverse("session_construction_guide", args=[sequence.id]),
+        )
 
     def test_draft_sequence_can_be_deleted(self):
         sequence = self.make_sequence()
@@ -139,6 +165,43 @@ class ActivityAndQuizTests(RevisetechTestCase):
         self.assertEqual(question.choices.count(), 2)
         self.assertEqual(question.choices.get(is_correct=True).text, "5")
 
+    def test_designer_adds_a_written_question_without_choices(self):
+        exercise = Activity.objects.create(
+            title="Exercice écrit", activity_type="EXERCISE"
+        )
+        exercise.sessions.add(self.session)
+
+        self.client.post(
+            reverse("manage_quiz_questions", args=[exercise.id]),
+            {
+                "text": "Que fait une porte ET ?",
+                "order": 1,
+                "question_type": "WRITTEN",
+                "expected_answer": "Sa sortie vaut 1 si les deux entrées valent 1.",
+                "keywords": "ET, sortie",
+            },
+        )
+
+        question = exercise.questions.get()
+        self.assertEqual(question.question_type, "WRITTEN")
+        self.assertEqual(question.choices.count(), 0)
+        self.assertEqual(question.keywords, "ET, sortie")
+
+    def test_a_choice_question_needs_its_correct_choice(self):
+        quiz = self.make_quiz(self.session, questions=0)
+
+        self.client.post(
+            reverse("manage_quiz_questions", args=[quiz.id]),
+            {
+                "text": "Question sans bonne réponse",
+                "order": 1,
+                "question_type": "CHOICE",
+                "choice_1": "a",
+            },
+        )
+
+        self.assertFalse(quiz.questions.exists())
+
     def test_other_designer_cannot_edit_the_quiz(self):
         quiz = self.make_quiz(self.session)
         self.login(self.other_designer)
@@ -150,7 +213,6 @@ class ActivityAndQuizTests(RevisetechTestCase):
         self.client.post(reverse("delete_question", args=[quiz.questions.first().id]))
         self.assertEqual(quiz.questions.count(), 1)
 
-    @expectedFailure
     def test_html_file_upload_is_refused(self):
         """Rapport 2.6 : le type des fichiers envoyés n'est pas contrôlé."""
         page = SimpleUploadedFile(
@@ -162,7 +224,19 @@ class ActivityAndQuizTests(RevisetechTestCase):
         )
         self.assertFalse(Activity.objects.filter(title="Fichier piégé").exists())
 
-    @expectedFailure
+    def test_a_pdf_file_is_accepted(self):
+        """Un fichier de la liste fermée passe la validation."""
+        form = ActivityForm(
+            data={"title": "Cours en PDF", "activity_type": "COURSE"},
+            files={
+                "file_upload": SimpleUploadedFile(
+                    "cours.pdf", b"%PDF-1.4", content_type="application/pdf"
+                )
+            },
+        )
+
+        self.assertTrue(form.is_valid())
+
     def test_editing_a_published_activity_flags_the_sequence_for_review(self):
         """Rapport 3.9 : un contenu publié se modifie sans nouvelle relecture."""
         sequence, session, quiz = self.make_published_quiz()
@@ -173,6 +247,53 @@ class ActivityAndQuizTests(RevisetechTestCase):
         sequence.refresh_from_db()
         self.assertTrue(sequence.has_unreviewed_changes)
 
+    def test_editing_a_shared_activity_flags_every_sequence(self):
+        first_sequence, first_session, quiz = self.make_published_quiz()
+        second_sequence = self.make_sequence(
+            status="VALIDEE",
+            name="Séquence partagée",
+        )
+        self.make_session(second_sequence).activities.add(quiz)
+
+        self.client.post(
+            reverse("edit_activity", args=[quiz.id]),
+            {"title": "Titre partagé", "activity_type": "QUIZ"},
+        )
+
+        first_sequence.refresh_from_db()
+        second_sequence.refresh_from_db()
+        self.assertTrue(first_sequence.has_unreviewed_changes)
+        self.assertTrue(second_sequence.has_unreviewed_changes)
+
+    def test_adding_an_activity_flags_the_sequence(self):
+        self.client.post(
+            reverse("manage_session", args=[self.session.id]),
+            {
+                "title": "Activité ajoutée",
+                "activity_type": "COURSE",
+                "content": "Contenu",
+            },
+        )
+        self.sequence.refresh_from_db()
+        self.assertTrue(self.sequence.has_unreviewed_changes)
+
+    def test_adding_a_question_flags_the_sequence(self):
+        quiz = self.make_quiz(self.session, questions=0)
+        self.client.post(
+            reverse("manage_quiz_questions", args=[quiz.id]),
+            {
+                "text": "Nouvelle question",
+                "order": 1,
+                "choice_1": "Oui",
+                "choice_2": "Non",
+                "choice_3": "",
+                "choice_4": "",
+                "correct_choice": "1",
+            },
+        )
+        self.sequence.refresh_from_db()
+        self.assertTrue(self.sequence.has_unreviewed_changes)
+        
 
 class ProposalTests(RevisetechTestCase):
     def setUp(self):
@@ -311,3 +432,162 @@ class ForkViewTests(RevisetechTestCase):
         response = self.client.get(reverse("manage_sequence", args=[original.id]))
 
         self.assertNotContains(response, reverse("create_variant", args=[original.id]))
+
+
+class DesignerValidatedTests(RevisetechTestCase):
+    def test_validated_page_splits_own_and_other_sequences_by_chapter(self):
+        mine = self.make_sequence(name="Ma séquence validée", status="VALIDEE")
+        self.make_session(mine, name="Séance validée")
+        self.make_sequence(
+            name="Autre séquence validée",
+            status="VALIDEE",
+            creator=self.other_designer,
+        )
+        self.make_sequence(name="Brouillon")
+
+        self.login(self.designer)
+        response = self.client.get(reverse("designer_validated"))
+
+        self.assertContains(response, "Ma séquence validée")
+        self.assertContains(response, "Autre séquence validée")
+        self.assertNotContains(response, "Brouillon")
+        self.assertContains(response, self.chapter.name)
+
+    def test_validated_page_is_closed_to_teachers(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("designer_validated"))
+        self.assertEqual(response.status_code, 403)
+
+
+class DesignerAtelierTests(RevisetechTestCase):
+    def test_the_atelier_shows_each_session_inside_its_sequence(self):
+        sequence = self.make_sequence(name="Ma séquence")
+        self.make_session(sequence, name="Séance dans la carte")
+
+        self.login(self.designer)
+        response = self.client.get(reverse("designer_dashboard"))
+
+        self.assertContains(response, "Ma séquence")
+        self.assertContains(response, "Séance dans la carte")
+
+
+class PromptLibraryTests(RevisetechTestCase):
+    def test_the_library_lists_every_prompt(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("prompt_library"))
+
+        self.assertEqual(response.status_code, 200)
+        for item in PROMPTS:
+            self.assertContains(response, item["title"])
+
+    def test_the_library_is_closed_to_teachers(self):
+        self.login(self.teacher)
+        self.assertEqual(self.client.get(reverse("prompt_library")).status_code, 403)
+
+    def test_the_sequence_guide_offers_the_library(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("construction_guide"))
+
+        self.assertContains(response, f'href="{reverse("prompt_library")}"')
+
+    def test_the_sequence_guide_uses_the_library_prompt(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("construction_guide"))
+
+        self.assertIn(prompt_text("sequence"), response.content.decode())
+
+    def test_the_session_guide_fills_the_prompt_with_the_session(self):
+        sequence = self.make_sequence()
+        session = self.make_session(sequence, name="Portes logiques")
+        session.objective = ""
+        session.save(update_fields=["objective"])
+
+        self.login(self.designer)
+        response = self.client.get(
+            reverse("session_detail_construction_guide", args=[session.id])
+        )
+        content = response.content.decode()
+
+        self.assertIn("Prépare le déroulé de la séance « Portes logiques »", content)
+        self.assertIn("Objectif : à déduire du support", content)
+
+
+class ChallengeActivityTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence = self.make_sequence()
+        self.session = self.make_session(self.sequence)
+        self.quiz = self.make_quiz(self.session, title="Quiz de test")
+
+    def edit(self, **fields):
+        data = {
+            "title": self.quiz.title,
+            "activity_type": "QUIZ",
+            "content": "",
+            "external_url": "",
+            "is_challenge": "",
+            "difficulty": "",
+            "objective": "",
+        }
+        data.update(fields)
+        return self.client.post(reverse("edit_activity", args=[self.quiz.id]), data)
+
+    def test_a_challenge_keeps_its_difficulty_and_objective(self):
+        self.login(self.designer)
+        response = self.edit(
+            is_challenge="on",
+            difficulty="3",
+            objective="Mobiliser toute la séquence.",
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("manage_session", args=[self.session.id]),
+            fetch_redirect_response=False,
+        )
+        self.quiz.refresh_from_db()
+        self.assertTrue(self.quiz.is_challenge)
+        self.assertEqual(self.quiz.difficulty, 3)
+        self.assertEqual(self.quiz.objective, "Mobiliser toute la séquence.")
+
+    def test_a_challenge_without_difficulty_is_refused(self):
+        self.login(self.designer)
+        response = self.edit(is_challenge="on")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("difficulty", response.context["form"].errors)
+        self.quiz.refresh_from_db()
+        self.assertFalse(self.quiz.is_challenge)
+
+    def test_an_activity_that_is_not_a_challenge_drops_the_difficulty(self):
+        self.quiz.is_challenge = True
+        self.quiz.difficulty = 2
+        self.quiz.save()
+
+        self.login(self.designer)
+        self.edit(difficulty="2")
+
+        self.quiz.refresh_from_db()
+        self.assertFalse(self.quiz.is_challenge)
+        self.assertIsNone(self.quiz.difficulty)
+
+    def test_the_challenge_fields_live_inside_the_accordion(self):
+        self.login(self.designer)
+        content = self.client.get(
+            reverse("edit_activity", args=[self.quiz.id])
+        ).content.decode()
+
+        self.assertIn('id="challenge-fields-toggle"', content)
+        self.assertEqual(content.count('id="id_difficulty"'), 1)
+        self.assertLess(
+            content.index('id="challenge-fields"'),
+            content.index('id="id_difficulty"'),
+        )
+
+    def test_the_new_activity_modal_has_the_challenge_accordion(self):
+        self.login(self.designer)
+        response = self.client.get(
+            reverse("manage_session", args=[self.sequence.id, self.session.id])
+        )
+
+        self.assertContains(response, 'id="challenge-fields-toggle"')

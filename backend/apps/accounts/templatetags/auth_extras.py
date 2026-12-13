@@ -2,7 +2,7 @@ from django import template
 from django.urls import reverse
 
 from apps.accounts.decorators import home_url_name, primary_role, space_from_path
-from apps.classroom.models import Suggestion
+from apps.classroom.utils import suggestions_visible_to
 
 register = template.Library()
 
@@ -20,7 +20,7 @@ def get_unread_suggestions_count(user):
     Returns the number of unread suggestions for a given user.
     """
     if user.is_authenticated:
-        return Suggestion.objects.filter(student=user, is_read=False).count()
+        return suggestions_visible_to(user).exclude(reads__student=user).count()
     return 0
 
 

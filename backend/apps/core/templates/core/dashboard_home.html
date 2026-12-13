@@ -8,109 +8,25 @@
         <h4 class="text-muted mb-4">Espace {{ role }}</h4>
     </div>
 
-    <div class="row justify-content-center g-4">
+    <div class="space-grid{% if role == 'Enseignant' %} space-grid--three{% endif %}">
 
-        {% if role == 'Concepteur' %}
-            <!-- Mon atelier -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'designer_dashboard' %}" class="d-block h-100 text-decoration-none">
+        {% if role == 'Élève' %}
+            <!-- Mes cours (ou Mon Espace) -->
+            <div>
+                <a href="{% url 'student_home' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2" aria-hidden="true">🛠️</div>
-                        <h5 class="fw-bold text-dark">Mon atelier</h5>
-                        <p class="text-muted small mb-0">Mes séquences</p>
-                    </div>
-                </a>
-            </div>
-
-            <!-- Validées -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'designer_dashboard' %}?status=VALIDATED" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">✅</div>
-                        <h5 class="fw-bold text-dark">Validées</h5>
-                        <h2 class="display-5 fw-bold text-validated mb-0">{{ validated_count }}</h2>
-                        <p class="text-muted small mb-0">Prêtes à publier</p>
-                    </div>
-                </a>
-            </div>
-
-            <!-- Publiées -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'designer_dashboard' %}?status=PUBLISHED" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">🚀</div>
-                        <h5 class="fw-bold text-dark">Publiées</h5>
-                        <h2 class="display-5 fw-bold text-published mb-0">{{ published_count }}</h2>
-                        <p class="text-muted small mb-0">Visibles par les élèves</p>
-                    </div>
-                </a>
-            </div>
-            
-            <!-- Suivi et statistiques -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'apprenticeship_stats' %}" class="d-block h-100 text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4 px-2" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2" aria-hidden="true">📊</div>
-                        <h5 class="fw-bold text-dark">Statistiques</h5>
-                        <p class="text-muted small mb-0">Suivi des apprentissages</p>
-                    </div>
-                </a>
-            </div>  
-
-        {% elif role == 'Régulateur' %}
-            <!-- Intentions (à valider) -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'regulator_dashboard' %}?section=intentions" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">📝</div>
-                        <h5 class="fw-bold text-dark">Intentions</h5>
-                        <h2 class="display-5 fw-bold text-intention mb-0">{{ pending_intentions }}</h2>
-                        <p class="text-muted small mb-0">À valider</p>
-                    </div>
-                </a>
-            </div>
-
-            <!-- Contenus (à valider) -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'regulator_dashboard' %}?section=contents" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">📖</div>
-                        <h5 class="fw-bold text-dark">Contenus</h5>
-                        <h2 class="display-5 fw-bold text-in-progress mb-0">{{ pending_contents }}</h2>
-                        <p class="text-muted small mb-0">À valider</p>
-                    </div>
-                </a>
-            </div>
-
-            <!-- Projets / À publier -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'regulator_dashboard' %}?section=published" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">🚀</div>
-                        <h5 class="fw-bold text-dark">Publiées</h5>
-                        <h2 class="display-5 fw-bold text-published mb-0">{{ published }}</h2>
-                        <p class="text-muted small mb-0">En ligne</p>
-                    </div>
-                </a>
-            </div>
-
-            <!-- Suivi des apprentissages -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'apprenticeship_stats' %}" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">📊</div>
-                        <h5 class="fw-bold text-dark">Suivi</h5>
+                        <div class="fs-1 mb-2">🎒</div>
+                        <h5 class="fw-bold text-dark">Mon Espace Élève</h5>
                         <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
-                        <p class="text-muted small mb-0">Statistiques</p>
+                        <p class="text-muted small mb-0">Accéder à mes cours et quiz</p>
                     </div>
                 </a>
             </div>
-
 
         {% elif role == 'Enseignant' %}
             <!-- Mes Classes -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'teacher_classes' %}" class="text-decoration-none">
+            <div>
+                <a href="{% url 'teacher:classes' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">🏫</div>
                         <h5 class="fw-bold text-dark">Mes Classes</h5>
@@ -124,36 +40,20 @@
                 </a>
             </div>
 
-            <!-- Mes Élèves (Annuaire global) -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'student_directory' %}" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">🎒</div>
-                        <h5 class="fw-bold text-dark">Mes Élèves</h5>
-                        {% if students_count > 0 %}
-                            <h2 class="display-5 fw-bold text-primary mb-0">{{ students_count }}</h2>
-                        {% else %}
-                            <h2 class="display-5 fw-bold text-secondary mb-0">0</h2>
-                        {% endif %}
-                        <p class="text-muted small mb-0">Annuaire & Recherche</p>
-                    </div>
-                </a>
-            </div>
-            
-            <!-- Mes préparations -->
-            <div class="col-12 col-md-6 col-lg-3">
-                <a href="{% url 'teacher_contents' %}" class="text-decoration-none">
+            <!-- Préparation -->
+            <div>
+                <a href="{% url 'teacher:preparation' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">📋</div>
-                        <h5 class="fw-bold text-dark">Mes préparations</h5>
-                        <h2 class="display-5 fw-bold text-info mb-0">➔</h2>
-                        <p class="text-muted small mb-0">Séances & Banque</p>
+                        <h5 class="fw-bold text-dark">Préparation</h5>
+                        <h2 class="display-5 fw-bold text-info mb-0 mt-3">➔</h2>
+                        <p class="text-muted small mb-0">Séquences &amp; séances</p>
                     </div>
                 </a>
             </div>
 
             <!-- Résultats -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="{% url 'teacher_results' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">📊</div>
@@ -168,21 +68,107 @@
                 </a>
             </div>
 
-        {% elif role == 'Élève' %}
-            <!-- Mes cours (ou Mon Espace) -->
-            <div class="col-12 col-md-6 col-lg-4">
-                <a href="{% url 'student_home' %}" class="text-decoration-none">
+        {% elif role == 'Concepteur' %}
+            <!-- Atelier de conception -->
+            <div>
+                <a href="{% url 'designer_dashboard' %}" class="d-block h-100 text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">🎒</div>
-                        <h5 class="fw-bold text-dark">Mon Espace Élève</h5>
-                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
-                        <p class="text-muted small mb-0">Accéder à mes cours et quiz</p>
+                        <div class="fs-1 mb-2" aria-hidden="true">📚</div>
+                        <h5 class="fw-bold text-dark">Atelier de conception</h5>
+                        <h2 class="display-5 fw-bold text-primary mb-0">{{ sequences_count }}</h2>
+                        <p class="text-muted small mb-0">Mes séquences</p>
                     </div>
                 </a>
             </div>
+
+            <!-- Banque des activités -->
+            <div>
+                <a href="{% url 'activity_bank' %}" class="d-block h-100 text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2" aria-hidden="true">🧩</div>
+                        <h5 class="fw-bold text-dark">Banque des activités</h5>
+                        <h2 class="display-5 fw-bold text-success mb-0">{{ shared_activities_count }}</h2>
+                        <p class="text-muted small mb-0">Activités partagées</p>
+                    </div>
+                </a>
+            </div>
+
+            <!-- Séquences validées -->
+            <div>
+                <a href="{% url 'designer_validated' %}" class="d-block h-100 text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2" aria-hidden="true">✅</div>
+                        <h5 class="fw-bold text-dark">Séquences validées</h5>
+                        <h2 class="display-5 fw-bold text-info mb-0">{{ validated_count }}</h2>
+                        <p class="text-muted small mb-0">Mes séquences en ligne</p>
+                    </div>
+                </a>
+            </div>
+
+            <!-- Suivi des apprentissages -->
+            <div>
+                <a href="{% url 'apprenticeship_stats' %}" class="d-block h-100 text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4 px-2" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2" aria-hidden="true">📊</div>
+                        <h5 class="fw-bold text-dark">Suivi des apprentissages</h5>
+                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
+                        <p class="text-muted small mb-0">Résultats et graphiques</p>
+                    </div>
+                </a>
+            </div>
+
+        {% elif role == 'Régulateur' %}
+            <!-- Intentions (à valider) -->
+            <div>
+                <a href="{% url 'regulator_dashboard' %}?section=intentions" class="text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2">📝</div>
+                        <h5 class="fw-bold text-dark">Intentions</h5>
+                        <h2 class="display-5 fw-bold text-intention mb-0">{{ pending_intentions }}</h2>
+                        <p class="text-muted small mb-0">À valider</p>
+                    </div>
+                </a>
+            </div>
+
+            <!-- Contenus (à valider) -->
+            <div>
+                <a href="{% url 'regulator_dashboard' %}?section=contents" class="text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2">📖</div>
+                        <h5 class="fw-bold text-dark">Contenus</h5>
+                        <h2 class="display-5 fw-bold text-in-progress mb-0">{{ pending_contents }}</h2>
+                        <p class="text-muted small mb-0">À valider</p>
+                    </div>
+                </a>
+            </div>
+
+            <!-- Projets / À publier -->
+            <div>
+                <a href="{% url 'regulator_dashboard' %}?section=published" class="text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2">🚀</div>
+                        <h5 class="fw-bold text-dark">Publiées</h5>
+                        <h2 class="display-5 fw-bold text-published mb-0">{{ published }}</h2>
+                        <p class="text-muted small mb-0">En ligne</p>
+                    </div>
+                </a>
+            </div>
+
+            <!-- Suivi des apprentissages -->
+            <div>
+                <a href="{% url 'apprenticeship_stats' %}" class="text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2">📊</div>
+                        <h5 class="fw-bold text-dark">Suivi</h5>
+                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
+                        <p class="text-muted small mb-0">Statistiques</p>
+                    </div>
+                </a>
+            </div>
+
         {% else %}
             <!-- Administrateur ou autres -->
-            <div class="col-12 col-md-6 col-lg-3">
+            <div>
                 <a href="/admin/" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">⚙️</div>

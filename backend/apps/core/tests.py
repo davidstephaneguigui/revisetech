@@ -13,18 +13,19 @@ from django.test import SimpleTestCase
 from django.urls import reverse
 
 from apps.accounts.decorators import space_from_path
+from apps.authoring.models import ActivityProposal
 from apps.classroom.models import SessionCompletion
 from apps.learning.models import Result
 from apps.testing import RevisetechTestCase
 
 
 class DashboardHomeTests(RevisetechTestCase):
-    def test_each_role_is_sent_to_its_own_space(self):
+    def test_each_role_lands_on_its_entry_page(self):
         expected = {
             "teacher": "teacher_space_home",
             "designer": "designer_space_home",
             "regulator": "regulator_space_home",
-            "student": "student_space_home",
+            "student": "student_home",
         }
         for attribute, name in expected.items():
             with self.subTest(account=attribute):
@@ -37,14 +38,57 @@ class DashboardHomeTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("login"), response.url)
 
-    def test_designer_counters_only_count_own_sequences(self):
-        self.make_sequence(status="EN_COURS")
-        self.make_sequence(status="VALIDEE")
-        self.make_sequence(status="VALIDEE", creator=self.other_designer)
+    def test_designer_counters_only_count_own_content(self):
+        mine = self.make_sequence()
+        self.make_sequence(name="Validée", status="VALIDEE")
+        theirs = self.make_sequence(creator=self.other_designer)
+        self.make_sequence(
+            name="Validée d'autrui",
+            status="VALIDEE",
+            creator=self.other_designer,
+        )
+        self.make_session(mine)
+        self.make_session(theirs)
+        quiz = self.make_quiz(self.make_session(mine, order=2), creator=self.designer)
+        ActivityProposal.objects.create(
+            activity=quiz, teacher=self.teacher, status="ACCEPTED"
+        )
+        self.make_quiz(self.make_session(theirs, order=2), creator=self.other_designer)
+
         self.login(self.designer)
         response = self.client.get(reverse("designer_space_home"))
-        self.assertEqual(response.context["intentions_count"], 1)
-        self.assertEqual(response.context["published_count"], 1)
+
+        self.assertEqual(response.context["sequences_count"], 2)
+        self.assertEqual(response.context["validated_count"], 1)
+        self.assertEqual(response.context["shared_activities_count"], 1)
+
+    def test_designer_home_shows_the_four_entries(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("designer_space_home"))
+
+        for label in (
+            "Atelier de conception",
+            "Banque des activités",
+            "Séquences validées",
+            "Suivi des apprentissages",
+        ):
+            self.assertContains(response, label)
+        self.assertContains(response, f'href="{reverse("designer_dashboard")}"')
+        self.assertContains(response, f'href="{reverse("activity_bank")}"')
+        self.assertContains(response, f'href="{reverse("designer_validated")}"')
+        self.assertContains(response, f'href="{reverse("apprenticeship_stats")}"')
+
+    def test_regulator_home_shows_the_four_entries(self):
+        self.login(self.regulator2)
+        response = self.client.get(reverse("regulator_space_home"))
+
+        for label in ("Intentions", "Contenus", "Publiées", "Suivi"):
+            self.assertContains(response, label)
+        self.assertContains(
+            response,
+            f'href="{reverse("regulator_dashboard")}?section=intentions"',
+        )
+        self.assertContains(response, f'href="{reverse("apprenticeship_stats")}"')
 
     def test_teacher_counters_only_count_own_classes(self):
         self.login(self.teacher)
@@ -81,7 +125,6 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
             "designer": "designer_space_home",
             "teacher": "teacher_space_home",
             "regulator2": "regulator_space_home",
-            "student": "student_space_home",
         }
         for attribute, name in pages.items():
             with self.subTest(account=attribute):
@@ -93,7 +136,6 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
             "designer": ("designer_space_home", "Concepteur"),
             "teacher": ("teacher_space_home", "Enseignant"),
             "regulator2": ("regulator_space_home", "Régulateur"),
-            "student": ("student_space_home", "Élève"),
         }
         for attribute, (name, role) in pages.items():
             with self.subTest(account=attribute):
@@ -109,10 +151,12 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
         self.login(self.designer)
         self.assertEqual(self.client.get(reverse("teacher_space_home")).status_code, 200)
 
-    def test_the_student_home_opens_the_arena(self):
+    def test_the_student_space_home_leads_to_the_arena(self):
         self.login(self.student)
-        response = self.client.get(reverse("student_space_home"))
-        self.assertContains(response, f'href="{reverse("student_home")}"')
+        self.assertRedirects(
+            self.client.get(reverse("student_space_home")),
+            reverse("student_home"),
+        )
 
 
 class SpaceHomeTests(RevisetechTestCase):
@@ -128,15 +172,15 @@ class SpaceHomeTests(RevisetechTestCase):
 
     def test_the_teacher_catalogue_is_offered_from_preparations(self):
         self.login(self.teacher)
-        response = self.client.get(reverse("teacher_contents"))
+        response = self.client.get(reverse("teacher:preparation"))
         self.assertContains(
             response,
             f'href="{reverse("teacher_catalogue_index")}"',
         )
-        self.assertContains(response, "Bibliothèque de séquences")
+        self.assertContains(response, "Tout le catalogue")
         response = self.client.get(reverse("teacher_classes"))
         self.assertNotContains(response, reverse("teacher_catalogue_index"))
-
+    
     def test_the_regulator_home_opens_publication(self):
         self.login(self.regulator2)
         response = self.client.get(reverse("regulator_dashboard"))
@@ -357,3 +401,19 @@ class HealthCheckTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json(), {"status": "unavailable"})
 
+
+class BreadcrumbHomeTests(RevisetechTestCase):
+    """Le lien « Accueil » du fil d'Ariane ouvre l'espace de la page."""
+
+    def breadcrumb(self, page):
+        self.login(self.designer)
+        html = self.client.get(reverse(page)).content.decode()
+        return html.split('aria-label="Fil d’Ariane"', 1)[1].split("</nav>", 1)[0]
+
+    def test_the_breadcrumb_home_follows_the_space(self):
+        designer = self.breadcrumb("designer_dashboard")
+        self.assertIn(f'href="{reverse("designer_space_home")}"', designer)
+        self.assertNotIn(f'href="{reverse("dashboard_home")}"', designer)
+        teacher = self.breadcrumb("teacher_results")
+        self.assertIn(f'href="{reverse("teacher_space_home")}"', teacher)
+        self.assertNotIn(f'href="{reverse("dashboard_home")}"', teacher)

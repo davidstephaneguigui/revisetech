@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET
 
 from apps.accounts.decorators import get_user_roles, primary_role, primary_space
 from apps.learning.models import Result
-from apps.pedagogy.models import Chapter, Sequence
+from apps.pedagogy.models import Activity, Chapter, Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -59,12 +59,14 @@ def space_home(request, space):
 
     # 2. Concepteur
     elif space == 'Concepteur':
-        # Les quatre anciennes catégories se replient sur les quatre états :
-        # les compteurs seront redéfinis au lot 4.
-        context['intentions_count'] = Sequence.objects.filter(creator=user, status='EN_COURS').count()
-        context['in_progress_count'] = Sequence.objects.filter(creator=user, status='SOUMISE').count()
-        context['validated_count'] = Sequence.objects.filter(creator=user, status='VALIDEE').count()
-        context['published_count'] = Sequence.objects.filter(creator=user, status='VALIDEE').count()
+        context['sequences_count'] = Sequence.objects.filter(creator=user).count()
+        context['validated_count'] = Sequence.objects.filter(
+            creator=user, status='VALIDEE'
+        ).count()
+        context['shared_activities_count'] = Activity.objects.filter(
+            is_local=False,
+            authoring_proposals__status='ACCEPTED',
+        ).distinct().count()
 
     # 3. Enseignant
     elif space == 'Enseignant':

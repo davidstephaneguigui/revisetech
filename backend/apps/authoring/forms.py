@@ -10,6 +10,7 @@ from apps.pedagogy.models import (
     Choice,
     PlannedSession,
     Question,
+    QuestionType,
     Sequence,
     Session,
 )
@@ -210,10 +211,20 @@ class SessionCreationForm(SessionForm):
 class ActivityForm(forms.ModelForm):
     class Meta:
         model = Activity
-        fields = ['title', 'activity_type', 'content', 'external_url', 'file_upload']
+        fields = [
+            'title', 'activity_type', 'is_challenge', 'difficulty', 'objective',
+            'content', 'external_url', 'file_upload',
+        ]
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: Exercice de conversion'}),
             'activity_type': forms.Select(attrs={'class': 'form-select'}),
+            'is_challenge': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'difficulty': forms.Select(attrs={'class': 'form-select'}),
+            'objective': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 3,
+                'placeholder': 'Ce que l’élève doit savoir faire...',
+            }),
             'content': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Contenu du cours ou consignes...'}),
             'external_url': forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'https://...'}),
             'file_upload': forms.FileInput(attrs={'class': 'form-control'}),
@@ -221,6 +232,9 @@ class ActivityForm(forms.ModelForm):
         labels = {
             'title': 'Titre de l\'activité',
             'activity_type': 'Type d\'activité',
+            'is_challenge': 'Défi',
+            'difficulty': 'Difficulté du défi',
+            'objective': 'Objectif du défi',
             'content': 'Contenu textuel',
             'external_url': 'Lien externe (optionnel)',
             'file_upload': 'Fichier joint (optionnel)',
@@ -228,15 +242,30 @@ class ActivityForm(forms.ModelForm):
 
 
 class QuestionForm(forms.ModelForm):
+    question_type = forms.ChoiceField(
+        choices=QuestionType.choices,
+        required=False,
+        initial=QuestionType.CHOICE,
+        label='Type',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    
+    def clean_question_type(self):
+        return self.cleaned_data.get('question_type') or QuestionType.CHOICE
+
     class Meta:
         model = Question
-        fields = ['text', 'order']
+        fields = ['text', 'question_type', 'expected_answer', 'keywords', 'order']
         widgets = {
             'text': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Texte de la question'}),
+            'expected_answer': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
+            'keywords': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: ET, sortie, table de vérité'}),
             'order': forms.NumberInput(attrs={'class': 'form-control', 'style': 'width: 80px;'}),
         }
         labels = {
             'text': 'Question',
+            'expected_answer': 'Réponse attendue',
+            'keywords': 'Vocabulaire attendu',
             'order': 'N°',
         }
 

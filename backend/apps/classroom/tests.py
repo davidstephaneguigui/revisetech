@@ -1,7 +1,6 @@
 """Espace enseignant : classes, préparation des séances, suivi des élèves."""
 
 from io import BytesIO
-from unittest import expectedFailure
 from unittest.mock import patch
 
 from django.contrib.messages import get_messages
@@ -14,9 +13,10 @@ from apps.classroom.models import (
     Classe,
     SessionCompletion,
     Suggestion,
+    SuggestionRead,
 )
 from apps.classroom.utils import compute_sequence_stats, get_student_global_score
-from apps.learning.models import Result
+from apps.learning.models import Result, StudentSequencePlan, StudentSessionPlan
 from apps.pedagogy.models import Activity, Choice, Question, SessionActivity
 from apps.testing import RevisetechTestCase
 
@@ -51,6 +51,23 @@ class ClassTests(RevisetechTestCase):
             reverse("join_class"), {"code_invitation": self.classe.code_invitation.lower()}
         )
         self.assertIn(self.outsider, self.classe.students.all())
+
+    def test_student_can_join_another_class_with_its_code(self):
+        """A student already in a class can join another one with the code."""
+        other_class = Classe.objects.create(
+            name="6ème B",
+            level="6ème",
+            specialty="Générale",
+            main_teacher=self.other_teacher,
+        )
+        self.login(self.student)
+
+        self.client.post(
+            reverse("join_class"),
+            {"code_invitation": other_class.code_invitation.lower()},
+        )
+
+        self.assertIn(self.student, other_class.students.all())
 
     def test_wrong_code_does_not_join_any_class(self):
         self.login(self.outsider)
@@ -93,6 +110,39 @@ class ClassTests(RevisetechTestCase):
         )
         self.assertNotIn(self.other_teacher, self.classe.students.all())
 
+    def test_teacher_cannot_add_a_student_who_belongs_to_another_class(self):
+        """A teacher cannot take a student who already belongs to a class."""
+        other_class = Classe.objects.create(
+            name="6ème B",
+            level="6ème",
+            specialty="Générale",
+            main_teacher=self.other_teacher,
+        )
+        other_class.students.add(self.outsider)
+        self.login(self.teacher)
+
+        response = self.client.post(
+            reverse("class_students", args=[self.classe.id]),
+            {"add_student": "1", "username": self.outsider.username},
+        )
+
+        self.assertNotIn(self.outsider, self.classe.students.all())
+        messages = [str(message) for message in get_messages(response.wsgi_request)]
+        self.assertTrue(
+            any("appartient déjà à une classe" in message for message in messages)
+        )
+
+    def test_teacher_can_add_a_student_who_belongs_to_no_class(self):
+        """A classless account can still be added directly."""
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_students", args=[self.classe.id]),
+            {"add_student": "1", "username": self.outsider.username},
+        )
+
+        self.assertIn(self.outsider, self.classe.students.all())
+
     def test_the_enrollment_page_lists_the_class_students(self):
         self.login(self.teacher)
         response = self.client.get(
@@ -125,6 +175,30 @@ class ClassTests(RevisetechTestCase):
 
         can_enroll.assert_called_once_with(self.outsider)
         self.assertFalse(self.classe.students.filter(pk=self.outsider.pk).exists())
+
+    def test_csv_import_refuses_a_student_who_belongs_to_another_class(self):
+        other_class = Classe.objects.create(
+            name="6ème B",
+            level="6ème",
+            specialty="Générale",
+            main_teacher=self.other_teacher,
+        )
+        other_class.students.add(self.outsider)
+        self.login(self.teacher)
+        csv_file = SimpleUploadedFile(
+            "eleves.csv",
+            f"username\n{self.outsider.username}\n".encode("utf-8"),
+            content_type="text/csv",
+        )
+
+        response = self.client.post(
+            reverse("import_students_csv", args=[self.classe.id]),
+            {"csv_file": csv_file},
+        )
+
+        self.assertNotIn(self.outsider, self.classe.students.all())
+        messages = [str(message) for message in get_messages(response.wsgi_request)]
+        self.assertTrue(any("autre classe" in message for message in messages))
 
     def test_csv_import_accepts_utf8_file_with_bom(self):
         """Verify that a UTF-8 BOM does not hide the username column."""
@@ -223,17 +297,24 @@ class ClassTests(RevisetechTestCase):
         self.assertContains(response, "+ Nouvelle classe")
         self.assertContains(response, "1 élève")
 
-    def test_old_teacher_url_redirects_to_the_class_grid(self):
+    def test_the_teacher_entry_serves_the_tiles_not_the_classes(self):
         self.login(self.teacher)
         response = self.client.get("/teacher/")
-        self.assertEqual(response.status_code, 301)
-        self.assertEqual(response["Location"], reverse("teacher_classes"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'href="{reverse("teacher_classes")}"')
+        self.assertEqual(
+            self.client.get(reverse("teacher_classes")).status_code, 200
+        )
 
-    def test_old_preparations_url_redirects_to_contents(self):
+    def test_old_preparations_url_redirects_to_the_preparation_page(self):
         self.login(self.teacher)
         response = self.client.get("/teacher/preparations/")
         self.assertEqual(response.status_code, 301)
-        self.assertEqual(response["Location"], reverse("teacher_contents"))
+        self.assertEqual(response["Location"], reverse("teacher:preparation"))
+        
+    def test_a_student_cannot_open_the_teacher_grid(self):
+        self.login(self.student)
+        self.assertEqual(self.client.get(reverse("teacher:classes")).status_code, 403)
 
     def test_class_work_lives_under_the_teacher_tree(self):
         self.assertEqual(
@@ -328,9 +409,8 @@ class SessionPreparationTests(RevisetechTestCase):
         )
         self.assertEqual(response.context["all_activities"], [second, self.quiz])
 
-    @expectedFailure
     def test_draft_activity_cannot_be_cloned(self):
-        """Reste à faire : une activité non validée ne devrait pas être copiable."""
+        """Une activité non validée ne doit pas être copiable."""
         draft = self.make_quiz(self.make_session(self.make_sequence()), title="Non validé")
         self.client.post(
             reverse("add_existing_activity", args=[self.classe.id, self.session.id]),
@@ -338,7 +418,6 @@ class SessionPreparationTests(RevisetechTestCase):
         )
         self.assertFalse(Activity.objects.filter(is_local=True, title__startswith="Non validé").exists())
 
-    @expectedFailure
     def test_cloned_quiz_keeps_its_questions(self):
         """Rapport 3.5 : la copie d'un quiz ne reprend pas ses questions."""
         self.client.post(
@@ -347,6 +426,21 @@ class SessionPreparationTests(RevisetechTestCase):
         )
         copy = Activity.objects.get(is_local=True)
         self.assertEqual(copy.questions.count(), self.quiz.questions.count())
+        self.assertEqual(
+            copy.questions.get().choices.count(),
+            self.quiz.questions.get().choices.count(),
+        )
+
+    def test_add_activity_modal_only_lists_validated_activities(self):
+        draft = self.make_quiz(
+            self.make_session(self.make_sequence()),
+            title="Brouillon",
+        )
+        response = self.client.get(
+            reverse("prepare_session", args=[self.classe.id, self.session.id])
+        )
+        self.assertIn(self.quiz, response.context["all_global_activities"])
+        self.assertNotIn(draft, response.context["all_global_activities"])
 
 
 class StudentFollowUpTests(RevisetechTestCase):
@@ -377,15 +471,252 @@ class StudentFollowUpTests(RevisetechTestCase):
         )
         suggestion = Suggestion.objects.get()
         self.assertEqual((suggestion.teacher, suggestion.student), (self.teacher, self.student))
-        self.assertFalse(suggestion.is_read)
+        self.assertFalse(SuggestionRead.objects.filter(suggestion=suggestion).exists())
 
     def test_suggestion_list_marks_everything_read(self):
-        Suggestion.objects.create(teacher=self.teacher, student=self.student, activity=self.quiz)
+        suggestion = Suggestion.objects.create(
+            teacher=self.teacher, student=self.student, activity=self.quiz
+        )
         self.login(self.student)
         self.client.get(reverse("suggestion_list"))
-        self.assertFalse(Suggestion.objects.filter(is_read=False).exists())
+        self.assertTrue(
+            SuggestionRead.objects.filter(
+                suggestion=suggestion, student=self.student
+            ).exists()
+        )
 
+    def test_teacher_sends_a_session_suggestion_to_the_whole_class(self):
+        sequence, _, _ = self.make_published_quiz()
+        session = self.make_session(sequence, order=2, is_validated=True)
+        SessionCompletion.objects.create(
+            classe=self.classe, session=session, is_included=True
+        )
+        self.login(self.teacher)
 
+        self.client.post(
+            reverse("class_results", args=[self.classe.id]),
+            {
+                "session": session.id,
+                "students": [self.student.id],
+                "message": "Toute la classe.",
+            },
+        )
+
+        suggestion = Suggestion.objects.get()
+        self.assertEqual(suggestion.classe, self.classe)
+        self.assertIsNone(suggestion.student)
+        self.assertEqual(suggestion.session, session)
+
+    def test_a_session_suggestion_reaches_only_the_checked_students(self):
+        sequence, _, _ = self.make_published_quiz()
+        session = self.make_session(sequence, order=2, is_validated=True)
+        SessionCompletion.objects.create(
+            classe=self.classe, session=session, is_included=True
+        )
+        self.classe.students.add(self.outsider)
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_results", args=[self.classe.id]),
+            {"session": session.id, "students": [self.outsider.id]},
+        )
+
+        suggestion = Suggestion.objects.get()
+        self.assertEqual(suggestion.student, self.outsider)
+        self.assertIsNone(suggestion.classe)
+
+    def test_the_sequences_page_suggests_to_everyone(self):
+        sequence, _, _ = self.make_published_quiz()
+        session = self.make_session(sequence, order=2, is_validated=True)
+        SessionCompletion.objects.create(
+            classe=self.classe, session=session, is_included=True
+        )
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_sequences", args=[self.classe.id]),
+            {"session": session.id},
+        )
+
+        suggestion = Suggestion.objects.get()
+        self.assertEqual(suggestion.classe, self.classe)
+        self.assertIsNone(suggestion.student)
+        self.assertEqual(suggestion.session, session)
+
+    def test_a_student_outside_the_class_is_never_suggested(self):
+        sequence, _, _ = self.make_published_quiz()
+        session = self.make_session(sequence, order=2, is_validated=True)
+        SessionCompletion.objects.create(
+            classe=self.classe, session=session, is_included=True
+        )
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_results", args=[self.classe.id]),
+            {"session": session.id, "students": [self.outsider.id]},
+        )
+
+        self.assertFalse(Suggestion.objects.exists())
+
+    def test_a_class_suggestion_refuses_a_session_outside_the_class(self):
+        other = self.make_sequence(status="VALIDEE", name="Hors classe")
+        session = self.make_session(other, is_validated=True)
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_results", args=[self.classe.id]),
+            {"session": session.id, "students": [self.student.id]},
+        )
+
+        self.assertFalse(Suggestion.objects.exists())
+
+    def test_the_results_page_shows_a_score_for_each_sequence(self):
+        sequence, _, quiz = self.make_published_quiz()
+        Result.objects.create(
+            student=self.student, activity=quiz, score=5, max_score=10
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(
+            reverse("class_results", args=[self.classe.id])
+        )
+
+        self.assertContains(response, "accordion")
+        self.assertContains(response, sequence.name)
+        self.assertContains(response, "10,0/20")
+
+    def test_the_profile_lists_the_sequence_the_student_postponed(self):
+        StudentSequencePlan.objects.create(
+            student=self.student,
+            sequence=self.sequence,
+            position=1,
+            is_postponed=True,
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertEqual(
+            [plan.sequence for plan in response.context["postponed_sequences"]],
+            [self.sequence],
+        )
+
+    def test_the_profile_lists_the_session_the_student_postponed(self):
+        StudentSessionPlan.objects.create(
+            student=self.student,
+            session=self.session,
+            position=1,
+            is_postponed=True,
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertEqual(
+            [plan.session for plan in response.context["postponed_sessions"]],
+            [self.session],
+        )
+
+    def test_a_sequence_of_another_class_stays_out_of_the_profile(self):
+        other = self.make_sequence(status="VALIDEE", name="Hors classe")
+        StudentSequencePlan.objects.create(
+            student=self.student,
+            sequence=other,
+            position=1,
+            is_postponed=True,
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertEqual(list(response.context["postponed_sequences"]), [])
+
+    def test_the_profile_states_when_nothing_is_postponed(self):
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertContains(response, "Rien n'est en attente.")
+
+    def test_the_profile_counts_the_attempts(self):
+        Result.objects.create(
+            student=self.student, activity=self.quiz, score=1, max_score=2
+        )
+        Result.objects.create(
+            student=self.student, activity=self.quiz, score=2, max_score=2
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertEqual(response.context["attempt_count"], 2)
+        self.assertContains(response, "Tentatives")
+
+    def test_the_profile_no_longer_shows_the_detailed_history(self):
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertNotContains(response, "Historique des quiz")
+
+    def test_the_profile_sends_a_suggestion_to_the_student(self):
+        self.login(self.teacher)
+
+        response = self.client.post(
+            reverse("student_profile", args=[self.student.id]),
+            {"activity": self.quiz.id, "message": "À revoir avant le contrôle."},
+        )
+
+        self.assertRedirects(
+            response, reverse("student_profile", args=[self.student.id])
+        )
+        suggestion = Suggestion.objects.get()
+        self.assertEqual(
+            (suggestion.teacher, suggestion.student),
+            (self.teacher, self.student),
+        )
+
+    def test_the_profile_refuses_an_activity_the_student_cannot_open(self):
+        ActivitySelection.objects.filter(activity=self.quiz).update(is_used=False)
+        self.login(self.teacher)
+
+        response = self.client.post(
+            reverse("student_profile", args=[self.student.id]),
+            {"activity": self.quiz.id, "message": "À revoir."},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Suggestion.objects.exists())
+
+    def test_the_profile_hides_an_activity_of_a_postponed_sequence(self):
+        StudentSequencePlan.objects.create(
+            student=self.student,
+            sequence=self.sequence,
+            position=1,
+            is_postponed=True,
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("student_profile", args=[self.student.id]))
+
+        self.assertNotIn(
+            self.quiz,
+            response.context["form"].fields["activity"].queryset,
+        )
+
+    def test_the_results_page_refuses_an_activity_the_student_cannot_open(self):
+        ActivitySelection.objects.filter(activity=self.quiz).update(is_used=False)
+        self.login(self.teacher)
+
+        response = self.client.post(
+            reverse("student_results", args=[self.student.id]),
+            {"activity": self.quiz.id, "message": "À revoir."},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Suggestion.objects.exists())
+
+ 
 class StatisticsTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
@@ -415,7 +746,6 @@ class StatisticsTests(RevisetechTestCase):
     def test_sequence_without_result_has_empty_stats(self):
         self.assertEqual(compute_sequence_stats(self.sequence), (None, None, None, 0))
 
-    @expectedFailure
     def test_score_does_not_change_when_a_question_is_added_later(self):
         """Rapport 3.8 : le score utilise le nombre actuel de questions, pas max_score."""
         self.result(self.student, 1)  # 1 sur 2 le jour de la tentative
@@ -423,6 +753,15 @@ class StatisticsTests(RevisetechTestCase):
         Choice.objects.create(question=extra, text="oui", is_correct=True)
         score, _ = get_student_global_score(self.student)
         self.assertEqual(score, 10.0)
+
+    def test_sequence_stats_do_not_change_when_a_question_is_added_later(self):
+        self.result(self.student, 1)
+        extra = Question.objects.create(activity=self.quiz, text="Ajoutée après", order=3)
+        Choice.objects.create(question=extra, text="oui", is_correct=True)
+        self.assertEqual(
+            compute_sequence_stats(self.sequence),
+            (10.0, 10.0, 10.0, 1),
+        )
 
 
 class TeacherResultsTests(RevisetechTestCase):
@@ -475,9 +814,9 @@ class TeacherResultsTests(RevisetechTestCase):
 
 
 class NewPreparationTests(RevisetechTestCase):
-    def test_the_contents_hub_offers_a_new_preparation(self):
+    def test_the_preparation_page_offers_a_new_preparation(self):
         self.login(self.teacher)
-        response = self.client.get(reverse("teacher_contents"))
+        response = self.client.get(reverse("teacher:preparation"))
         self.assertContains(
             response,
             f'href="{reverse("teacher_preparation_new")}"',
@@ -499,14 +838,45 @@ class NewPreparationTests(RevisetechTestCase):
         )
 
 
+class PreparationPageTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.assigned = self.make_sequence(status="VALIDEE", name="Séquence affectée")
+        self.classe.sequences.add(self.assigned)
+
+    def test_the_page_lists_the_sequences_assigned_to_the_teacher(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher:preparation"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Séquence affectée")
+        self.assertContains(response, self.classe.name)
+
+    def test_sequences_of_other_teachers_stay_out(self):
+        foreign = Classe.objects.create(
+            name="2nde B", level="Seconde", specialty="SNT",
+            main_teacher=self.other_teacher,
+        )
+        other = self.make_sequence(status="VALIDEE", name="Séquence d'ailleurs")
+        foreign.sequences.add(other)
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher:preparation"))
+        self.assertNotContains(response, "Séquence d'ailleurs")
+        self.assertNotContains(response, foreign.name)
+
+    def test_an_empty_page_invites_to_the_catalogue(self):
+        self.login(self.other_teacher)
+        response = self.client.get(reverse("teacher:preparation"))
+        self.assertContains(response, "Parcourir le catalogue")
+
+
 class PreparedSessionsTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
         self.sequence, self.session, self.quiz = self.make_published_quiz()
 
-    def test_the_contents_hub_links_to_prepared_sessions(self):
+    def test_the_preparation_page_links_to_prepared_sessions(self):
         self.login(self.teacher)
-        response = self.client.get(reverse("teacher_contents"))
+        response = self.client.get(reverse("teacher:preparation"))
         self.assertContains(
             response,
             f'href="{reverse("teacher_sessions")}"',

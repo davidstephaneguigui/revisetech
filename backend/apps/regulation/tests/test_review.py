@@ -161,3 +161,15 @@ class RegulatorPagesTests(RevisetechTestCase):
         self.login(self.regulator2)
         response = self.client.get(reverse("regulator_chapter_detail", args=[self.chapter.id]))
         self.assertEqual(response.status_code, 200)
+
+    def test_regulator_dashboard_shows_unreviewed_changes(self):
+        self.make_sequence(
+            status="VALIDEE",
+            name="Séquence à vérifier",
+            has_unreviewed_changes=True,
+        )
+        self.login(self.regulator)
+        response = self.client.get(
+            reverse("regulator_dashboard") + "?section=published"
+        )
+        self.assertContains(response, "Modifications à vérifier")

@@ -196,7 +196,7 @@ class Command(BaseCommand):
             str(sequence["id"]): self.get_activity_ids(client, sequence["id"])
             for sequence in sequences
         }
-        progression = self.get_json(client, "/eleve/api/progression/")
+        progression = self.get_json(client, "/eleve/api/score/")
 
         return {
             "username": student.username,

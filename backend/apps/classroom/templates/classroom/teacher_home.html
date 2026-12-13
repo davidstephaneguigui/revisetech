@@ -3,11 +3,16 @@
 {% block title %}Mes Classes - Revisetech{% endblock %}
 
 {% block content %}
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <h3 class="mb-0 fw-bold text-muted">Mes classes</h3>
-        <button class="btn btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addClasseModal">
-            + Nouvelle classe
-        </button>
+        <div class="d-flex gap-2">
+            <a href="{% url 'student_directory' %}" class="btn btn-outline-secondary rounded-pill px-3">
+                Tous mes élèves
+            </a>
+            <button class="btn btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addClasseModal">
+                + Nouvelle classe
+            </button>
+        </div>
     </div>
 
     <div class="row g-4">

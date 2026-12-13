@@ -1,8 +1,8 @@
 from django.db.models import Exists, OuterRef, Q
 
-from apps.classroom.models import ActivitySelection, SessionCompletion
-from apps.learning.models import Result
-from apps.pedagogy.models import Sequence, SessionActivity
+from apps.classroom.models import ActivitySelection, SessionCompletion, Suggestion
+from apps.learning.models import Result, StudentSequencePlan
+from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
 
 
 def score_color(score_20):
@@ -157,3 +157,178 @@ def can_student_access_activity(student, activity):
         return True
 
     return False
+
+
+def student_sequence_activities(student, sequence):
+    """Les activités que l'élève peut ouvrir dans cette séquence."""
+    student_classes = sequence.classes.filter(students=student)
+    submitted = sequence.status == "SOUMISE"
+    if submitted:
+        student_classes = student_classes.filter(main_teacher_id=sequence.creator_id)
+
+    filters = {
+        "session_activities__session__sequence": sequence,
+        "session_activities__session__completions__classe__in": student_classes,
+        "session_activities__session__completions__is_included": True,
+    }
+    if not submitted:
+        filters["session_activities__session__is_validated"] = True
+        filters["session_activities__is_validated"] = True
+
+    return (
+        Activity.objects.filter(**filters)
+        .filter(
+            Q(is_local=True, classe__in=student_classes)
+            | Q(
+                is_local=False,
+                selections__classe__in=student_classes,
+                selections__is_used=True,
+            )
+        )
+        .distinct()
+    )
+
+
+def get_activities_available_to_student(student):
+    """Toutes les activités que l'élève peut ouvrir, toutes séquences confondues."""
+    activity_ids = set()
+    for sequence in get_sequences_available_to_student(student):
+        activity_ids.update(
+            student_sequence_activities(student, sequence).values_list("pk", flat=True)
+        )
+    return Activity.objects.filter(pk__in=activity_ids)
+
+
+def get_suggestable_sequences(student):
+    """Les séquences qu'une suggestion peut viser.
+
+    Attribuées à une classe de l'élève, validées et encore au programme :
+    une séquence mise en attente ne reçoit plus de suggestion.
+    """
+    postponed = StudentSequencePlan.objects.filter(
+        student=student, is_postponed=True
+    ).values("sequence_id")
+    return (
+        get_sequences_available_to_student(student)
+        .filter(status="VALIDEE")
+        .exclude(pk__in=postponed)
+    )
+
+
+def get_suggestable_activities(student):
+    """Les activités qu'un enseignant peut suggérer à cet élève."""
+    activity_ids = set()
+    for sequence in get_suggestable_sequences(student):
+        activity_ids.update(
+            student_sequence_activities(student, sequence).values_list(
+                "pk", flat=True
+            )
+        )
+    return Activity.objects.filter(pk__in=activity_ids)
+
+
+def get_suggestable_sessions(student):
+    """Les séances qu'un enseignant peut suggérer à cet élève.
+
+    Celles des séquences suggérables, validées et retenues pour une classe
+    de l'élève.
+    """
+    return (
+        Session.objects.filter(
+            sequence__in=get_suggestable_sequences(student),
+            is_validated=True,
+            completions__classe__in=student.student_classes.all(),
+            completions__is_included=True,
+        )
+        .select_related("sequence")
+        .distinct()
+    )
+
+
+def suggestions_visible_to(student):
+    """Les suggestions qu'un élève voit : les siennes et celles de ses classes."""
+    return Suggestion.objects.filter(
+        Q(student=student) | Q(classe__in=student.student_classes.all())
+    )
+
+
+def get_class_sequence_scores(classe, sequences):
+    """Score sur 20 par élève et par séquence pour une classe.
+
+    Retourne un dictionnaire {student_id: {sequence_id: score}}, sans entrée
+    pour les élèves qui n'ont aucun résultat.
+    """
+    sequence_ids = [sequence.id for sequence in sequences]
+    rows = (
+        Result.objects.filter(
+            student__student_classes=classe,
+            activity__sessions__sequence_id__in=sequence_ids,
+        )
+        .values(
+            "student_id",
+            "activity__sessions__sequence_id",
+            "id",
+            "score",
+            "max_score",
+        )
+        .distinct()
+    )
+
+    totals = {}
+    for row in rows:
+        key = (row["student_id"], row["activity__sessions__sequence_id"])
+        obtained, total = totals.get(key, (0, 0))
+        totals[key] = (obtained + row["score"], total + row["max_score"])
+
+    scores = {}
+    for (student_id, sequence_id), (obtained, total) in totals.items():
+        if total <= 0:
+            continue
+        scores.setdefault(student_id, {})[sequence_id] = round(
+            (obtained / total) * 20, 1
+        )
+    return scores
+
+
+def get_class_suggestable_sessions(classe):
+    """Les séances qu'un enseignant peut suggérer à une classe entière.
+
+    Séquences affectées à la classe et validées, séances validées et retenues
+    pour la classe.
+    """
+    return (
+        Session.objects.filter(
+            sequence__in=classe.sequences.filter(status="VALIDEE"),
+            is_validated=True,
+            completions__classe=classe,
+            completions__is_included=True,
+        )
+        .select_related("sequence")
+        .distinct()
+    )
+
+
+def suggest_session_to_students(classe, teacher, session, students, message=""):
+    """Crée une suggestion de séance pour les élèves retenus d'une classe.
+
+    Quand toute la classe est retenue, une seule ligne suffit ; sinon une ligne
+    par élève garde les lectures séparées.
+    """
+    students = list(students)
+    if students and len(students) == classe.students.count():
+        Suggestion.objects.create(
+            teacher=teacher,
+            classe=classe,
+            session=session,
+            message=message,
+        )
+        return 1
+
+    for student in students:
+        Suggestion.objects.create(
+            teacher=teacher,
+            student=student,
+            session=session,
+            message=message,
+        )
+    return len(students)

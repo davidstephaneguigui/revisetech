@@ -1,8 +1,12 @@
+from itertools import groupby
+
 from django.contrib.auth.decorators import login_required
+from django.db.models import Prefetch
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from apps.accounts.decorators import is_teacher
+from apps.pedagogy.models import Sequence
 
 from ..forms import (
     ClasseForm,
@@ -43,21 +47,46 @@ def teacher_dashboard(request):
 
 @login_required
 @is_teacher
-def teacher_preparations(request):
-    breadcrumbs = [
-        {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes préparations', 'url': None} # Dernier élément, non cliquable
-    ]
-    
+def teacher_preparation(request):
+    """List the sequences assigned to the teacher's classes, by chapter."""
+    classes = Classe.objects.filter(main_teacher=request.user)
     prepared_sessions_count = SessionCompletion.objects.filter(
         classe__main_teacher=request.user,
         is_included=True,
     ).count()
+    sequences = (
+        Sequence.objects
+        .filter(classes__main_teacher=request.user)
+        .select_related('chapter', 'chapter__matiere')
+        .prefetch_related(
+            Prefetch('classes', queryset=classes, to_attr='my_classes'),
+            'sessions',
+        )
+        .distinct()
+    )
+    ordered = sorted(
+        sequences,
+        key=lambda sequence: (
+            sequence.chapter.matiere.name,
+            sequence.chapter.name,
+            sequence.name,
+        ),
+    )
+    groups = [
+        {'chapter': chapter, 'sequences': list(items)}
+        for chapter, items in groupby(ordered, key=lambda sequence: sequence.chapter)
+    ]
+
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Préparation', 'url': None},
+    ]
     context = {
-        'breadcrumbs': breadcrumbs,
+        'groups': groups,
         'prepared_sessions_count': prepared_sessions_count,
+        'breadcrumbs': breadcrumbs,
     }
-    return render(request, 'classroom/teacher_preparations.html', context)
+    return render(request, 'classroom/teacher_preparation.html', context)
 
 
 @login_required
@@ -67,7 +96,7 @@ def teacher_preparation_new(request):
     classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes préparations', 'url': reverse('teacher_contents')},
+        {'label': 'Préparation', 'url': reverse('teacher:preparation')},
         {'label': 'Nouvelle préparation', 'url': None},
     ]
     context = {
@@ -89,7 +118,7 @@ def teacher_sessions(request):
     )
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes préparations', 'url': reverse('teacher_contents')},
+        {'label': 'Préparation', 'url': reverse('teacher:preparation')},        
         {'label': 'Séances préparées', 'url': None},
     ]
     context = {

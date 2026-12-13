@@ -1,6 +1,11 @@
 import { useState, useEffect } from 'react';
 
-export default function QuizPlayer({ questions: propsQuestions, activityId: propsActivityId, scoreAnswers, onComplete }) {
+export default function QuizPlayer({
+  questions: propsQuestions,
+  activityId: propsActivityId,
+  onComplete,
+  completionLabel = 'Retour au chapitre',
+}) {
   const [questions, setQuestions] = useState([]);
   const [activityId, setActivityId] = useState(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -33,6 +38,18 @@ export default function QuizPlayer({ questions: propsQuestions, activityId: prop
     setAnswers(prev => ({ ...prev, [questionId]: choiceId }));
   };
 
+  const handleTextChange = (questionId, value) => {
+    setAnswers(prev => ({ ...prev, [questionId]: value }));
+  };
+
+  const hasAnswered = (question) => {
+    const answer = answers[question.id];
+    if (question.question_type === 'WRITTEN') {
+      return typeof answer === 'string' && answer.trim().length > 0;
+    }
+    return Boolean(answer);
+  };
+
   const getCookie = (name) => {
     let cookieValue = null;
     if (document.cookie && document.cookie !== '') {
@@ -49,21 +66,9 @@ export default function QuizPlayer({ questions: propsQuestions, activityId: prop
   };
 
   const handleSubmit = async () => {
-  if (typeof scoreAnswers === 'function') {
-    setResult(scoreAnswers(answers));
-    setIsFinished(true);
-    return;
-  }
-
-  setIsSubmitting(true);
+    setIsSubmitting(true);
     const csrfToken = getCookie('csrftoken');
 
-    if (scoreAnswers) {
-      setResult(scoreAnswers(answers));
-      setIsFinished(true);
-      return;
-    }
-    
     try {
       const response = await fetch(`/eleve/api/quiz/${activityId}/submit/`, {
         method: 'POST',
@@ -77,7 +82,7 @@ export default function QuizPlayer({ questions: propsQuestions, activityId: prop
         setResult({ score: data.score, max_score: data.max_score });
         setIsFinished(true);
       } else {
-        alert("Une erreur est survenue lors de l'envoi du quiz.");
+        alert(data.message || "Une erreur est survenue lors de l'envoi du quiz.");
       }
     } catch (error) {
       console.error("Erreur réseau", error);
@@ -107,7 +112,7 @@ export default function QuizPlayer({ questions: propsQuestions, activityId: prop
              className="btn btn-primary rounded-pill px-4"
              style={{ backgroundColor: '#6a1b9a', borderColor: '#6a1b9a' }}
            >
-             Retour au chapitre
+             {completionLabel}
            </button>
         </div>
       </div>
@@ -124,21 +129,33 @@ export default function QuizPlayer({ questions: propsQuestions, activityId: prop
 
       <h4 className="fw-bold mb-4">{currentQuestion.text}</h4>
 
-      <div className="d-flex flex-column gap-3 mb-4">
-        {currentQuestion.choices.map((choice) => {
-          const isSelected = answers[currentQuestion.id] === choice.id;
-          return (
-            <button
-              key={choice.id}
-              onClick={() => handleChoiceSelect(currentQuestion.id, choice.id)}
-              className={`btn text-start p-3 ${isSelected ? 'btn-primary' : 'btn-outline-secondary'}`}
-              style={{ borderRadius: '12px', transition: 'all 0.2s' }}
-            >
-              {choice.text}
-            </button>
-          );
-        })}
-      </div>
+      {currentQuestion.question_type === 'WRITTEN' ? (
+        <textarea
+          className="form-control mb-4"
+          rows={5}
+          value={answers[currentQuestion.id] || ''}
+          onChange={(event) => handleTextChange(currentQuestion.id, event.target.value)}
+          placeholder="Écris ta réponse."
+          aria-label="Ta réponse"
+          disabled={isSubmitting}
+        />
+      ) : (
+        <div className="d-flex flex-column gap-3 mb-4">
+          {currentQuestion.choices.map((choice) => {
+            const isSelected = answers[currentQuestion.id] === choice.id;
+            return (
+              <button
+                key={choice.id}
+                onClick={() => handleChoiceSelect(currentQuestion.id, choice.id)}
+                className={`btn text-start p-3 ${isSelected ? 'btn-primary' : 'btn-outline-secondary'}`}
+                style={{ borderRadius: '12px', transition: 'all 0.2s' }}
+              >
+                {choice.text}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="d-flex justify-content-between mt-4 border-top pt-3">
         <button 
@@ -153,7 +170,7 @@ export default function QuizPlayer({ questions: propsQuestions, activityId: prop
           <button 
             className="btn btn-primary rounded-pill px-4" 
             onClick={() => setCurrentQuestionIndex(currentQuestionIndex + 1)}
-            disabled={!answers[currentQuestion.id] || isSubmitting}
+            disabled={!hasAnswered(currentQuestion) || isSubmitting}
             style={{ backgroundColor: '#6a1b9a', borderColor: '#6a1b9a' }}
           >
             Suivant
@@ -162,7 +179,7 @@ export default function QuizPlayer({ questions: propsQuestions, activityId: prop
           <button 
             className="btn btn-success rounded-pill px-4" 
             onClick={handleSubmit}
-            disabled={!answers[currentQuestion.id] || isSubmitting}
+            disabled={!hasAnswered(currentQuestion) || isSubmitting}
           >
             {isSubmitting ? 'Envoi en cours...' : 'Terminer le quiz'}
           </button>

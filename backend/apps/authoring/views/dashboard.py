@@ -8,6 +8,7 @@ from apps.pedagogy.models import Chapter, Sequence
 
 from ..forms import SequenceForm
 from ..models import ActivityProposal
+from ..prompts import PROMPTS
 
 
 @login_required
@@ -34,7 +35,11 @@ def designer_dashboard(request):
     chapters = Chapter.objects.order_by("name")
     is_regulator = "Régulateur" in get_user_roles(request.user)
 
-    sequences = Sequence.objects.select_related("creator").order_by("name", "pk")
+    sequences = (
+        Sequence.objects.select_related("creator")
+        .prefetch_related("sessions")
+        .order_by("name", "pk")
+    )
 
     status_filters = {
         "INTENTIONS": ("EN_COURS",),
@@ -88,14 +93,15 @@ def designer_dashboard(request):
                     if sequence.creator_id != request.user.pk
                 ]
 
-            section["chapters"].append({
-                "chapter": chapter,
-                "sequences": visible_sequences,
-            })
+            if visible_sequences:
+                section["chapters"].append({
+                    "chapter": chapter,
+                    "sequences": visible_sequences,
+                })
 
     breadcrumbs = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
-        {"label": "Mon Atelier", "url": None},
+        {"label": "Atelier de conception", "url": None},
     ]
 
     context = {
@@ -111,3 +117,59 @@ def designer_dashboard(request):
     
     return render(request, 'authoring/designer_home.html', context)
 
+@login_required
+@is_designer
+def designer_validated(request):
+    """List validated sequences by chapter, mine first, then the others."""
+    sequences = (
+        Sequence.objects.filter(status="VALIDEE")
+        .select_related("chapter__matiere", "creator")
+        .prefetch_related("sessions")
+        .order_by("name", "pk")
+    )
+    chapters = []
+
+    for chapter in Chapter.objects.order_by("name"):
+        chapter_sequences = [
+            sequence for sequence in sequences if sequence.chapter_id == chapter.pk
+        ]
+        if not chapter_sequences:
+            continue
+        chapters.append({
+            "chapter": chapter,
+            "mine": [
+                sequence for sequence in chapter_sequences
+                if sequence.creator_id == request.user.pk
+            ],
+            "others": [
+                sequence for sequence in chapter_sequences
+                if sequence.creator_id != request.user.pk
+            ],
+        })
+
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Atelier de conception", "url": reverse("designer_dashboard")},
+        {"label": "Séquences validées", "url": None},
+    ]
+    return render(
+        request,
+        "authoring/designer_validated.html",
+        {"chapters": chapters, "breadcrumbs": breadcrumbs},
+    )
+
+
+@login_required
+@is_designer
+def prompt_library(request):
+    """List the prompts the designer copies into an assistant."""
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Atelier de conception", "url": reverse("designer_dashboard")},
+        {"label": "Bibliothèque de prompts", "url": None},
+    ]
+    return render(
+        request,
+        "authoring/prompt_library.html",
+        {"prompts": PROMPTS, "breadcrumbs": breadcrumbs},
+    )

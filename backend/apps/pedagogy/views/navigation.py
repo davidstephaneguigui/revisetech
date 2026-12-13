@@ -6,9 +6,8 @@ from django.urls import reverse
 
 from apps.accounts.decorators import get_user_roles, is_designer
 from apps.classroom.utils import can_student_access_activity
-from apps.learning.models import Badge, Result
 
-from ..models import Activity, Chapter, Choice, Matiere, Sequence, Session
+from ..models import Activity, Chapter, Matiere, Sequence, Session
 from .activities import can_view_unpublished
 
 
@@ -234,84 +233,32 @@ def session_detail(request, subject_id, chapter_id, sequence_id, session_id):
     return _session_detail(request, subject_id, chapter_id, sequence_id, session_id)
 
 
-@login_required
 def activity_detail(request, activity_id):
-    """
-    Display the content of a specific activity and handle quiz submission.
-    """
+    """Affiche le contenu d'une activité."""
     activity = get_object_or_404(Activity, id=activity_id)
-    
+
     if not can_view_unpublished(request.user) and not can_student_access_activity(request.user, activity):
         raise Http404("Vous n’avez pas accès à cette activité.")
-            
+
     questions = None
-    score = None
-    quiz_data = [] # <-- NOUVEAU : Préparation des données pour React
-    
+    quiz_data = []
+
     if activity.activity_type == 'QUIZ':
         questions = activity.questions.prefetch_related('choices').all()
-        
-        # --- NOUVEAU : On construit la liste pour React ---
+
         for q in questions:
             quiz_data.append({
                 'id': q.id,
                 'text': q.text,
                 'choices': [{'id': c.id, 'text': c.text} for c in q.choices.all()]
             })
-        
-        # L'ancienne logique POST (conservée au cas où)
-        if request.method == 'POST':
-            score = 0
-            for question in questions:
-                choice_id = request.POST.get(f'question_{question.id}')
-                if choice_id:
-                    try:
-                        selected_choice = question.choices.get(id=choice_id)
-                        if selected_choice.is_correct:
-                            score += 1
-                    except Choice.DoesNotExist:
-                        pass
-            
-            Result.objects.create(
-                student=request.user,
-                activity=activity,
-                score=score,
-                max_score=questions.count()
-            )
-            
-            # --- BADGE LOGIC ---
-            if activity.sessions.exists():
-                sequence = activity.sessions.first().sequence
-                sequence_quizzes = Activity.objects.filter(sessions__sequence=sequence, activity_type='QUIZ').distinct()
-                
-                total_best_score = 0
-                total_max_score = 0
-                has_done_all_quizzes = True
-                
-                for quiz in sequence_quizzes:
-                    best_result = Result.objects.filter(student=request.user, activity=quiz).order_by('-score').first()
-                    if best_result:
-                        total_best_score += best_result.score
-                        total_max_score += best_result.max_score
-                    else:
-                        has_done_all_quizzes = False
-                        break
-                
-                if has_done_all_quizzes and total_max_score > 0:
-                    average = total_best_score / total_max_score
-                    if average >= 0.7:
-                        Badge.objects.get_or_create(student=request.user, sequence=sequence)
-                    else:
-                        Badge.objects.filter(student=request.user, sequence=sequence).delete()
-    
+
     context = {
         'activity': activity,
         'questions': questions,
-        'score': score,
-        'max_score': questions.count() if questions else 0,
-        'quiz_data': quiz_data, # <-- NOUVEAU : On ajoute les données au contexte
+        'quiz_data': quiz_data,
     }
-    
+
     return render(request, 'pedagogy/activity_detail.html', context)
 
 

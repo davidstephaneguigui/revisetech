@@ -14,23 +14,30 @@ def catalogue_sequences():
     return Sequence.objects.filter(status="VALIDEE", needs_second_review=False)
 
 
-def catalogue_activities(sequence):
-    """Les activités globales validées d'une séquence validée."""
+def _validated_activities():
     return Activity.objects.filter(
         is_local=False,
-        session_activities__session__sequence=sequence,
+        session_activities__session__sequence__status="VALIDEE",
+        session_activities__session__sequence__needs_second_review=False,
         session_activities__session__is_validated=True,
         session_activities__is_validated=True,
+    )
+
+
+def catalogue_activities(sequence):
+    """Les activités globales validées d'une séquence validée."""
+    return _validated_activities().filter(
+        session_activities__session__sequence=sequence
     ).distinct()
+
+
+def catalogue_all_activities():
+    """Toutes les activités globales validées du référentiel."""
+    return _validated_activities().distinct()
 
 
 def can_catalogue_access_activity(activity):
     """Une activité est du catalogue si elle est globale et validée partout."""
     if activity.is_local:
         return False
-    return activity.session_activities.filter(
-        session__sequence__status="VALIDEE",
-        session__sequence__needs_second_review=False,
-        session__is_validated=True,
-        is_validated=True,
-    ).exists()
+    return _validated_activities().filter(pk=activity.pk).exists()

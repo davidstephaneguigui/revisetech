@@ -1,6 +1,9 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
 from django.db import models
 
+ALLOWED_ATTACHMENT_EXTENSIONS = ["pdf", "zip", "scorm", "h5p", "png", "jpg", "jpeg"]
 
 class SequenceStatus(models.TextChoices):
     """Les quatre états du cycle de vie d'une séquence."""
@@ -167,6 +170,14 @@ class Session(models.Model):
         return f"Séance {self.order} : {self.name}"
 
 
+class ChallengeDifficulty(models.IntegerChoices):
+    """L'échelle à trois étoiles d'un défi."""
+
+    DISCOVERY = 1, "Une étoile — découverte"
+    COURSE = 2, "Deux étoiles — dans le périmètre du cours"
+    CLOSING = 3, "Trois étoiles — clôture de séquence"
+
+
 class Activity(models.Model):
     ACTIVITY_TYPES = [
         ('COURSE', 'Cours'),
@@ -177,6 +188,18 @@ class Activity(models.Model):
     
     title = models.CharField(max_length=200, verbose_name="Titre de l'activité")
     activity_type = models.CharField(max_length=20, choices=ACTIVITY_TYPES, verbose_name="Type d'activité")
+    is_challenge = models.BooleanField(
+        default=False,
+        verbose_name="Défi",
+        help_text="Un défi s'affiche dans la rubrique des défis, pas dans le classeur.",
+    )
+    difficulty = models.PositiveSmallIntegerField(
+        choices=ChallengeDifficulty.choices,
+        null=True,
+        blank=True,
+        verbose_name="Difficulté du défi",
+    )
+    objective = models.TextField(blank=True, verbose_name="Objectif du défi")
     sessions = models.ManyToManyField(
         Session,
         through="SessionActivity",
@@ -187,7 +210,21 @@ class Activity(models.Model):
     
     content = models.TextField(blank=True, null=True, verbose_name="Contenu textuel (Cours, consignes)")
     external_url = models.URLField(blank=True, null=True, verbose_name="Lien externe (Vidéo, simulateur...)")
-    file_upload = models.FileField(upload_to='activities/', blank=True, null=True, verbose_name="Fichier joint (SCORM, H5P, PDF...)")
+    file_upload = models.FileField(
+        upload_to='activities/',
+        blank=True,
+        null=True,
+        verbose_name="Fichier joint (SCORM, H5P, PDF...)",
+        validators=[
+            FileExtensionValidator(
+                ALLOWED_ATTACHMENT_EXTENSIONS,
+                message=(
+                    "Ce type de fichier n'est pas accepté. "
+                    "Formats autorisés : PDF, ZIP, SCORM, H5P, PNG ou JPEG."
+                ),
+            )
+        ],
+    )
 
     is_local = models.BooleanField(default=False, verbose_name="Activité locale", help_text="Si coché, cette activité n'apparaît que pour la classe spécifiée.")
     creator = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='created_activities', verbose_name="Créateur (si local)")
@@ -199,6 +236,14 @@ class Activity(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.get_activity_type_display()})"
+
+    def clean(self):
+        """A challenge needs its difficulty; anything else carries none."""
+        super().clean()
+        if self.is_challenge and self.difficulty is None:
+            raise ValidationError({"difficulty": "Choisissez la difficulté du défi."})
+        if not self.is_challenge:
+            self.difficulty = None
 
 
 class SessionActivity(models.Model):
@@ -279,10 +324,40 @@ class SessionPhase(models.Model):
         return f"{self.session} — {self.order}. {self.name}"
 
 
+class QuestionType(models.TextChoices):
+    """Une question se répond par un choix ou par un texte libre."""
+
+    CHOICE = "CHOICE", "Choix multiple"
+    WRITTEN = "WRITTEN", "Réponse écrite"
+
+
 class Question(models.Model):
-    activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name="questions", limit_choices_to={'activity_type': 'QUIZ'}, verbose_name="Activité (Quiz)")
+    activity = models.ForeignKey(
+        Activity,
+        on_delete=models.CASCADE,
+        related_name="questions",
+        limit_choices_to={"activity_type__in": ["QUIZ", "EXERCISE"]},
+        verbose_name="Activité (Quiz ou exercice)",
+    )
     text = models.TextField(verbose_name="Question")
     order = models.IntegerField(default=1, verbose_name="Ordre d'apparition")
+    question_type = models.CharField(
+        max_length=10,
+        choices=QuestionType.choices,
+        default=QuestionType.CHOICE,
+        verbose_name="Type de question",
+    )
+    expected_answer = models.TextField(
+        blank=True,
+        verbose_name="Réponse attendue",
+        help_text="Sert au modèle pour noter une réponse écrite.",
+    )
+    keywords = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="Vocabulaire attendu",
+        help_text="Mots-clés séparés par des virgules.",
+    )
 
     class Meta:
         verbose_name = "Question"
@@ -291,6 +366,15 @@ class Question(models.Model):
 
     def __str__(self):
         return f"{self.activity.title} - Q{self.order}"
+
+    def clean(self):
+        super().clean()
+        if self.question_type == QuestionType.WRITTEN and not (
+            self.expected_answer or ""
+        ).strip():
+            raise ValidationError(
+                {"expected_answer": "Indiquez la réponse attendue."}
+            )    
 
 
 class Choice(models.Model):

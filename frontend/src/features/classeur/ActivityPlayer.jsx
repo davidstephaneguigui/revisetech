@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import QuizPlayer from '../../shared/players/QuizPlayer';
 
 /** Load the quiz for the current activity and display its questions. */
 export default function ActivityPlayer() {
-  const { chapterId, activityId } = useParams();
+  const { sequenceId, activityId } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [result, setResult] = useState(null);
 
-  const chapterPath = `/classeur/chapitre/${chapterId}`;
+  const tab = searchParams.get('tab') === 'exercices' ? '?tab=exercices' : '';
+  const sequencePath = `/classeur/sequence/${sequenceId}${tab}`;
   const currentResult = result?.activityId === activityId ? result : null;
 
   useEffect(() => {
@@ -36,8 +38,8 @@ export default function ActivityPlayer() {
   }, [activityId]);
 
   return (
-    <div className="container py-3 px-2">
-      <Link to={chapterPath} className="btn btn-outline-secondary btn-sm rounded-pill px-3 mb-3">
+    <div className="container py-3 px-2 mx-auto" style={{ maxWidth: '720px' }}>
+      <Link to={sequencePath} className="btn btn-outline-secondary btn-sm rounded-pill px-3 mb-3">
         ← Retour
       </Link>
 
@@ -54,7 +56,7 @@ export default function ActivityPlayer() {
             key={activityId}
             activityId={currentResult.quiz.id}
             questions={currentResult.quiz.questions}
-            onComplete={() => navigate(chapterPath)}
+            onComplete={() => navigate(sequencePath)}
           />
         </>
       )}

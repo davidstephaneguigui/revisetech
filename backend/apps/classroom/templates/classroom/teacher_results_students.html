@@ -1,0 +1,44 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Résultats par élève - Revisetech{% endblock %}
+
+{% block content %}
+    <header class="d-flex flex-wrap align-items-center gap-2 mb-4">
+        <h3 class="mb-0 fw-bold text-muted">Résultats par élève</h3>
+        <div class="d-flex flex-wrap gap-2 ms-auto">
+            <a href="{% url 'teacher:class_results_index' %}" class="btn btn-outline-secondary rounded-pill px-3">
+                Par classe
+            </a>
+            <a href="{% url 'teacher:results' %}" class="btn btn-outline-secondary rounded-pill px-3">
+                Résultats globaux
+            </a>
+        </div>
+    </header>
+
+    <p class="text-muted small mb-4">
+        {{ students_count }} élève{{ students_count|pluralize }} dans vos classes
+    </p>
+
+    {% for data in student_data %}
+        <section class="mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+                <div>
+                    <h4 class="h5 fw-bold mb-0">
+                        <a href="{% url 'student_results' data.student.id %}" class="text-body text-decoration-none">
+                            {{ data.student.username }}
+                        </a>
+                    </h4>
+                    <p class="text-muted small mb-0">
+                        {% for classe in data.classes %}{{ classe.name }}{% if not forloop.last %} · {% endif %}{% empty %}Aucune classe{% endfor %}
+                    </p>
+                </div>
+                <a href="{% url 'student_results' data.student.id %}" class="btn btn-outline-primary rounded-pill px-3">
+                    Détail de l'élève
+                </a>
+            </div>
+            {% include 'classroom/_student_stats.html' with stats=data.progress %}
+        </section>
+    {% empty %}
+        <div class="alert alert-info">Aucun élève dans vos classes.</div>
+    {% endfor %}
+{% endblock %}

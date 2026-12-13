@@ -1,8 +1,17 @@
 from django.db.models import Exists, OuterRef, Q
+from django.urls import reverse
 
 from apps.classroom.models import ActivitySelection, SessionCompletion, Suggestion
-from apps.learning.models import Result, StudentSequencePlan
+from apps.learning.models import Badge, Result, StudentSequencePlan
 from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
+
+
+def prepare_session_url(classe, session, origin=""):
+    """Return the prepare page URL, keeping its origin when one is given."""
+    url = reverse('prepare_session', args=[classe.id, session.id])
+    if origin:
+        return f'{url}?depuis={origin}'
+    return url
 
 
 def score_color(score_20):
@@ -39,6 +48,41 @@ def get_student_global_score(student):
     score_20 = (percentage * 20) / 100
     
     return round(score_20, 1), score_color(score_20)
+
+
+def get_student_progress(student):
+    """Return the headline figures of a student: sequences, average and badges."""
+    results = (
+        Result.objects
+        .filter(student=student)
+        .select_related('activity')
+        .prefetch_related('activity__sessions__sequence')
+    )
+    sequences = {}
+    for result in results:
+        for session in result.activity.sessions.all():
+            sequences[session.sequence_id] = session.sequence
+
+    average, color = get_student_global_score(student)
+    badges = list(
+        Badge.objects
+        .filter(student=student)
+        .select_related('sequence')
+        .order_by('-date_obtained')
+    )
+    return {
+        'sequences_done': len(sequences),
+        'sequences_total': (
+            Sequence.objects
+            .filter(classes__students=student, status='VALIDEE')
+            .distinct()
+            .count()
+        ),
+        'average': average,
+        'color': color,
+        'badges': len(badges),
+        'last_badge': badges[0].sequence.name if badges else None,
+    }
 
 
 def compute_sequence_stats(sequence, classe=None):

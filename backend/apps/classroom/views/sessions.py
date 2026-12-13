@@ -2,6 +2,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_teacher
@@ -17,6 +18,12 @@ from ..utils import get_assignable_sequences
 def prepare_session(request, class_id, session_id):
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
     session = get_object_or_404(Session, pk=session_id, sequence__classes=classe, sequence__in=get_assignable_sequences(request.user))
+
+    SessionCompletion.objects.update_or_create(
+        classe=classe,
+        session=session,
+        defaults={'prepared_at': timezone.now()},
+    )
     
     # On crée les sélections manquantes sans casser l'ordre existant
     for act in session.activities.all():
@@ -44,19 +51,37 @@ def prepare_session(request, class_id, session_id):
     # (On garde all_global_activities pour la modale d'ajout)
     all_global_activities = catalogue_all_activities().order_by('title')
 
-    breadcrumbs = [
-        {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': reverse('teacher_classes')},
-        {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])},
-        {'label': session.sequence.name, 'url': reverse('class_sequence_detail', args=[classe.id, session.sequence.id])},
-        {'label': session.name, 'url': None}
-    ]
+    origin = request.GET.get('depuis', '')
+    if origin == 'preparation':
+        breadcrumbs = [
+            {'label': 'Accueil', 'url': reverse('dashboard_home')},
+            {'label': 'Préparation', 'url': reverse('teacher:preparation')},
+            {
+                'label': session.sequence.name,
+                'url': (
+                    f"{reverse('teacher:preparation_sessions')}"
+                    f"?onglet=sequence-{session.sequence_id}"
+                ),
+            },
+            {'label': session.name, 'url': None},
+        ]
+    else:
+        breadcrumbs = [
+            {'label': 'Accueil', 'url': reverse('dashboard_home')},
+            {'label': 'Mes Classes', 'url': reverse('teacher_classes')},
+            {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])},
+            {'label': session.sequence.name, 'url': reverse('class_sequence_detail', args=[classe.id, session.sequence.id])},
+            {'label': session.name, 'url': None}
+        ]
+    origin_query = f'?depuis={origin}' if origin == 'preparation' else ''
+
     context = {
         'classe': classe,
         'session': session,
         'all_activities': all_activities, # <-- La nouvelle liste fusionnée
         'all_global_activities': all_global_activities,
         'breadcrumbs': breadcrumbs,
+        'origin_query': origin_query,
         'selected_activity_ids': list(classe.selected_activities.filter(is_used=True).values_list('activity_id', flat=True)),
     }
     return render(request, 'classroom/prepare_session.html', context)

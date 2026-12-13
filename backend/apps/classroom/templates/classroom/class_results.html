@@ -6,12 +6,14 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h3 class="mb-0 fw-bold text-muted">Résultats de la classe {{ classe.name }}</h3>
         <div class="d-flex flex-wrap gap-2 justify-content-end">
-            <a href="{% url 'teacher_results' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Toutes les classes</a>
+            <a href="{% url 'teacher:results' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Toutes les classes</a>
             {% for item in classes %}
                 <a href="{% url 'class_results' item.id %}" class="btn btn-sm rounded-pill px-3 {% if item.id == classe.id %}btn-primary{% else %}btn-outline-primary{% endif %}"{% if item.id == classe.id %} aria-current="page"{% endif %}>{{ item.name }}</a>
             {% endfor %}
         </div>
     </div>
+
+    {% include 'classroom/_result_stats.html' with stats=stats %}
 
     <div class="d-flex justify-content-end mb-3">
         <button type="button" class="btn btn-warning rounded-pill px-3"

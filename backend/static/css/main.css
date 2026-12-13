@@ -272,3 +272,13 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
     --bs-btn-hover-bg: #0a58ca;
     --bs-btn-hover-border-color: #0a58ca;
 }
+
+/* Boutons : deux crans sous la taille par défaut (1rem -> 0.75rem) */
+.btn {
+    font-size: 0.75rem;
+}
+
+/* Fil d’Ariane : un cran sous la taille par défaut (1rem -> 0.875rem) */
+.breadcrumb {
+    font-size: 0.875rem;
+}

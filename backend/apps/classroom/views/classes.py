@@ -1,5 +1,6 @@
 import csv
 from itertools import count
+from statistics import median
 from unicodedata import normalize
 
 from django.contrib import messages
@@ -7,10 +8,12 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import make_password
 from django.db import transaction
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from apps.accounts.decorators import can_enroll_as_student, is_teacher
+from apps.learning.models import Result
 from apps.pedagogy.models import Sequence
 
 from ..enrollment import enroll_student, is_enrolled_in_another_class
@@ -21,6 +24,7 @@ from ..utils import (
     get_class_sequence_scores,
     get_class_suggestable_sessions,
     get_student_global_score,
+    get_student_progress,
     score_color,
     suggest_session_to_students,
 )
@@ -29,50 +33,152 @@ from ..utils import (
 @login_required
 @is_teacher
 def teacher_results(request):
-    """Résultats de toutes les classes de l'enseignant."""
-    classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
-
-    class_data = []
-    total_students = 0
-    all_scores = []
-    for classe in classes:
-        scores = []
-        without_score = 0
-        for student in classe.students.all():
-            score, _ = get_student_global_score(student)
-            if score is None:
-                without_score += 1
-            else:
-                scores.append(score)
-                all_scores.append(score)
-        total_students += len(scores) + without_score
-        average = round(sum(scores) / len(scores), 1) if scores else None
-        class_data.append({
-            'classe': classe,
-            'students_count': len(scores) + without_score,
-            'average': average,
-            'color': score_color(average) if average is not None else None,
-            'without_score': without_score,
-        })
-
-    general_average = (
-        round(sum(all_scores) / len(all_scores), 1) if all_scores else None
+    """Show the average, median and headcounts of the teacher's classes."""
+    classes = Classe.objects.filter(main_teacher=request.user)
+    students = list(
+        get_user_model().objects
+        .filter(student_classes__main_teacher=request.user)
+        .distinct()
+        .order_by('username')
     )
+
+    scores = []
+    for student in students:
+        score, _ = get_student_global_score(student)
+        if score is not None:
+            scores.append(score)
+
+    done = (
+        Result.objects
+        .filter(student__student_classes__main_teacher=request.user)
+        .values('student_id', 'activity_id')
+        .distinct()
+        .count()
+    )
+    per_student = round(done / len(scores), 1) if scores else None
+
+    average = round(sum(scores) / len(scores), 1) if scores else None
+    middle = round(median(scores), 1) if scores else None
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Résultats', 'url': None},
     ]
-
     context = {
-        'class_data': class_data,
-        'classes_count': len(class_data),
-        'students_count': total_students,
-        'general_average': general_average,
-        'general_color': score_color(general_average) if general_average is not None else None,
+        'classes_count': classes.count(),
+        'students_count': len(students),
+        'students_with_result': len(scores),
+        'active_students': len(scores),
+        'activities_done': done,
+        'activities_per_student': per_student,
+
+        # No duration is recorded yet; the arena will feed this later.
+        'average_duration': None,
+        'general_average': average,
+        'general_color': score_color(average) if average is not None else None,
+        'median': middle,
+        'median_color': score_color(middle) if middle is not None else None,
+        'stats': {
+            'average': average,
+            'color': score_color(average) if average is not None else None,
+            'active_students': len(scores),
+            'students_count': len(students),
+            'activities_done': done,
+            'activities_per_student': per_student,
+            'average_duration': None,
+        },
         'breadcrumbs': breadcrumbs,
     }
     return render(request, 'classroom/teacher_results.html', context)
+
+
+@login_required
+@is_teacher
+def class_results_index(request):
+    """List the teacher's classes with their average, one click before a class."""
+    classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
+
+    class_data = []
+    for classe in classes:
+        students = list(classe.students.all())
+        scores = []
+        for student in students:
+            score, _ = get_student_global_score(student)
+            if score is not None:
+                scores.append(score)
+        average = round(sum(scores) / len(scores), 1) if scores else None
+        done = (
+            Result.objects
+            .filter(student__in=students)
+            .values('student_id', 'activity_id')
+            .distinct()
+            .count()
+        )
+        class_data.append({
+            'classe': classe,
+            'students_count': len(students),
+            'active_students': len(scores),
+            'activities_done': done,
+            'activities_per_student': round(done / len(scores), 1) if scores else None,
+            # No duration is recorded yet; the arena will feed this later.
+            'average_duration': None,
+            'average': average,
+            'color': score_color(average) if average is not None else None,
+        })
+
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Résultats', 'url': reverse('teacher:results')},
+        {'label': 'Par classe', 'url': None},
+    ]
+    context = {
+        'class_data': class_data,
+        'breadcrumbs': breadcrumbs,
+    }
+    return render(request, 'classroom/teacher_results_classes.html', context)
+
+
+@login_required
+@is_teacher
+def student_results_index(request):
+    """List the students of the teacher's classes with their average."""
+    own_classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
+    students = (
+        get_user_model().objects
+        .filter(student_classes__main_teacher=request.user)
+        .distinct()
+        .order_by('username')
+        .prefetch_related(
+            Prefetch(
+                'student_classes',
+                queryset=own_classes,
+                to_attr='teacher_classes',
+            )
+        )
+    )
+
+    student_data = []
+    for student in students:
+        progress = get_student_progress(student)
+        student_data.append({
+            'student': student,
+            'classes': student.teacher_classes,
+            'score': progress['average'],
+            'color': progress['color'],
+            'progress': progress,
+        })
+
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Résultats', 'url': reverse('teacher:results')},
+        {'label': 'Par élève', 'url': None},
+    ]
+    context = {
+        'student_data': student_data,
+        'students_count': len(student_data),
+        'breadcrumbs': breadcrumbs,
+    }
+    return render(request, 'classroom/teacher_results_students.html', context)
 
 
 @login_required
@@ -304,6 +410,27 @@ def class_results(request, class_id):
         classe
     ).order_by("sequence__name", "order")
 
+    class_scores = [data['score'] for data in student_data if data['score'] is not None]
+    class_average = round(sum(class_scores) / len(class_scores), 1) if class_scores else None
+    class_done = (
+        Result.objects
+        .filter(student__in=students)
+        .values('student_id', 'activity_id')
+        .distinct()
+        .count()
+    )
+    stats = {
+        'average': class_average,
+        'color': score_color(class_average) if class_average is not None else None,
+        'active_students': len(class_scores),
+        'students_count': len(student_data),
+        'activities_done': class_done,
+        'activities_per_student': (
+            round(class_done / len(class_scores), 1) if class_scores else None
+        ),
+        'average_duration': None,
+    }
+
     # Curation par défaut : les élèves sous la moyenne sont cochés.
     selected_student_ids = {
         data['student'].id
@@ -353,6 +480,7 @@ def class_results(request, class_id):
         'student_data': student_data,
         'form': form,
         'selected_student_ids': selected_student_ids,
+        'stats': stats,
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/class_results.html', context)

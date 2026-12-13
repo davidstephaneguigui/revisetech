@@ -102,7 +102,7 @@ class DashboardHomeTests(RevisetechTestCase):
         self.login(self.teacher)
         response = self.client.get(reverse("teacher_space_home"))
         self.assertContains(response, f'href="{reverse("teacher_classes")}"')
-        self.assertContains(response, f'href="{reverse("teacher_results")}"')
+        self.assertContains(response, f'href="{reverse("teacher:results")}"')
 
     def test_help_page_adapts_to_the_role(self):
         for user, role in ((self.student, "Élève"), (self.regulator2, "Régulateur")):
@@ -170,16 +170,15 @@ class SpaceHomeTests(RevisetechTestCase):
             f'href="{reverse("catalogue_index")}" class="btn btn-outline-primary rounded-pill px-3"',
         )
 
-    def test_the_teacher_catalogue_is_offered_from_preparations(self):
+    def test_the_preparation_page_no_longer_offers_the_catalogue(self):
         self.login(self.teacher)
         response = self.client.get(reverse("teacher:preparation"))
-        self.assertContains(
+        self.assertNotContains(
             response,
             f'href="{reverse("teacher_catalogue_index")}"',
         )
-        self.assertContains(response, "Tout le catalogue")
-        response = self.client.get(reverse("teacher_classes"))
-        self.assertNotContains(response, reverse("teacher_catalogue_index"))
+        self.assertNotContains(response, "Banque des activités")
+        self.assertContains(response, f'href="{reverse("teacher_preparation_new")}"')
     
     def test_the_regulator_home_opens_publication(self):
         self.login(self.regulator2)
@@ -414,6 +413,6 @@ class BreadcrumbHomeTests(RevisetechTestCase):
         designer = self.breadcrumb("designer_dashboard")
         self.assertIn(f'href="{reverse("designer_space_home")}"', designer)
         self.assertNotIn(f'href="{reverse("dashboard_home")}"', designer)
-        teacher = self.breadcrumb("teacher_results")
+        teacher = self.breadcrumb("teacher:results")
         self.assertIn(f'href="{reverse("teacher_space_home")}"', teacher)
         self.assertNotIn(f'href="{reverse("dashboard_home")}"', teacher)

@@ -10,7 +10,12 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.activation import issue_student_activation
 from apps.accounts.decorators import is_teacher
-from apps.classroom.utils import get_suggestable_activities, get_suggestable_sessions
+from apps.classroom.utils import (
+    get_student_progress,
+    get_suggestable_activities,
+    get_suggestable_sessions,
+    score_color,
+)
 from apps.learning.models import Result, StudentSequencePlan, StudentSessionPlan
 
 from ..forms import SuggestionForm
@@ -150,7 +155,13 @@ def student_results(request, student_id):
         messages.error(request, "Vous n'avez pas accès aux résultats de cet élève.")
         return redirect('teacher_classes')
 
-    results = Result.objects.filter(student=student).order_by('-date_attempt')
+    results = list(
+        Result.objects
+        .filter(student=student)
+        .select_related('activity')
+        .prefetch_related('activity__sessions__sequence')
+        .order_by('-date_attempt')
+    )
     
     form = SuggestionForm(request.POST or None)
     form.fields["activity"].queryset = get_suggestable_activities(student).order_by("title")
@@ -166,6 +177,32 @@ def student_results(request, student_id):
         messages.success(request, f"La suggestion a bien été envoyée à {student.username}.")
         return redirect('student_results', student_id=student.id)
 
+    stats = get_student_progress(student)
+
+    totals = {}
+    for result in results:
+        sessions = list(result.activity.sessions.all())
+        if not sessions:
+            continue
+        sequence = sessions[0].sequence
+        entry = totals.setdefault(
+            sequence.id, {'sequence': sequence, 'obtained': 0, 'possible': 0}
+        )
+        entry['obtained'] += result.score
+        entry['possible'] += result.max_score
+
+    chart = []
+    for entry in sorted(totals.values(), key=lambda item: item['sequence'].name):
+        percent = (
+            round(entry['obtained'] * 100 / entry['possible'])
+            if entry['possible'] else 0
+        )
+        chart.append({
+            'label': entry['sequence'].name,
+            'percent': percent,
+            'color': score_color(round(percent / 5, 1)),
+        })
+
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Mes Élèves', 'url': reverse('student_directory')},
@@ -176,6 +213,8 @@ def student_results(request, student_id):
     context = {
         'student': student,
         'results': results,
+        'stats': stats,
+        'chart': chart,
         'form': form,
         'breadcrumbs': breadcrumbs
     }

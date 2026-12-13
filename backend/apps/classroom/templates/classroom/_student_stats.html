@@ -1,0 +1,35 @@
+<div class="row row-cols-1 row-cols-lg-3 g-3">
+    <div class="col">
+        <div class="card h-100 border-0 shadow-sm rounded-4 text-center py-3">
+            <div class="fs-4 mb-1" aria-hidden="true">📚</div>
+            <p class="text-muted small mb-1">Séquences réalisées</p>
+            <p class="fs-3 fw-bold text-primary mb-0">{{ stats.sequences_done }}</p>
+            <p class="text-muted small mb-0">sur {{ stats.sequences_total }}</p>
+        </div>
+    </div>
+
+    <div class="col">
+        <div class="card h-100 border-0 shadow-sm rounded-4 text-center py-3">
+            <div class="fs-4 mb-1" aria-hidden="true">🎯</div>
+            <p class="text-muted small mb-1">Moyenne des activités</p>
+            {% if stats.average is not None %}
+                <p class="fs-3 fw-bold mb-0" style="color: {{ stats.color }};">
+                    {{ stats.average }}<span class="fs-6 text-muted">/20</span>
+                </p>
+            {% else %}
+                <p class="fs-3 fw-bold mb-0 text-secondary">—</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col">
+        <div class="card h-100 border-0 shadow-sm rounded-4 text-center py-3">
+            <div class="fs-4 mb-1" aria-hidden="true">🏅</div>
+            <p class="text-muted small mb-1">Badges obtenus</p>
+            <p class="fs-3 fw-bold text-primary mb-0">{{ stats.badges }}</p>
+            <p class="text-muted small mb-0">
+                {% if stats.last_badge %}Dernier : {{ stats.last_badge }}{% else %}Aucun pour l’instant{% endif %}
+            </p>
+        </div>
+    </div>
+</div>

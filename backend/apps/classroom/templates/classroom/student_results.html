@@ -24,6 +24,32 @@
             </button>
         </div>
 
+        <div class="mb-4">
+            {% include 'classroom/_student_stats.html' with stats=stats %}
+        </div>
+
+        <section class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body">
+                <h5 class="fw-bold text-dark mb-3">Score par séquence</h5>
+                {% for bar in chart %}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span>{{ bar.label }}</span>
+                            <span class="fw-semibold">{{ bar.percent }} %</span>
+                        </div>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar" role="progressbar"
+                                 style="width: {{ bar.percent }}%; background-color: {{ bar.color }};"
+                                 aria-valuenow="{{ bar.percent }}" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <p class="text-muted mb-0">Aucun résultat à représenter pour le moment.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <h5 class="fw-bold text-dark mb-3">Activités réalisées</h5>
         <div class="d-grid gap-3">
             {% for result in results %}
                 <div class="card py-3 px-3 shadow-sm border-0" style="border-radius: 12px; background-color: white;">

@@ -1,7 +1,12 @@
 {% extends 'base_dashboard.html' %}
 {% block content %}
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <h2 class="mb-0">Mes élèves</h2>
+        <div>
+            <h2 class="mb-0">Mes élèves</h2>
+            <p class="text-muted small mb-0">
+                {{ students|length }} élève{{ students|length|pluralize }} dans vos classes
+            </p>
+        </div>
         <a href="{% url 'student_enrollment' %}" class="btn btn-primary ms-auto">
             Ajouter des élèves
         </a>
@@ -16,17 +21,30 @@
         </div>
     </div>
 
-    <div class="list-group shadow-sm">
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
         {% for student in students %}
-            <a href="{% url 'student_profile' student.id %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center p-3">
-                <div>
-                    <strong>{{ student.username }}</strong>
-                    {% if student.first_name %}({{ student.first_name }} {{ student.last_name }}){% endif %}
-                </div>
-                <span class="badge bg-secondary rounded-pill">Profil</span>
-            </a>
+            <div class="col">
+                <a href="{% url 'student_profile' student.id %}" class="text-decoration-none d-block h-100">
+                    <article class="card h-100 border-0 shadow-sm rounded-4 text-center py-4">
+                        <span class="bg-primary text-white rounded-circle d-flex justify-content-center align-items-center mx-auto mb-3"
+                              style="width: 48px; height: 48px; font-weight: bold;">
+                            {{ student.username|first|upper }}
+                        </span>
+                        <h5 class="fw-bold text-dark mb-1">{{ student.username }}</h5>
+                        <p class="text-muted small mb-0">
+                            {% if student.first_name %}
+                                {{ student.first_name }} {{ student.last_name }}
+                            {% else %}
+                                Profil élève
+                            {% endif %}
+                        </p>
+                    </article>
+                </a>
+            </div>
         {% empty %}
-            <div class="list-group-item text-muted">Aucun élève trouvé.</div>
+            <div class="col-12">
+                <div class="alert alert-info">Aucun élève trouvé.</div>
+            </div>
         {% endfor %}
     </div>
 {% endblock %}

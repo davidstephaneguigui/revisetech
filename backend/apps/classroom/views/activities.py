@@ -12,6 +12,7 @@ from apps.pedagogy.models import Activity, Session, SessionActivity
 from ..cloning import clone_activity
 from ..forms import LocalActivityForm
 from ..models import ActivitySelection, Classe
+from ..utils import prepare_session_url
 
 
 @login_required
@@ -41,14 +42,16 @@ def create_local_activity(request, class_id, session_id):
             )
             
             messages.success(request, "L'activité locale a été ajoutée à cette séance.")
-            return redirect('prepare_session', class_id=classe.id, session_id=session.id)
+            return redirect(prepare_session_url(classe, session, request.GET.get('depuis', '')))
     else:
         form = LocalActivityForm()
 
+    origin = request.GET.get('depuis', '')
     return render(request, 'classroom/create_local_activity.html', {
         'form': form,
         'classe': classe,
-        'session': session
+        'session': session,
+        'origin_query': f'?depuis={origin}' if origin == 'preparation' else '',
     })
 
 
@@ -132,13 +135,13 @@ def move_activity(request, class_id, session_id, activity_id, direction):
         elif direction == 'down' and current_idx < len(selections) - 1:
             swap_idx = current_idx + 1
         else:
-            return redirect('prepare_session', class_id=classe.id, session_id=session.id)
+            return redirect(prepare_session_url(classe, session, request.GET.get('depuis', '')))
             
         selections[current_idx].order, selections[swap_idx].order = selections[swap_idx].order, selections[current_idx].order
         selections[current_idx].save()
         selections[swap_idx].save()
         
-    return redirect('prepare_session', class_id=classe.id, session_id=session.id)
+    return redirect(prepare_session_url(classe, session, request.GET.get('depuis', '')))
 
 
 @require_POST
@@ -151,7 +154,7 @@ def add_existing_activity(request, class_id, session_id):
     activity_id = request.POST.get('global_activity_id')
     if not activity_id:
         messages.error(request, "Veuillez sélectionner une activité.")
-        return redirect('prepare_session', class_id=classe.id, session_id=session.id)
+        return redirect(prepare_session_url(classe, session, request.GET.get('depuis', '')))
 
     original_activity = get_object_or_404(Activity, id=activity_id, is_local=False)
 
@@ -160,9 +163,7 @@ def add_existing_activity(request, class_id, session_id):
             request,
             "Cette activité n'appartient pas au référentiel validé.",
         )
-        return redirect(
-            'prepare_session', class_id=classe.id, session_id=session.id
-        )
+        return redirect(prepare_session_url(classe, session, request.GET.get('depuis', '')))
     
     # On clone l'activité pour en faire une activité locale à la classe
     new_activity = clone_activity(
@@ -180,5 +181,5 @@ def add_existing_activity(request, class_id, session_id):
     )
     
     messages.success(request, f"L'activité '{original_activity.title}' a été ajoutée à votre séance.")
-    return redirect('prepare_session', class_id=classe.id, session_id=session.id)
+    return redirect(prepare_session_url(classe, session, request.GET.get('depuis', '')))
 

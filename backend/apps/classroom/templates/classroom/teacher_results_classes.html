@@ -1,0 +1,41 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Résultats par classe - Revisetech{% endblock %}
+
+{% block content %}
+    <header class="d-flex flex-wrap align-items-center gap-2 mb-4">
+        <h3 class="mb-0 fw-bold text-muted">Résultats par classe</h3>
+        <div class="d-flex flex-wrap gap-2 ms-auto">
+            <a href="{% url 'teacher:student_results_index' %}" class="btn btn-outline-primary rounded-pill px-3">
+                Résultats par élève
+            </a>
+            <a href="{% url 'teacher:results' %}" class="btn btn-outline-secondary rounded-pill px-3">
+                Résultats globaux
+            </a>
+        </div>
+    </header>
+
+    {% for data in class_data %}
+        <section class="mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+                <div>
+                    <h4 class="h5 fw-bold mb-0">
+                        <a href="{% url 'class_results' data.classe.id %}" class="text-body text-decoration-none">
+                            {{ data.classe.name }}
+                        </a>
+                    </h4>
+                    <p class="text-muted small mb-0">
+                        {{ data.classe.level }} - {{ data.classe.specialty }}
+                        &middot; {{ data.students_count }} élève{{ data.students_count|pluralize }}
+                    </p>
+                </div>
+                <a href="{% url 'class_results' data.classe.id %}" class="btn btn-outline-primary rounded-pill px-3">
+                    Détail de la classe
+                </a>
+            </div>
+            {% include 'classroom/_result_stats.html' with stats=data %}
+        </section>
+    {% empty %}
+        <div class="alert alert-info">Vous n'avez pas encore de classe.</div>
+    {% endfor %}
+{% endblock %}

@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import { useState, useEffect } from 'react';
 import Icon from '../Icon';
 
@@ -71,7 +72,7 @@ export default function SlideViewer({ slides: propsSlides, onComplete }) {
         <div 
           className="text-dark" 
           style={{ fontSize: '1.1rem', lineHeight: '1.6' }}
-          dangerouslySetInnerHTML={{ __html: currentSlide.content }} 
+          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(currentSlide.content || '') }} 
         />
       </div>
 

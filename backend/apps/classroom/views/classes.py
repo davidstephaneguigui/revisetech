@@ -19,7 +19,7 @@ from apps.pedagogy.models import Sequence
 
 from ..enrollment import enroll_student, is_enrolled_in_another_class
 from ..forms import AddStudentForm, ClasseForm, ClassSuggestionForm, ImportStudentsCSVForm
-from ..models import Classe, SessionCompletion, Suggestion
+from ..models import Classe, SessionCompletion
 from ..student_import import read_student_workbook
 from ..utils import (
     class_color,
@@ -173,26 +173,7 @@ def class_detail(request, class_id, *, manage_sequences=False):
         "chapter__name", "chapter_id", "name", "id"
     )
 
-    form = ClassSuggestionForm(request.POST or None)
-    form.fields["session"].queryset = get_class_suggestable_sessions(
-        classe
-    ).order_by("sequence__name", "order")
-
-    if manage_sequences and request.method == "POST":
-        if form.is_valid():
-            Suggestion.objects.create(
-                teacher=request.user,
-                classe=classe,
-                session=form.cleaned_data["session"],
-                message=form.cleaned_data["message"] or "",
-            )
-            messages.success(
-                request,
-                f"La suggestion a bien été envoyée à {classe.name}.",
-            )
-            return redirect('class_sequences', class_id=classe.id)
-
-        messages.error(request, "Choisissez une séance avant d'envoyer.")
+    # Class suggestions are sent from a sequence page or the results page.
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
@@ -267,7 +248,6 @@ def class_detail(request, class_id, *, manage_sequences=False):
         'classe': classe,
         'assigned_sequences': assigned_sequences,
         'sequence_cards': sequence_cards,
-        'form': form,
         'class_tabs': class_tabs(
             request.user,
             classe,

@@ -657,7 +657,7 @@ class StudentFollowUpTests(RevisetechTestCase):
         self.assertEqual(suggestion.student, self.outsider)
         self.assertIsNone(suggestion.classe)
 
-    def test_the_sequences_page_suggests_to_everyone(self):
+    def test_the_sequences_page_ignores_a_suggestion_post(self):
         sequence, _, _ = self.make_published_quiz()
         session = self.make_session(sequence, order=2, is_validated=True)
         SessionCompletion.objects.create(
@@ -665,15 +665,13 @@ class StudentFollowUpTests(RevisetechTestCase):
         )
         self.login(self.teacher)
 
-        self.client.post(
+        response = self.client.post(
             reverse("class_sequences", args=[self.classe.id]),
             {"session": session.id},
         )
 
-        suggestion = Suggestion.objects.get()
-        self.assertEqual(suggestion.classe, self.classe)
-        self.assertIsNone(suggestion.student)
-        self.assertEqual(suggestion.session, session)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Suggestion.objects.exists())
 
     def test_a_student_outside_the_class_is_never_suggested(self):
         sequence, _, _ = self.make_published_quiz()

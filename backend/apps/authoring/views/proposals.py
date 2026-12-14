@@ -90,6 +90,7 @@ def activity_bank(request):
     
     context = {
         'promoted_activities': promoted_activities,
+        'classes': request.user.main_classes.order_by('name', 'id'),
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'authoring/activity_bank.html', context)

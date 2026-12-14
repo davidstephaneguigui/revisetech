@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from openpyxl import Workbook
 
+from apps.authoring.models import ActivityProposal
 from apps.classroom.models import (
     ActivitySelection,
     Classe,
@@ -1613,3 +1614,84 @@ class SequenceTrackingTests(RevisetechTestCase):
                     for crumb in self.client.get(url).context["breadcrumbs"]
                 ]
                 self.assertNotIn("Préparation", labels)
+
+
+class ActivityBankImportTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence, self.session, self.quiz = self.make_published_quiz()
+        self.second_classe = Classe.objects.create(
+            name="Terminale Z", level="Terminale", specialty="STI2D", main_teacher=self.teacher
+        )
+        self.second_classe.sequences.add(self.sequence)
+        self.login(self.teacher)
+
+    def test_the_imported_activity_goes_to_the_chosen_class(self):
+        response = self.client.post(
+            reverse("import_global_activity", args=[self.quiz.id]),
+            {"class_id": self.second_classe.id},
+        )
+
+        local = Activity.objects.get(is_local=True, title__startswith=self.quiz.title)
+        self.assertEqual((local.classe, local.creator), (self.second_classe, self.teacher))
+        self.assertTrue(
+            SessionActivity.objects.filter(
+                session=self.session, activity=local, is_validated=True
+            ).exists()
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response["Location"],
+            reverse("prepare_session", args=[self.second_classe.id, self.session.id]),
+        )
+
+    def test_a_missing_class_is_refused(self):
+        response = self.client.post(reverse("import_global_activity", args=[self.quiz.id]))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("activity_bank"))
+        self.assertFalse(Activity.objects.filter(is_local=True).exists())
+
+    def test_another_teachers_class_is_refused(self):
+        foreign = Classe.objects.create(
+            name="Classe voisine", level="Première", specialty="STI2D",
+            main_teacher=self.other_teacher,
+        )
+
+        response = self.client.post(
+            reverse("import_global_activity", args=[self.quiz.id]),
+            {"class_id": foreign.id},
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(Activity.objects.filter(is_local=True).exists())
+
+    def test_a_class_without_the_sequence_is_refused(self):
+        third = Classe.objects.create(
+            name="Sans séquence", level="Seconde", specialty="SNT", main_teacher=self.teacher
+        )
+
+        response = self.client.post(
+            reverse("import_global_activity", args=[self.quiz.id]),
+            {"class_id": third.id},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("activity_bank"))
+        self.assertFalse(Activity.objects.filter(is_local=True).exists())
+
+    def test_the_bank_lists_the_teachers_classes_in_the_form(self):
+        shared = Activity.objects.create(
+            title="Activité partagée", activity_type="COURSE", is_local=False
+        )
+        ActivityProposal.objects.create(
+            activity=shared, teacher=self.teacher, status="ACCEPTED"
+        )
+
+        response = self.client.get(reverse("activity_bank"))
+
+        self.assertEqual(
+            list(response.context["classes"]), [self.classe, self.second_classe]
+        )
+        self.assertContains(response, 'name="class_id"')
+        self.assertContains(response, self.second_classe.name)

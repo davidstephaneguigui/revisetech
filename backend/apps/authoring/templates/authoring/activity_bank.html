@@ -33,9 +33,22 @@
                     <div class="card-footer bg-white border-0 pb-3">
                         <form method="post" action="{% url 'import_global_activity' activity.id %}" class="m-0">
                             {% csrf_token %}
-                            <button type="submit" class="btn btn-outline-primary w-100 rounded-pill">
-                                <i class="bi bi-plus-circle"></i> Utiliser pour ma classe
-                            </button>
+                            {% if classes %}
+                                <label class="visually-hidden" for="import-class-{{ activity.id }}">Classe</label>
+                                <select name="class_id" id="import-class-{{ activity.id }}" class="form-select form-select-sm mb-2" required>
+                                    {% if classes|length > 1 %}
+                                        <option value="" disabled selected>Choisir une classe</option>
+                                    {% endif %}
+                                    {% for classe in classes %}
+                                        <option value="{{ classe.id }}">{{ classe.name }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="btn btn-outline-primary w-100 rounded-pill">
+                                    <i class="bi bi-plus-circle" aria-hidden="true"></i> Utiliser pour ma classe
+                                </button>
+                            {% else %}
+                                <p class="text-muted small mb-0">Créez une classe pour utiliser cette activité.</p>
+                            {% endif %}
                         </form>
                     </div>
                 </div>

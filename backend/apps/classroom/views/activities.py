@@ -12,7 +12,7 @@ from apps.pedagogy.models import Activity, Session, SessionActivity
 from ..cloning import clone_activity
 from ..forms import LocalActivityForm
 from ..models import ActivitySelection, Classe
-from ..utils import prepare_session_url
+from ..utils import get_assignable_sequences, prepare_session_url
 
 
 @login_required
@@ -60,35 +60,34 @@ def create_local_activity(request, class_id, session_id):
 @is_teacher
 def import_global_activity(request, activity_id):
     global_activity = get_object_or_404(Activity, id=activity_id, is_local=False)
-    
-    # On récupère la séance d'origine pour la redirection
-    session = global_activity.sessions.first()
-    
-    # On crée la copie locale
-    local_activity = clone_activity(global_activity, creator=request.user)
 
-    # On la lie à la séance d'origine pour qu'elle apparaisse dans la préparation
-    if session:
-        SessionActivity.objects.create(
-            session=session,
-            activity=local_activity,
-            is_validated=True,
-            validated_by=request.user,
-            validated_at=timezone.now(),
+    class_id = request.POST.get("class_id")
+    if not class_id:
+        messages.error(request, "Choisissez une classe avant d'utiliser cette activité.")
+        return redirect("activity_bank")
+
+    classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
+    session = global_activity.sessions.filter(
+        sequence__in=get_assignable_sequences(request.user),
+        sequence__classes=classe,
+    ).first()
+    if session is None:
+        messages.error(
+            request,
+            f"La séquence de cette activité n'est pas attribuée à la classe {classe.name}.",
         )
-        
-    # On demande à l'enseignant de choisir sa classe (pour l'instant, on prend la première)
-    # Idéalement, il faudrait un select, mais en TGV on fait au plus simple pour tester
-    classe = request.user.main_classes.first()
-    if classe:
-        local_activity.classe = classe
-        local_activity.save()
-        
-        messages.success(request, f"L'activité a été ajoutée à votre classe {classe.name}.")
-        return redirect('prepare_session', class_id=classe.id, session_id=session.id)
-    
-    messages.error(request, "Vous n'avez pas de classe pour ajouter cette activité.")
-    return redirect('activity_bank')
+        return redirect("activity_bank")
+
+    local_activity = clone_activity(global_activity, creator=request.user, classe=classe)
+    SessionActivity.objects.create(
+        session=session,
+        activity=local_activity,
+        is_validated=True,
+        validated_by=request.user,
+        validated_at=timezone.now(),
+    )
+    messages.success(request, f"L'activité a été ajoutée à votre classe {classe.name}.")
+    return redirect("prepare_session", class_id=classe.id, session_id=session.id)
 
 
 @require_POST

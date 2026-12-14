@@ -113,6 +113,33 @@ npm run dev
 ```
 
 
+## AI assistant (MCP)
+
+The designer workspace exposes a read-only Model Context Protocol server over
+stdio. Start it from `backend/` with a designer account:
+
+```bash
+./.venv/bin/python manage.py mcp --user Concepteur1
+```
+
+`--user` defaults to the `MCP_USER` environment variable. Register the command
+in the MCP client; for example:
+
+```json
+{
+  "mcpServers": {
+    "revisetech": {
+      "command": "/path/to/revisetech/backend/.venv/bin/python",
+      "args": ["manage.py", "mcp", "--user", "Concepteur1"],
+      "cwd": "/path/to/revisetech/backend"
+    }
+  }
+}
+```
+
+The tools are `get_schema`, `get_prompt`, `list_chapters`, `list_sequences`
+and `get_sequence`. The server only reads; it never writes to the database.
+
 ## Tests and checks
 
 ```bash

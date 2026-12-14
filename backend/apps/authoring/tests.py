@@ -1,12 +1,24 @@
 """Atelier du concepteur : séquences, séances, quiz, propositions d'activités."""
 
+import asyncio
+import os
+import sys
 import tempfile
+from io import StringIO
+from unittest.mock import patch
 
+from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import override_settings
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from mcp import Client, StdioServerParameters
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
+from apps.authoring import mcp_server
 from apps.authoring.forms import ActivityForm
 from apps.authoring.models import ActivityProposal
 from apps.authoring.prompts import PROMPTS, prompt_text
@@ -591,3 +603,173 @@ class ChallengeActivityTests(RevisetechTestCase):
         )
 
         self.assertContains(response, 'id="challenge-fields-toggle"')
+
+
+class McpToolTests(RevisetechTestCase):
+    def test_schema_tools_return_the_published_files(self):
+        for kind in ("sequence", "sessions", "session_detail"):
+            with self.subTest(kind=kind):
+                expected = (mcp_server.SCHEMA_DIR / mcp_server.SCHEMAS[kind]).read_text(
+                    encoding="utf-8"
+                )
+                self.assertEqual(mcp_server.get_schema(kind), expected)
+
+    def test_an_unknown_kind_is_refused(self):
+        with self.assertRaises(ToolError):
+            mcp_server.get_schema("quiz")
+        with self.assertRaises(ToolError):
+            mcp_server.get_prompt(self.designer, "quiz")
+
+    def test_prompts_come_from_the_library(self):
+        self.assertEqual(
+            mcp_server.get_prompt(self.designer, "sequence"), prompt_text("sequence")
+        )
+        self.assertEqual(mcp_server.get_prompt(self.designer, "sessions"), prompt_text("sessions"))
+
+    def test_the_session_detail_prompt_is_filled_from_a_draft_session(self):
+        sequence = self.make_sequence()
+        session = self.make_session(sequence, order=1, name="Séance binaire")
+        Session.objects.filter(pk=session.pk).update(objective="")
+
+        text = mcp_server.get_prompt(self.designer, "session_detail", session_id=session.pk)
+
+        self.assertIn("« Séance binaire »", text)
+        self.assertIn("à déduire du support", text)
+
+    def test_a_validated_session_has_no_detail_prompt(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        session = self.make_session(sequence, order=1)
+
+        with self.assertRaises(ToolError):
+            mcp_server.get_prompt(self.designer, "session_detail", session_id=session.pk)
+
+    def test_the_session_detail_prompt_needs_a_session(self):
+        with self.assertRaises(ToolError):
+            mcp_server.get_prompt(self.designer, "session_detail")
+
+    def test_chapters_come_with_their_subject(self):
+        self.assertEqual(
+            mcp_server.list_chapters(),
+            [{"id": self.chapter.pk, "name": "Chapitre 1", "matiere": "Mathématiques"}],
+        )
+
+    def test_the_sequence_list_is_scoped_to_the_connected_designer(self):
+        own = self.make_sequence(name="Ma séquence")
+        self.make_session(own, order=1)
+        self.make_sequence(name="Celle de l'autre", creator=self.other_designer)
+
+        rows = mcp_server.list_sequences(self.designer)
+
+        self.assertEqual([row["id"] for row in rows], [own.pk])
+        self.assertEqual(rows[0]["chapter_id"], self.chapter.pk)
+        self.assertEqual(rows[0]["sessions"], 1)
+
+    def test_get_sequence_returns_the_sessions_and_their_phase_count(self):
+        sequence = self.make_sequence(name="Séquence lue")
+        session = self.make_session(sequence, order=1, name="Séance 1")
+
+        data = mcp_server.get_sequence(self.designer, sequence.pk)
+
+        self.assertEqual(data["name"], "Séquence lue")
+        self.assertEqual(data["sessions"][0]["id"], session.pk)
+        self.assertEqual(data["sessions"][0]["phases"], 0)
+
+    def test_a_designer_cannot_read_someone_elses_sequence(self):
+        foreign = self.make_sequence(name="Étrangère", creator=self.other_designer)
+
+        with self.assertRaises(ToolError):
+            mcp_server.get_sequence(self.designer, foreign.pk)
+
+    def test_only_a_designer_account_builds_the_server(self):
+        with self.assertRaises(ToolError):
+            mcp_server.build_server(self.teacher)
+
+        self.assertIsInstance(mcp_server.build_server(self.designer), MCPServer)
+
+    def test_the_server_exposes_the_five_read_tools(self):
+        server = mcp_server.build_server(self.designer)
+
+        async def names():
+            async with Client(server) as client:
+                result = await client.list_tools()
+                return sorted(tool.name for tool in result.tools)
+
+        self.assertEqual(
+            asyncio.run(names()),
+            ["get_prompt", "get_schema", "get_sequence", "list_chapters", "list_sequences"],
+        )
+
+
+class McpCommandTests(RevisetechTestCase):
+    def test_the_command_starts_the_stdio_server_for_a_designer(self):
+        out = StringIO()
+        with patch.object(MCPServer, "run") as run:
+            call_command("mcp", user="design", stdout=out)
+
+        run.assert_called_once_with(transport="stdio")
+        self.assertEqual(out.getvalue(), "")
+
+    def test_the_command_reads_the_account_from_mcp_user(self):
+        with patch.dict(os.environ, {"MCP_USER": "design"}):
+            with patch.object(MCPServer, "run") as run:
+                call_command("mcp")
+
+        run.assert_called_once_with(transport="stdio")
+
+    def test_the_command_refuses_a_missing_account(self):
+        with patch.dict(os.environ, {"MCP_USER": ""}):
+            with self.assertRaises(CommandError):
+                call_command("mcp")
+
+    def test_the_command_refuses_an_unknown_account(self):
+        with self.assertRaises(CommandError):
+            call_command("mcp", user="inconnu")
+
+    def test_the_command_refuses_an_account_without_the_designer_role(self):
+        with self.assertRaises(CommandError):
+            call_command("mcp", user="teach")
+
+
+class McpTransportTests(SimpleTestCase):
+    SNIPPET = """
+import os
+import django
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings_test")
+django.setup()
+
+from apps.authoring import mcp_server
+
+
+class Groups:
+    def values_list(self, *args, **kwargs):
+        return ["Concepteur"]
+
+
+class FakeUser:
+    pk = 1
+    username = "Concepteur1"
+    is_authenticated = True
+    groups = Groups()
+
+
+mcp_server.build_server(FakeUser()).run(transport="stdio")
+"""
+
+    def test_the_stdio_server_answers_the_protocol_on_stdout(self):
+        params = StdioServerParameters(
+            command=sys.executable,
+            args=["-c", self.SNIPPET],
+            cwd=str(settings.BASE_DIR),
+            env={"DJANGO_SETTINGS_MODULE": "config.settings_test"},
+        )
+
+        async def names():
+            async with Client(params) as client:
+                result = await client.list_tools()
+                return sorted(tool.name for tool in result.tools)
+
+        self.assertEqual(
+            asyncio.run(names()),
+            ["get_prompt", "get_schema", "get_sequence", "list_chapters", "list_sequences"],
+        )

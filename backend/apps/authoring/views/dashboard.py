@@ -57,12 +57,7 @@ def designer_dashboard(request):
         ]
     else:
         sequence_sections = [
-            {"key": "mine", "title": "Mes séquences", "chapters": []},
-            {
-                "key": "others",
-                "title": "Séquences des autres concepteurs",
-                "chapters": [],
-            },
+            {"key": "mine", "title": "", "chapters": []},
         ]
 
     show_all_chapters = is_regulator or request.GET.get("chapters") == "all"
@@ -82,15 +77,10 @@ def designer_dashboard(request):
         for section in sequence_sections:
             if section["key"] == "all":
                 visible_sequences = chapter_sequences
-            elif section["key"] == "mine":
-                visible_sequences = [
-                    sequence for sequence in chapter_sequences
-                    if sequence.creator_id == request.user.pk
-                ]
             else:
                 visible_sequences = [
                     sequence for sequence in chapter_sequences
-                    if sequence.creator_id != request.user.pk
+                    if sequence.creator_id == request.user.pk
                 ]
 
             if visible_sequences:

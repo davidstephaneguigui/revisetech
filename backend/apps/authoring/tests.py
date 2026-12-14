@@ -506,6 +506,18 @@ class DesignerAtelierTests(RevisetechTestCase):
         self.assertContains(response, "Ma séquence")
         self.assertContains(response, "Séance dans la carte")
 
+    def test_the_atelier_hides_other_designers_sequences_and_section_titles(self):
+        self.make_sequence(name="Ma séquence")
+        self.make_sequence(name="Séquence voisine", creator=self.other_designer)
+        self.login(self.designer)
+
+        response = self.client.get(reverse("designer_dashboard"))
+
+        self.assertContains(response, "Ma séquence")
+        self.assertNotContains(response, "Séquence voisine")
+        self.assertNotContains(response, "Mes séquences")
+        self.assertNotContains(response, "Séquences des autres concepteurs")
+
 
 class PromptLibraryTests(RevisetechTestCase):
     def test_the_library_lists_every_prompt(self):

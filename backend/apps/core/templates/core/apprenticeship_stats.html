@@ -8,6 +8,17 @@
 
     <!-- Cartes de chiffres clés -->
     <div class="row g-4 mb-5">
+
+        <!-- Séquences publiées -->
+        <div class="col-12 col-md-6 col-lg-3">
+            <div class="card shadow-sm border-0 text-center py-4" style="border-radius: 16px;">
+                <div class="fs-1 mb-2">{% icon "rocket" %}</div>
+                <h5 class="fw-bold text-dark">Séquences</h5>
+                <h2 class="display-5 fw-bold text-published mb-0">{{ total_sequences }}</h2>
+                <p class="text-muted small mb-0">Actuellement en ligne</p>
+            </div>
+        </div>
+
         <!-- Élèves Actifs -->
         <div class="col-12 col-md-6 col-lg-3">
             <div class="card shadow-sm border-0 text-center py-4" style="border-radius: 16px;">
@@ -46,15 +57,6 @@
             </div>
         </div>
 
-        <!-- Séquences publiées -->
-        <div class="col-12 col-md-6 col-lg-3">
-            <div class="card shadow-sm border-0 text-center py-4" style="border-radius: 16px;">
-                <div class="fs-1 mb-2">{% icon "rocket" %}</div>
-                <h5 class="fw-bold text-dark">Séquences</h5>
-                <h2 class="display-5 fw-bold text-published mb-0">{{ total_sequences }}</h2>
-                <p class="text-muted small mb-0">Actuellement en ligne</p>
-            </div>
-        </div>
     </div>
 
     <!-- Emplacement pour les futurs graphiques -->

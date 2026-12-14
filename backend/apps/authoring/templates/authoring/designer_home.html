@@ -18,28 +18,11 @@
                     {% if open_status %}
                         <input type="hidden" name="status" value="{{ open_status }}">
                     {% endif %}
-                    {% if show_all_chapters %}
-                        <button type="submit" class="btn btn-outline-secondary rounded-pill px-3">
-                            Voir mes chapitres
-                        </button>
-                    {% else %}
-                        <button
-                            type="submit"
-                            name="chapters"
-                            value="all"
-                            class="btn btn-outline-secondary rounded-pill px-3"
-                        >
-                            Voir tous les chapitres
-                        </button>
-                    {% endif %}
                 </form>
             {% endif %}
             <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#addSequenceModal">
                 + Nouvelle séquence
             </button>
-            <a href="{% url 'catalogue_index' %}" class="btn btn-outline-primary rounded-pill px-3">
-                Mes contenus
-            </a>
             <a href="{% url 'dashboard_home' %}" class="btn btn-outline-secondary rounded-pill px-3">
                 Retour à l’accueil
             </a>
@@ -48,7 +31,9 @@
 
     {% for section in sequence_sections %}
         <section class="mb-4">
-            <h2 class="h5 mb-3">{{ section.title }}</h2>
+            {% if section.title %}
+                <h2 class="h5 mb-3">{{ section.title }}</h2>
+            {% endif %}
 
             {% for group in section.chapters %}
                 <div class="mb-4">

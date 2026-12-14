@@ -84,7 +84,7 @@ class DashboardHomeTests(RevisetechTestCase):
         self.login(self.regulator2)
         response = self.client.get(reverse("regulator_space_home"))
 
-        for label in ("Contenus", "Publiées", "Suivi"):
+        for label in ("Séquences à valider", "Séquences publiées", "Suivi des apprentissages"):
             self.assertContains(response, label)
         self.assertNotContains(response, "Intentions")
         self.assertContains(response, "space-grid--three")        
@@ -166,12 +166,12 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
 class SpaceHomeTests(RevisetechTestCase):
     """Chaque accueil d'espace ouvre les pages de son espace."""
 
-    def test_the_designer_home_opens_the_catalogue(self):
+    def test_the_designer_home_no_longer_offers_the_catalogue_button(self):
         self.login(self.designer)
         response = self.client.get(reverse("designer_dashboard"))
-        self.assertContains(
+        self.assertNotContains(
             response,
-            f'href="{reverse("catalogue_index")}" class="btn btn-outline-primary rounded-pill px-3"',
+            f'href="{reverse("catalogue_index")}"',
         )
 
     def test_the_preparation_page_no_longer_offers_the_catalogue(self):

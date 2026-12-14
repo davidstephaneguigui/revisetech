@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import StudentProfileModal from './StudentProfileModal';
 import SuggestionBell from './SuggestionBell';
+import Icon from '../shared/Icon';
 
 export default function ArenaHeader({ student = {} }) {
   const profileDialog = useRef(null);
@@ -63,8 +64,14 @@ export default function ArenaHeader({ student = {} }) {
       >
         
         <div className="d-flex align-items-center gap-3">
-          <button onClick={toggleMenu} className="btn btn-light border-0 p-0 fs-5" style={{ lineHeight: 1 }}>
-            {isMenuOpen ? '✕' : '☰'}
+          <button
+            onClick={toggleMenu}
+            aria-label={isMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+            aria-expanded={isMenuOpen}
+            className="btn btn-light border-0 p-0 fs-5"
+            style={{ lineHeight: 1 }}
+          >
+            {isMenuOpen ? <Icon name="close" /> : <Icon name="menu" />}
           </button>
           <Link to="/" className="text-decoration-none" onClick={closeMenu}>
             <h5 className="fw-bold mb-0" style={{ color: '#6a1b9a' }}>Revisetech</h5>
@@ -130,7 +137,7 @@ export default function ArenaHeader({ student = {} }) {
             {/* Aide */}
             <a href="/help/" className="d-flex justify-content-between align-items-center border-bottom pb-2 text-decoration-none text-dark" onClick={closeMenu}>
               <span className="text-muted fw-bold">Aide</span>
-              <span className="btn btn-light rounded-circle p-2 fs-5">❓</span>
+              <span className="btn btn-light rounded-circle p-2 fs-5"><Icon name="help" /></span>
             </a>
 
             {/* Déconnexion */}

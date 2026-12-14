@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import QuizPlayer from '../../shared/players/QuizPlayer';
+import Icon from '../../shared/Icon';
 
 
 
 function stars(difficulty) {
   const filled = Math.min(Math.max(difficulty ?? 0, 0), 3);
-  return '★'.repeat(filled) + '☆'.repeat(3 - filled);
+
+  return (
+    <>
+      {Array.from({ length: 3 }, (_, index) => (
+        <Icon key={index} name={index < filled ? 'star' : 'star-outline'} />
+      ))}
+    </>
+  );
 }
 
 function formatDate(value) {
@@ -63,7 +71,7 @@ export default function StudentChallenges() {
               {challenge.is_locked ? (
                 <div className="card border-start border-secondary border-4 rounded-3 px-3 py-3 bg-light text-muted">
                   <div className="d-flex align-items-center gap-3">
-                    <span className="fs-3" aria-hidden="true">🔒</span>
+                    <span className="fs-3" aria-hidden="true"><Icon name="lock" /></span>
                     <div className="flex-grow-1">
                       <div
                         className="small fw-semibold"
@@ -85,7 +93,7 @@ export default function StudentChallenges() {
                   className="card shadow-sm border-top-0 border-end-0 border-bottom-0 border-start border-danger border-4 rounded-3 px-3 py-3 text-decoration-none text-body"
                 >
                   <div className="d-flex align-items-center gap-3">
-                    <span className="fs-3" aria-hidden="true">🎯</span>
+                    <span className="fs-3" aria-hidden="true"><Icon name="target" /></span>
                     <div className="flex-grow-1">
                       <div
                         className="small fw-semibold text-danger"

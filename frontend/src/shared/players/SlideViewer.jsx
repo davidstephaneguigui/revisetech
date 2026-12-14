@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import Icon from '../Icon';
 
 export default function SlideViewer({ slides: propsSlides, onComplete }) {
   const [slides, setSlides] = useState([]);
@@ -88,7 +89,7 @@ export default function SlideViewer({ slides: propsSlides, onComplete }) {
             className="btn btn-success rounded-pill px-4" 
             onClick={handleComplete}
           >
-            Terminer ✓
+            Terminer <Icon name="check" />
           </button>
         ) : (
           <button 

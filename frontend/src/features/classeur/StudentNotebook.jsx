@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import Icon from '../../shared/Icon';
 
 export default function StudentNotebook() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -87,7 +88,7 @@ export default function StudentNotebook() {
             border: `2px solid ${themeColor}`
           }}
         >
-          {isCours ? '🎯 Exercices et Quiz' : '📖 Cours et TP'}
+          {isCours ? (<><Icon name="target" /> Exercices et Quiz</>) : (<><Icon name="book-open" /> Cours et TP</>)}
         </button>
       </div>
 

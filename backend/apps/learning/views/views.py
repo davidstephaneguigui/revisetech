@@ -931,127 +931,130 @@ def api_submit_quiz(request, activity_id):
             },
             status=403,
         )
+
     try:
         data = json.loads(request.body)
-        answers = data.get('answers', {}) 
-        
-        activity = get_object_or_404(Activity, id=activity_id)
-
-        if not can_student_access_activity(request.user, activity):
-            return JsonResponse(
-                {"status": "error", "message": "Vous n’avez pas accès à ce quiz."},
-                status=403,
-            )
-
-        if not is_catalogue(request) and is_challenge_locked(
-            activity, started_sequence_ids(request.user)
-        ):
-            return JsonResponse(
-                {
-                    "status": "error",
-                    "message": (
-                        "Ce défi sera accessible après avoir abordé le cours et "
-                        "les exercices de sa séquence."
-                    ),
-                },
-                status=403,
-            )
-
-        if not isinstance(answers, dict):
-            answers = {}
-
-        questions = activity.questions.all()
-        max_score = questions.count()
-
-        graded = []
-        for question in questions:
-            answer = answers.get(str(question.id))
-            if not answer:
-                continue
-            if question.question_type == "WRITTEN":
-                if str(answer).strip():
-                    graded.append((question, str(answer)))
-                continue
-            try:
-                graded.append((question, question.choices.get(id=answer)))
-            except (Choice.DoesNotExist, ValueError):
-                continue
-
-        if not graded:
-            return JsonResponse(
-                {
-                    "status": "error",
-                    "message": "Réponds à au moins une question avant d'envoyer le quiz.",
-                },
-                status=400,
-            )
-
-        points = 0.0
-        feedbacks = []
-        for question, answer in graded:
-            if question.question_type == "WRITTEN":
-                try:
-                    fraction, feedback = score_written_answer(question, answer)
-                except WrittenAnswerError:
-                    return JsonResponse(
-                        {
-                            "status": "error",
-                            "message": "La correction écrite n'est pas disponible.",
-                        },
-                        status=503,
-                    )
-                feedback = feedback.strip()
-                if feedback:
-                    feedbacks.append({"question_id": question.id, "feedback": feedback})
-                points += fraction
-            elif answer.is_correct:
-                points += 1
-
-        # Half a point rounds up, so a half-right answer counts.
-        score = int(points + 0.5)
-
-        Result.objects.create(
-            student=request.user,
-            activity=activity,
-            score=score,
-            max_score=max_score
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse(
+            {"status": "error", "message": "Le quiz n'a pas pu être lu."},
+            status=400,
         )
 
-        if activity.sessions.exists():
-            sequence = activity.sessions.first().sequence
-            sequence_quizzes = Activity.objects.filter(sessions__sequence=sequence, activity_type='QUIZ').distinct()
-            
-            total_best_score = 0
-            total_max_score = 0
-            has_done_all_quizzes = True
-            
-            for quiz in sequence_quizzes:
-                best_result = Result.objects.filter(student=request.user, activity=quiz).order_by('-score').first()
-                if best_result:
-                    total_best_score += best_result.score
-                    total_max_score += best_result.max_score
-                else:
-                    has_done_all_quizzes = False
-                    break
-            
-            if has_done_all_quizzes and total_max_score > 0:
-                average = total_best_score / total_max_score
-                if average >= 0.7:
-                    Badge.objects.get_or_create(student=request.user, sequence=sequence)
-                else:
-                    Badge.objects.filter(student=request.user, sequence=sequence).delete()
+    answers = data.get('answers', {}) if isinstance(data, dict) else {}
+    activity = get_object_or_404(Activity, id=activity_id)
 
+    if not can_student_access_activity(request.user, activity):
+        return JsonResponse(
+            {"status": "error", "message": "Vous n’avez pas accès à ce quiz."},
+            status=403,
+        )
+
+    if not is_catalogue(request) and is_challenge_locked(
+        activity, started_sequence_ids(request.user)
+    ):
         return JsonResponse(
             {
-                'status': 'success',
-                'score': score,
-                'max_score': max_score,
-                'feedback': feedbacks,
-            }
+                "status": "error",
+                "message": (
+                    "Ce défi sera accessible après avoir abordé le cours et "
+                    "les exercices de sa séquence."
+                ),
+            },
+            status=403,
         )
-        
-    except Exception:
-        return JsonResponse({'status': 'error', 'message': 'Une erreur est survenue lors de la soumission du quiz.'}, status=400)
+
+    if not isinstance(answers, dict):
+        answers = {}
+
+    questions = activity.questions.all()
+    max_score = questions.count()
+
+    graded = []
+    for question in questions:
+        answer = answers.get(str(question.id))
+        if not answer:
+            continue
+        if question.question_type == "WRITTEN":
+            if str(answer).strip():
+                graded.append((question, str(answer)))
+            continue
+        try:
+            graded.append((question, question.choices.get(id=answer)))
+        except (Choice.DoesNotExist, ValueError):
+            continue
+
+    if not graded:
+        return JsonResponse(
+            {
+                "status": "error",
+                "message": "Réponds à au moins une question avant d'envoyer le quiz.",
+            },
+            status=400,
+        )
+
+    points = 0.0
+    feedbacks = []
+    for question, answer in graded:
+        if question.question_type == "WRITTEN":
+            try:
+                fraction, feedback = score_written_answer(question, answer)
+            except WrittenAnswerError:
+                return JsonResponse(
+                    {
+                        "status": "error",
+                        "message": "La correction écrite n'est pas disponible.",
+                    },
+                    status=503,
+                )
+            feedback = feedback.strip()
+            if feedback:
+                feedbacks.append({"question_id": question.id, "feedback": feedback})
+            points += fraction
+        elif answer.is_correct:
+            points += 1
+
+    # Half a point rounds up, so a half-right answer counts.
+    score = int(points + 0.5)
+
+    Result.objects.create(
+        student=request.user,
+        activity=activity,
+        score=score,
+        max_score=max_score
+    )
+
+    if activity.sessions.exists():
+        sequence = activity.sessions.first().sequence
+        sequence_quizzes = Activity.objects.filter(sessions__sequence=sequence, activity_type='QUIZ').distinct()
+
+        total_best_score = 0
+        total_max_score = 0
+        has_done_all_quizzes = True
+
+        for quiz in sequence_quizzes:
+            best_result = Result.objects.filter(student=request.user, activity=quiz).order_by('-score').first()
+            if best_result:
+                total_best_score += best_result.score
+                total_max_score += best_result.max_score
+            else:
+                has_done_all_quizzes = False
+                break
+
+        if has_done_all_quizzes and total_max_score > 0:
+            average = total_best_score / total_max_score
+            if average >= 0.7:
+                Badge.objects.get_or_create(student=request.user, sequence=sequence)
+            else:
+                Badge.objects.filter(student=request.user, sequence=sequence).delete()
+
+    return JsonResponse(
+        {
+            'status': 'success',
+            'score': score,
+            'max_score': max_score,
+            'feedback': feedbacks,
+        }
+    )
 
 
 @api_view(["GET"])

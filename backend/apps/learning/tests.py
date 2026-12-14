@@ -386,6 +386,66 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Result.objects.filter(student=self.admin).exists())
 
+    def test_invalid_json_is_refused_with_a_clean_message(self):
+        _, _, quiz = self.make_published_quiz()
+        self.login(self.student)
+
+        response = self.client.post(
+            reverse("api_submit_quiz", args=[quiz.id]),
+            data="{json invalide",
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            {"status": "error", "message": "Le quiz n'a pas pu être lu."},
+        )
+        self.assertFalse(Result.objects.exists())
+
+    def test_a_non_dict_payload_is_treated_as_an_empty_submission(self):
+        _, _, quiz = self.make_published_quiz()
+        self.login(self.student)
+
+        response = self.client.post(
+            reverse("api_submit_quiz", args=[quiz.id]),
+            data=json.dumps(["pas", "un", "objet"]),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["message"],
+            "Réponds à au moins une question avant d'envoyer le quiz.",
+        )
+        self.assertFalse(Result.objects.exists())
+
+    def test_an_unknown_activity_returns_404(self):
+        self.login(self.student)
+
+        response = self.client.post(
+            reverse("api_submit_quiz", args=[9999]),
+            data=json.dumps({"answers": {}}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_an_unexpected_error_is_not_masked_as_a_bad_request(self):
+        _, _, quiz = self.make_published_quiz()
+        self.login(self.student)
+
+        with patch(
+            "apps.learning.views.views.Result.objects.create",
+            side_effect=RuntimeError("panne"),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    reverse("api_submit_quiz", args=[quiz.id]),
+                    data=json.dumps({"answers": self.answers(quiz)}),
+                    content_type="application/json",
+                )
+
     def test_error_response_does_not_leak_python_messages(self):
         """Rapport 2.3 : le message d'exception brut est renvoyé au navigateur."""
         _, _, quiz = self.make_published_quiz()

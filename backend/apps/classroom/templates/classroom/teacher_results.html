@@ -5,9 +5,12 @@
 {% block content %}
     <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <h3 class="mb-0 fw-bold text-muted">Résultats</h3>
-        <a href="{% url 'teacher:class_results_index' %}" class="btn btn-outline-primary rounded-pill px-3 ms-auto">
-            Résultats par classe
-        </a>
+        <div class="d-flex flex-wrap gap-2 ms-auto">
+            <a href="{% url 'teacher:student_results_index' %}" class="btn btn-outline-primary rounded-pill px-3">
+                Résultats par élève
+            </a>
+            {% include 'classroom/_class_results_menu.html' %}
+        </div>
     </header>
 
     {% if classes_count %}

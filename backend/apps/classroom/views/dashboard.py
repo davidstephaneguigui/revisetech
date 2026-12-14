@@ -1,33 +1,32 @@
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import Prefetch
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from apps.accounts.decorators import is_teacher
+from apps.learning.models import Result
 from apps.pedagogy.models import Sequence, Session
 
 from ..forms import (
     ClasseForm,
 )
 from ..models import Classe, SessionCompletion
+from ..utils import class_tabs
 
 
 @login_required
 @is_teacher
 def teacher_dashboard(request):
-    """
-    Display the dashboard for teachers and handle class creation.
-    """
-    classes = Classe.objects.filter(main_teacher=request.user)
-    form = ClasseForm()
-    
-    if request.method == 'POST':
-        form = ClasseForm(request.POST)
-        if form.is_valid():
-            classe = form.save(commit=False)
-            classe.main_teacher = request.user
-            classe.save()
-            return redirect('teacher_classes')
+    """Show the class hub: a tab per class, and the global overview on Toutes."""
+    classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
+    form = ClasseForm(request.POST or None)
+
+    if request.method == 'POST' and form.is_valid():
+        classe = form.save(commit=False)
+        classe.main_teacher = request.user
+        classe.save()
+        return redirect('class_detail', class_id=classe.id)
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
@@ -35,12 +34,41 @@ def teacher_dashboard(request):
     ]
 
     context = {
-            'classes': classes,
-            'form': form,
-            'breadcrumbs': breadcrumbs,
+        'classe': None,
+        'classes': classes,
+        'class_tabs': class_tabs(request.user),
+        'class_form': form,
+        'sequences_count': (
+            Sequence.objects
+            .filter(classes__main_teacher=request.user)
+            .distinct()
+            .count()
+        ),
+        'students_count': (
+            get_user_model().objects
+            .filter(student_classes__main_teacher=request.user)
+            .distinct()
+            .count()
+        ),
+        'results_count': (
+            Result.objects
+            .filter(student__student_classes__main_teacher=request.user)
+            .distinct()
+            .count()
+        ),
+        'breadcrumbs': breadcrumbs,
     }
-    
-    return render(request, 'classroom/teacher_home.html', context)
+
+    return render(request, 'classroom/class_hub.html', context)
+
+
+def preparation_color(prepared, total):
+    """Return the colour of a prepared/total ratio: green, orange or red."""
+    if total and prepared == total:
+        return '#198754'
+    if prepared and prepared * 3 >= total:
+        return '#fd7e14'
+    return '#dc3545'
 
 
 def _preparation_tabs(user):
@@ -90,15 +118,36 @@ def _preparation_tabs(user):
                 'session': session,
                 'classes': chips,
                 'pending': any(not chip['prepared'] for chip in chips),
+                'class_count': len(chips),
+                'prepared_count': sum(
+                    1 for chip in chips if chip['prepared']
+                ),
+                'ready': bool(chips) and all(
+                    chip['prepared'] for chip in chips
+                ),
+                'url': next(
+                    (chip['url'] for chip in chips if not chip['prepared']),
+                    chips[0]['url'] if chips else '',
+                ),
             })
+        total = len(rows)
         pending_count = sum(1 for row in rows if row['pending'])
+        prepared_count = total - pending_count
         tabs.append({
             'key': f'sequence-{sequence.id}',
             'sequence': sequence,
             'classes': sequence.my_classes,
             'sessions': rows,
             'pending_count': pending_count,
-            'prepared_count': len(rows) - pending_count,
+            'session_count': total,
+            'prepared_count': prepared_count,
+            'prepared_percent': (
+                round(100 * prepared_count / total) if total else 0
+            ),
+            'readiness_color': preparation_color(prepared_count, total),
+            'current_session': next(
+                (row['session'] for row in rows if row['pending']), None
+            ),
         })
     return tabs
 

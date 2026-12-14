@@ -1,4 +1,5 @@
 import csv
+from collections import defaultdict
 from itertools import count
 from statistics import median
 from unicodedata import normalize
@@ -17,10 +18,12 @@ from apps.learning.models import Result
 from apps.pedagogy.models import Sequence
 
 from ..enrollment import enroll_student, is_enrolled_in_another_class
-from ..forms import AddStudentForm, ClassSuggestionForm, ImportStudentsCSVForm
+from ..forms import AddStudentForm, ClasseForm, ClassSuggestionForm, ImportStudentsCSVForm
 from ..models import Classe, SessionCompletion, Suggestion
 from ..student_import import read_student_workbook
 from ..utils import (
+    class_color,
+    class_tabs,
     get_class_sequence_scores,
     get_class_suggestable_sessions,
     get_student_global_score,
@@ -65,6 +68,7 @@ def teacher_results(request):
         {'label': 'Résultats', 'url': None},
     ]
     context = {
+        'results_classes': classes.order_by('name'),
         'classes_count': classes.count(),
         'students_count': len(students),
         'students_with_result': len(scores),
@@ -94,64 +98,29 @@ def teacher_results(request):
 
 @login_required
 @is_teacher
-def class_results_index(request):
-    """List the teacher's classes with their average, one click before a class."""
-    classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
-
-    class_data = []
-    for classe in classes:
-        students = list(classe.students.all())
-        scores = []
-        for student in students:
-            score, _ = get_student_global_score(student)
-            if score is not None:
-                scores.append(score)
-        average = round(sum(scores) / len(scores), 1) if scores else None
-        done = (
-            Result.objects
-            .filter(student__in=students)
-            .values('student_id', 'activity_id')
-            .distinct()
-            .count()
-        )
-        class_data.append({
-            'classe': classe,
-            'students_count': len(students),
-            'active_students': len(scores),
-            'activities_done': done,
-            'activities_per_student': round(done / len(scores), 1) if scores else None,
-            # No duration is recorded yet; the arena will feed this later.
-            'average_duration': None,
-            'average': average,
-            'color': score_color(average) if average is not None else None,
-        })
-
-    breadcrumbs = [
-        {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Résultats', 'url': reverse('teacher:results')},
-        {'label': 'Par classe', 'url': None},
-    ]
-    context = {
-        'class_data': class_data,
-        'breadcrumbs': breadcrumbs,
-    }
-    return render(request, 'classroom/teacher_results_classes.html', context)
-
-
-@login_required
-@is_teacher
 def student_results_index(request):
     """List the students of the teacher's classes with their average."""
-    own_classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
+    own_classes = list(
+        Classe.objects.filter(main_teacher=request.user).order_by('name')
+    )
+    selected_class = None
+    class_id = request.GET.get('classe')
+    if class_id:
+        selected_class = get_object_or_404(
+            Classe, pk=class_id, main_teacher=request.user
+        )
+    scope = [selected_class] if selected_class else own_classes
     students = (
         get_user_model().objects
-        .filter(student_classes__main_teacher=request.user)
+        .filter(student_classes__in=scope)
         .distinct()
         .order_by('username')
         .prefetch_related(
             Prefetch(
                 'student_classes',
-                queryset=own_classes,
+                queryset=Classe.objects.filter(
+                    pk__in=[classe.pk for classe in scope]
+                ),
                 to_attr='teacher_classes',
             )
         )
@@ -171,9 +140,21 @@ def student_results_index(request):
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Résultats', 'url': reverse('teacher:results')},
-        {'label': 'Par élève', 'url': None},
+        {
+            'label': 'Par élève',
+            'url': (
+                reverse('teacher:student_results_index')
+                if selected_class else None
+            ),
+        },
     ]
+    if selected_class:
+        breadcrumbs.append(
+            {'label': selected_class.name, 'url': None}
+        )
     context = {
+        'classe': selected_class,
+        'results_classes': own_classes,
         'student_data': student_data,
         'students_count': len(student_data),
         'breadcrumbs': breadcrumbs,
@@ -186,7 +167,9 @@ def student_results_index(request):
 def class_detail(request, class_id, *, manage_sequences=False):
     """Show the class dashboard or its sequence management page."""
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
-    assigned_sequences = classe.sequences.select_related("chapter").order_by(
+    assigned_sequences = classe.sequences.select_related(
+        "chapter", "chapter__matiere"
+    ).order_by(
         "chapter__name", "chapter_id", "name", "id"
     )
 
@@ -218,15 +201,81 @@ def class_detail(request, class_id, *, manage_sequences=False):
     ]
 
     template_name = 'classroom/class_hub.html'
+    sequence_cards = []
+    tab_actions = []
     if manage_sequences:
         template_name = 'classroom/class_sequences.html'
         breadcrumbs[-1]['url'] = reverse('class_detail', args=[classe.id])
         breadcrumbs.append({'label': 'Séquences', 'url': None})
+        tab_actions = [
+            {
+                'label': 'Ajouter une séquence',
+                'url': (
+                    f"{reverse('teacher_catalogue_index')}?classe={classe.id}"
+                ),
+                'css': 'btn-primary',
+            },
+        ]
+        students = list(classe.students.order_by('username'))
+        worked = defaultdict(set)
+        results = (
+            Result.objects
+            .filter(
+                student__in=students,
+                activity__session_activities__session__sequence__in=(
+                    assigned_sequences
+                ),
+            )
+            .values_list(
+                'student_id',
+                'activity__session_activities__session__sequence_id',
+            )
+            .distinct()
+        )
+        for student_id, sequence_id in results:
+            worked[sequence_id].add(student_id)
+
+        sequence_cards = [
+            {
+                'has_tracking': False,
+                'sequence': sequence,
+                'chapter': sequence.chapter,
+                'session_count': sequence.sessions.count(),
+                'classes': [],
+                'work_lines': [
+                    {
+                        'classe': classe,
+                        'worked': len(worked[sequence.id]),
+                        'total': len(students),
+                        'color': class_color(classe),
+                        'students': [
+                            student.username
+                            for student in students
+                            if student.id in worked[sequence.id]
+                        ],
+                    }
+                ],
+                'url': reverse(
+                    'class_sequence_detail',
+                    args=[classe.id, sequence.id],
+                ),
+            }
+            for sequence in assigned_sequences
+        ]
 
     context = {
         'classe': classe,
         'assigned_sequences': assigned_sequences,
+        'sequence_cards': sequence_cards,
         'form': form,
+        'class_tabs': class_tabs(
+            request.user,
+            classe,
+            'sequences' if manage_sequences else 'hub',
+        ),
+        'tab_actions': tab_actions,
+        'hide_class_form': manage_sequences,
+        'class_form': ClasseForm(),
         'breadcrumbs': breadcrumbs,
     }
     return render(request, template_name, context)
@@ -319,6 +368,9 @@ def class_students(request, class_id):
         'classe': classe,
         'students': students, # <-- Ruff sera content, la variable est utilisée ici
         'student_form': student_form,
+        'class_tabs': class_tabs(request.user, classe, 'students'),
+        'hide_class_form': True,
+        'class_form': ClasseForm(),
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/class_students.html', context)
@@ -481,6 +533,29 @@ def class_results(request, class_id):
         'form': form,
         'selected_student_ids': selected_student_ids,
         'stats': stats,
+        'class_tabs': class_tabs(request.user, classe, 'results'),
+        'tab_actions': [
+            {
+                'label': 'Résultats par élève',
+                'url': (
+                    f"{reverse('teacher:student_results_index')}"
+                    f"?classe={classe.id}"
+                ),
+                'css': 'btn-outline-primary',
+            },
+            {
+                'label': 'Résultats globaux',
+                'url': reverse('teacher:results'),
+                'css': 'btn-outline-secondary',
+            },
+            {
+                'label': 'Suggérer une séance',
+                'modal': 'classSuggestionModal',
+                'css': 'btn-warning',
+            },
+        ],
+        'hide_class_form': True,
+        'class_form': ClasseForm(),
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/class_results.html', context)

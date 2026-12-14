@@ -1,0 +1,16 @@
+<a href="{% url 'student_profile' student.id %}" class="text-decoration-none d-block h-100">
+    <article class="card h-100 border-0 shadow-sm rounded-4 text-center py-4">
+        <span class="bg-primary text-white rounded-circle d-flex justify-content-center align-items-center mx-auto mb-3"
+              style="width: 48px; height: 48px; font-weight: bold;">
+            {{ student.username|first|upper }}
+        </span>
+        <h5 class="fw-bold text-dark mb-1">{{ student.username }}</h5>
+        <p class="text-muted small mb-0">
+            {% if student.first_name %}
+                {{ student.first_name }} {{ student.last_name }}
+            {% else %}
+                Profil élève
+            {% endif %}
+        </p>
+    </article>
+</a>

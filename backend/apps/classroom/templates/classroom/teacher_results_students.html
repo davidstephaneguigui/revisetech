@@ -6,9 +6,7 @@
     <header class="d-flex flex-wrap align-items-center gap-2 mb-4">
         <h3 class="mb-0 fw-bold text-muted">Résultats par élève</h3>
         <div class="d-flex flex-wrap gap-2 ms-auto">
-            <a href="{% url 'teacher:class_results_index' %}" class="btn btn-outline-secondary rounded-pill px-3">
-                Par classe
-            </a>
+            {% include 'classroom/_class_results_menu.html' %}
             <a href="{% url 'teacher:results' %}" class="btn btn-outline-secondary rounded-pill px-3">
                 Résultats globaux
             </a>
@@ -16,7 +14,8 @@
     </header>
 
     <p class="text-muted small mb-4">
-        {{ students_count }} élève{{ students_count|pluralize }} dans vos classes
+        {{ students_count }} élève{{ students_count|pluralize }}
+        {% if classe %}dans {{ classe.name }}{% else %}dans vos classes{% endif %}
     </p>
 
     {% for data in student_data %}

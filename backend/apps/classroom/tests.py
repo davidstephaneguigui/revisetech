@@ -87,7 +87,7 @@ class ClassTests(RevisetechTestCase):
     def test_the_class_sequences_page_links_to_the_library(self):
         self.login(self.teacher)
         response = self.client.get(reverse("class_sequences", args=[self.classe.id]))
-        self.assertContains(response, "Choisir une séquence")
+        self.assertContains(response, "Ajouter une séquence")
         self.assertContains(
             response,
             f'{reverse("teacher_catalogue_index")}?classe={self.classe.id}',
@@ -290,13 +290,115 @@ class ClassTests(RevisetechTestCase):
         self.assertEqual(student.first_name, "Élodie")
         self.assertEqual(student.last_name, "Noël")
 
-    def test_the_class_grid_offers_creation_and_each_class(self):
+    def test_the_classes_page_shows_the_global_overview(self):
         self.login(self.teacher)
         response = self.client.get(reverse("teacher_classes"))
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Toutes")
         self.assertContains(response, self.classe.name)
         self.assertContains(response, "+ Nouvelle classe")
-        self.assertContains(response, "1 élève")
+        self.assertContains(response, reverse("teacher:sequences"))
+        self.assertContains(response, reverse("student_directory"))
+        self.assertContains(response, reverse("teacher:results"))
+
+    def test_the_class_hub_marks_its_class_tab(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("class_detail", args=[self.classe.id]))
+        tabs = response.context["class_tabs"]
+        self.assertEqual(tabs[0]["label"], "Toutes")
+        self.assertFalse(tabs[0]["active"])
+        self.assertEqual(tabs[1]["label"], self.classe.name)
+        self.assertTrue(tabs[1]["active"])
+
+    def test_the_toutes_tab_keeps_the_section(self):
+        self.login(self.teacher)
+        sections = {
+            "class_sequences": "teacher:sequences",
+            "class_students": "student_directory",
+            "class_results": "teacher:results",
+        }
+        for page, target in sections.items():
+            with self.subTest(page=page):
+                response = self.client.get(reverse(page, args=[self.classe.id]))
+                self.assertEqual(
+                    response.context["class_tabs"][0]["url"],
+                    reverse(target),
+                )
+
+    def test_a_class_sequence_card_carries_the_same_figures(self):
+        sequence = self.make_sequence(status="VALIDEE", name="Séquence de classe")
+        self.make_session(sequence)
+        self.classe.sequences.add(sequence)
+        self.login(self.teacher)
+        response = self.client.get(reverse("class_sequences", args=[self.classe.id]))
+        card = response.context["sequence_cards"][0]
+        self.assertEqual(card["sequence"], sequence)
+        self.assertEqual(card["session_count"], 1)
+        self.assertEqual(card["classes"], [])
+        self.assertContains(response, "Séquence de classe")
+
+    def test_the_class_sequences_page_puts_its_actions_in_the_tab_row(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("class_sequences", args=[self.classe.id]))
+        self.assertEqual(
+            [action["label"] for action in response.context["tab_actions"]],
+            ["Ajouter une séquence"],
+        )
+        self.assertTrue(response.context["hide_class_form"])
+        self.assertNotContains(response, "+ Nouvelle classe")
+        self.assertNotContains(response, "classSuggestionModal")
+        self.assertNotContains(response, f"Séquences de {self.classe.name}")
+        self.assertContains(response, f"?classe={self.classe.id}")
+
+    def test_the_results_page_puts_the_suggestion_in_place_of_creation(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("class_results", args=[self.classe.id]))
+        self.assertEqual(
+            [action["label"] for action in response.context["tab_actions"]],
+            ["Résultats par élève", "Résultats globaux", "Suggérer une séance"],
+        )
+        self.assertTrue(response.context["hide_class_form"])
+        self.assertContains(response, 'data-bs-target="#classSuggestionModal"')
+        self.assertNotContains(response, "+ Nouvelle classe")
+
+    def test_the_students_page_hides_the_new_class_button(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("class_students", args=[self.classe.id])
+        )
+        self.assertTrue(response.context["hide_class_form"])
+        self.assertNotContains(response, "+ Nouvelle classe")
+
+    def test_the_class_sequence_card_shows_who_worked(self):
+        sequence = self.make_sequence(status="VALIDEE", name="Séquence suivie")
+        session = self.make_session(sequence)
+        quiz = self.make_quiz(session, title="Quiz suivi")
+        self.classe.sequences.add(sequence)
+        Result.objects.create(
+            student=self.student, activity=quiz, score=1, max_score=1
+        )
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("class_sequences", args=[self.classe.id])
+        )
+        card = response.context["sequence_cards"][0]
+        line = card["work_lines"][0]
+        self.assertEqual((line["worked"], line["total"]), (1, 1))
+        self.assertEqual(line["students"], [self.student.username])
+        self.assertContains(response, "1/1")
+        self.assertContains(response, self.student.username)
+
+    def test_a_new_class_opens_its_hub(self):
+        self.login(self.teacher)
+        response = self.client.post(
+            reverse("teacher:classes"),
+            {"name": "1re B", "level": "Première", "specialty": "STI2D"},
+        )
+        classe = Classe.objects.get(name="1re B")
+        self.assertRedirects(
+            response,
+            reverse("class_detail", args=[classe.id]),
+        )
 
     def test_the_teacher_entry_serves_the_tiles_not_the_classes(self):
         self.login(self.teacher)
@@ -480,6 +582,29 @@ class StudentFollowUpTests(RevisetechTestCase):
         self.assertEqual((suggestion.teacher, suggestion.student), (self.teacher, self.student))
         self.assertFalse(SuggestionRead.objects.filter(suggestion=suggestion).exists())
 
+    def test_the_results_page_offers_both_suggestions(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("student_results", args=[self.student.id])
+        )
+        self.assertContains(response, 'data-bs-target="#suggestionModal"')
+        self.assertContains(
+            response, 'data-bs-target="#sessionSuggestionModal"'
+        )
+        self.assertContains(response, "+ Suggérer une séance")
+
+    def test_teacher_sends_a_session_suggestion_to_a_student(self):
+        self.login(self.teacher)
+        self.client.post(
+            reverse("student_results", args=[self.student.id]),
+            {"session": self.session.id, "message": "Revois cette séance."},
+        )
+        suggestion = Suggestion.objects.get()
+        self.assertEqual(
+            (suggestion.student, suggestion.session, suggestion.activity),
+            (self.student, self.session, None),
+        )
+
     def test_suggestion_list_marks_everything_read(self):
         suggestion = Suggestion.objects.create(
             teacher=self.teacher, student=self.student, activity=self.quiz
@@ -588,9 +713,12 @@ class StudentFollowUpTests(RevisetechTestCase):
             reverse("class_results", args=[self.classe.id])
         )
 
-        self.assertContains(response, "accordion")
-        self.assertContains(response, sequence.name)
-        self.assertContains(response, "10,0/20")
+        self.assertNotContains(response, "accordion")
+        scores = {
+            item["sequence"]: item["score"]
+            for item in response.context["student_data"][0]["sequence_scores"]
+        }
+        self.assertEqual(scores[sequence], 10.0)
 
     def test_the_profile_lists_the_sequence_the_student_postponed(self):
         StudentSequencePlan.objects.create(
@@ -781,6 +909,44 @@ class StudentDirectoryTests(RevisetechTestCase):
             reverse("student_profile", args=[self.student.id]),
         )
 
+    def test_the_directory_shows_the_class_tabs(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("student_directory"))
+        self.assertEqual(response.context["class_tabs"][0]["label"], "Tous")
+        self.assertContains(
+            response,
+            reverse("class_students", args=[self.classe.id]),
+        )
+
+    def test_the_students_page_lists_the_class_in_a_grid(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("class_students", args=[self.classe.id])
+        )
+        self.assertContains(response, "Tous")
+        self.assertContains(
+            response,
+            'href="%s"' % reverse("student_profile", args=[self.student.id]),
+        )
+
+    def test_the_search_lives_in_a_modal(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("student_directory"))
+        self.assertContains(response, 'data-bs-target="#studentSearchModal"')
+        self.assertContains(response, 'id="studentSearchModal"')
+        self.assertContains(response, 'name="q"')
+
+    def test_the_search_filters_the_grid(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("student_directory"), {"q": "stud2"}
+        )
+        self.assertContains(response, "stud2")
+        self.assertNotContains(
+            response,
+            'href="%s"' % reverse("student_profile", args=[self.student.id]),
+        )
+
     def test_another_teachers_student_stays_out(self):
         other = Classe.objects.create(
             name="2nde B", level="Seconde", specialty="SNT",
@@ -859,10 +1025,21 @@ class TeacherResultsTests(RevisetechTestCase):
         )
         self.login(self.teacher)
         response = self.client.get(reverse("class_results", args=[self.classe.id]))
-        self.assertContains(response, "Toutes les classes")
+        self.assertContains(response, "Toutes")
         self.assertContains(response, reverse("teacher:results"))
         self.assertContains(response, other.name)
         self.assertContains(response, reverse("class_results", args=[other.id]))
+
+    def test_the_class_results_page_hides_the_student_list(self):
+        self.result(self.student, 1)
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("class_results", args=[self.classe.id])
+        )
+        self.assertNotContains(response, "classResultsAccordion")
+        self.assertNotContains(response, "Voir le profil")
+        # La modale de suggestion garde la sélection des élèves.
+        self.assertContains(response, 'name="students"')
 
     def test_the_class_page_shows_the_same_cards_as_the_global_page(self):
         self.result(self.student, 1)
@@ -873,33 +1050,62 @@ class TeacherResultsTests(RevisetechTestCase):
         self.assertContains(response, "Élèves actifs")
         self.assertContains(response, "Temps par activité")
 
-    def test_the_global_page_links_to_the_class_list(self):
+    def test_the_global_page_offers_a_class_results_menu(self):
+        second = Classe.objects.create(
+            name="6ème B", level="6ème", specialty="Générale",
+            main_teacher=self.teacher,
+        )
         self.login(self.teacher)
         response = self.client.get(reverse("teacher:results"))
-        self.assertContains(response, reverse("teacher:class_results_index"))
+        self.assertContains(response, "Résultats d'une classe")
+        self.assertContains(
+            response, reverse("class_results", args=[self.classe.id])
+        )
+        self.assertContains(
+            response, reverse("class_results", args=[second.id])
+        )
 
-    def test_the_class_list_shows_each_class_average(self):
-        self.result(self.student, 1)
+    def test_the_class_list_address_is_gone(self):
         self.login(self.teacher)
-        response = self.client.get(reverse("teacher:class_results_index"))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, reverse("class_results", args=[self.classe.id]))
-        self.assertEqual(response.context["class_data"][0]["average"], 10.0)
+        self.assertEqual(
+            self.client.get("/teacher/results/classes/").status_code, 404
+        )
 
-    def test_the_class_list_counts_its_students_and_activities(self):
-        self.result(self.student, 1)
+    def test_the_class_results_page_links_to_students_and_global_results(self):
         self.login(self.teacher)
-        response = self.client.get(reverse("teacher:class_results_index"))
-        data = response.context["class_data"][0]
-        self.assertEqual((data["active_students"], data["activities_done"]), (1, 1))
-        self.assertEqual(data["activities_per_student"], 1.0)
-        self.assertContains(response, "Élèves actifs")
-        self.assertContains(response, "Activités par élève")
+        response = self.client.get(
+            reverse("class_results", args=[self.classe.id])
+        )
+        self.assertContains(
+            response,
+            f'{reverse("teacher:student_results_index")}'
+            f'?classe={self.classe.id}',
+        )
+        self.assertContains(
+            response, 'href="%s"' % reverse("teacher:results")
+        )
 
-    def test_the_class_list_links_to_the_student_list(self):
+    def test_the_student_list_can_be_limited_to_one_class(self):
+        other = Classe.objects.create(
+            name="6ème B", level="6ème", specialty="Générale",
+            main_teacher=self.teacher,
+        )
+        other.students.add(self.outsider)
         self.login(self.teacher)
-        response = self.client.get(reverse("teacher:class_results_index"))
-        self.assertContains(response, reverse("teacher:student_results_index"))
+        response = self.client.get(
+            reverse("teacher:student_results_index"),
+            {"classe": other.id},
+        )
+        self.assertEqual(response.context["students_count"], 1)
+        self.assertEqual(response.context["classe"], other)
+        self.assertContains(
+            response,
+            reverse("student_results", args=[self.outsider.id]),
+        )
+        self.assertNotContains(
+            response,
+            reverse("student_results", args=[self.student.id]),
+        )
 
     def test_the_student_list_opens_each_students_results(self):
         self.result(self.student, 1)
@@ -944,9 +1150,18 @@ class TeacherResultsTests(RevisetechTestCase):
 
     def test_a_student_cannot_open_the_results_lists(self):
         self.login(self.student)
-        for name in ("teacher:class_results_index", "teacher:student_results_index"):
-            with self.subTest(page=name):
-                self.assertEqual(self.client.get(reverse(name)).status_code, 403)
+        self.assertEqual(
+            self.client.get(
+                reverse("teacher:student_results_index")
+            ).status_code,
+            403,
+        )
+
+    def test_the_class_results_page_reserves_space_for_charts(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("class_results", args=[self.classe.id]))
+        self.assertContains(response, 'id="detail-charts"')
+        self.assertContains(response, "Graphiques détaillés à venir")
 
 
 class NewPreparationTests(RevisetechTestCase):
@@ -986,7 +1201,7 @@ class PreparationPageTests(RevisetechTestCase):
         response = self.client.get(reverse("teacher:preparation"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Séquence affectée")
-        self.assertContains(response, self.classe.name)
+        self.assertNotContains(response, self.classe.name)
 
     def test_sequences_of_other_teachers_stay_out(self):
         foreign = Classe.objects.create(
@@ -1004,6 +1219,50 @@ class PreparationPageTests(RevisetechTestCase):
         self.login(self.other_teacher)
         response = self.client.get(reverse("teacher:preparation"))
         self.assertContains(response, "Choisir une classe")
+
+    def test_the_sequences_page_shows_the_work_of_each_class(self):
+        self.make_quiz(self.session, title="Quiz de la séquence")
+        second = Classe.objects.create(
+            name="6ème B", level="6ème", specialty="Générale",
+            main_teacher=self.teacher,
+        )
+        second.students.add(self.outsider)
+        second.sequences.add(self.assigned)
+        Result.objects.create(
+            student=self.student,
+            activity=Activity.objects.get(title="Quiz de la séquence"),
+            score=1,
+            max_score=1,
+        )
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher:sequences"))
+        card = response.context["cards"][0]
+        self.assertEqual((card["done_sessions"], card["session_count"]), (0, 1))
+        lines = {
+            line["classe"].name: (line["worked"], line["total"])
+            for line in card["work_lines"]
+        }
+        self.assertEqual(lines, {"6ème A": (1, 1), "6ème B": (0, 1)})
+        self.assertContains(response, "Séances réalisées")
+        self.assertContains(response, "1/1")
+
+    def test_the_grid_colours_the_preparation_ratio(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher:preparation"))
+        tab = response.context["sequence_tabs"][0]
+        self.assertEqual((tab["prepared_count"], tab["session_count"]), (0, 1))
+        self.assertEqual(tab["prepared_percent"], 0)
+        self.assertEqual(tab["readiness_color"], "#dc3545")
+
+        SessionCompletion.objects.create(
+            classe=self.classe,
+            session=self.session,
+            prepared_at=timezone.now(),
+        )
+        response = self.client.get(reverse("teacher:preparation"))
+        tab = response.context["sequence_tabs"][0]
+        self.assertEqual(tab["prepared_percent"], 100)
+        self.assertEqual(tab["readiness_color"], "#198754")
 
     def test_the_grid_opens_the_sessions_of_a_sequence(self):
         self.login(self.teacher)
@@ -1086,6 +1345,36 @@ class PreparationPageTests(RevisetechTestCase):
         url = reverse("prepare_session", args=[self.classe.id, self.session.id])
         self.assertContains(response, f"{url}?depuis=preparation")
 
+    def test_the_session_cards_hide_the_classes_and_show_their_state(self):
+        second = Classe.objects.create(
+            name="2nde C", level="Seconde", specialty="SNT",
+            main_teacher=self.teacher,
+        )
+        second.sequences.add(self.assigned)
+        self.login(self.teacher)
+        page = reverse("teacher:preparation_sessions")
+        tab = {"onglet": f"sequence-{self.assigned.id}"}
+
+        row = self.client.get(page, tab).context["visible_groups"][0]["sessions"][0]
+        self.assertEqual((row["prepared_count"], row["class_count"]), (0, 2))
+        self.assertFalse(row["ready"])
+
+        self.client.get(
+            reverse("prepare_session", args=[self.classe.id, self.session.id])
+        )
+        row = self.client.get(page, tab).context["visible_groups"][0]["sessions"][0]
+        self.assertEqual((row["prepared_count"], row["class_count"]), (1, 2))
+        self.assertFalse(row["ready"])
+        self.assertContains(self.client.get(page, tab), "En cours")
+
+        self.client.get(
+            reverse("prepare_session", args=[second.id, self.session.id])
+        )
+        response = self.client.get(page, tab)
+        self.assertContains(response, "Prête")
+        self.assertNotContains(response, self.classe.name)
+        self.assertNotContains(response, second.name)
+
     def test_the_preparation_breadcrumb_replaces_the_class_one(self):
         self.login(self.teacher)
         response = self.client.get(
@@ -1138,3 +1427,183 @@ class PreparedSessionsTests(RevisetechTestCase):
             reverse("prepare_session", args=[self.classe.id, self.session.id]),
         )
         self.assertNotContains(response, other.name)
+
+
+class SequenceTrackingTests(RevisetechTestCase):
+    """Le suivi des séquences mesure le travail effectif, pas la préparation."""
+
+    def setUp(self):
+        super().setUp()
+        self.assigned = self.make_sequence(
+            status="VALIDEE", name="Séquence suivie"
+        )
+        self.session = self.make_session(
+            self.assigned, order=1, name="Séance suivie"
+        )
+        self.quiz = self.make_quiz(self.session, title="Quiz suivi")
+        self.classe.sequences.add(self.assigned)
+
+    def test_a_completed_session_is_counted_on_the_sequence(self):
+        SessionCompletion.objects.create(
+            classe=self.classe, session=self.session, is_completed=True
+        )
+        self.login(self.teacher)
+        card = self.client.get(reverse("teacher:sequences")).context["cards"][0]
+        self.assertEqual(card["done_sessions"], 1)
+
+    def test_a_worked_activity_makes_the_student_active(self):
+        Result.objects.create(
+            student=self.student, activity=self.quiz, score=1, max_score=1
+        )
+        self.login(self.teacher)
+        card = self.client.get(reverse("teacher:sequences")).context["cards"][0]
+        line = card["work_lines"][0]
+        self.assertEqual((line["worked"], line["total"]), (1, 1))
+
+    def test_the_sequence_page_lists_sessions_with_their_classes(self):
+        SessionCompletion.objects.create(
+            classe=self.classe, session=self.session, is_completed=True
+        )
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("teacher:sequence_sessions", args=[self.assigned.id])
+        )
+        self.assertEqual(response.status_code, 200)
+        card = response.context["cards"][0]
+        self.assertEqual(card["session"], self.session)
+        self.assertTrue(card["classes"][0]["completed"])
+        self.assertContains(response, self.classe.name)
+        self.assertContains(
+            response,
+            reverse(
+                "teacher:session_detail",
+                args=[self.assigned.id, self.session.id],
+            ),
+        )
+
+    def test_the_session_page_shows_activities_students_and_inactive(self):
+        idle = make_user("sans-travail")
+        self.classe.students.add(idle)
+        Result.objects.create(
+            student=self.student, activity=self.quiz, score=1, max_score=1
+        )
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse(
+                "teacher:session_detail",
+                args=[self.assigned.id, self.session.id],
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["activities_count"], 1)
+        row = response.context["student_rows"][0]
+        self.assertEqual((row["done"], row["finished"]), (1, True))
+        self.assertEqual(
+            [student.username for student in response.context["inactive"]],
+            [idle.username],
+        )
+        self.assertContains(response, "Quiz suivi")
+        self.assertContains(response, self.student.username)
+        self.assertContains(response, "Élèves n’ayant pas travaillé")
+        self.assertNotContains(response, "0 élèves")
+
+    def test_a_student_who_stopped_midway_is_marked_in_progress(self):
+        self.make_quiz(self.session, title="Quiz restant")
+        Result.objects.create(
+            student=self.student, activity=self.quiz, score=1, max_score=1
+        )
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse(
+                "teacher:session_detail",
+                args=[self.assigned.id, self.session.id],
+            )
+        )
+        row = response.context["student_rows"][0]
+        self.assertEqual((row["done"], row["finished"]), (1, False))
+        self.assertEqual(response.context["inactive"], [])
+        self.assertContains(response, "En cours")
+
+    def test_another_teachers_sequence_is_not_reachable(self):
+        foreign = self.make_sequence(
+            status="VALIDEE", name="Séquence d’autrui"
+        )
+        other = Classe.objects.create(
+            name="2nde B", level="Seconde", specialty="SNT",
+            main_teacher=self.other_teacher,
+        )
+        other.sequences.add(foreign)
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("teacher:sequence_sessions", args=[foreign.id])
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_the_sequences_page_hides_the_new_class_button(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("teacher:sequences"))
+        self.assertTrue(response.context["hide_class_form"])
+        self.assertNotContains(response, "+ Nouvelle classe")
+
+    def suggestable_session(self, sequence=None, name="Séance à suggérer"):
+        session = self.make_session(
+            sequence or self.assigned, order=2, name=name, is_validated=True
+        )
+        SessionCompletion.objects.create(
+            classe=self.classe, session=session, is_included=True
+        )
+        return session
+
+    def test_the_sequence_page_suggests_a_session_to_a_class(self):
+        session = self.suggestable_session()
+        self.login(self.teacher)
+        url = reverse(
+            "teacher:sequence_sessions", args=[self.assigned.id]
+        )
+        self.assertContains(
+            self.client.get(url), 'id="classSuggestionModal"'
+        )
+        response = self.client.post(
+            url,
+            {
+                "classe": self.classe.id,
+                "session": session.id,
+                "message": "Revois cette séance.",
+            },
+        )
+        self.assertRedirects(response, url)
+        suggestion = Suggestion.objects.get()
+        self.assertEqual(
+            (suggestion.classe, suggestion.session, suggestion.message),
+            (self.classe, session, "Revois cette séance."),
+        )
+
+    def test_a_session_of_another_sequence_is_refused(self):
+        other = self.make_sequence(status="VALIDEE", name="Autre séquence")
+        self.classe.sequences.add(other)
+        foreign = self.suggestable_session(other, name="Séance étrangère")
+        self.login(self.teacher)
+        response = self.client.post(
+            reverse("teacher:sequence_sessions", args=[self.assigned.id]),
+            {"classe": self.classe.id, "session": foreign.id},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Suggestion.objects.exists())
+
+    def test_the_tracking_pages_never_say_preparation(self):
+        self.login(self.teacher)
+        urls = [
+            reverse("teacher:sequences"),
+            reverse("teacher:sequence_sessions", args=[self.assigned.id]),
+            reverse(
+                "teacher:session_detail",
+                args=[self.assigned.id, self.session.id],
+            ),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                labels = [
+                    crumb["label"]
+                    for crumb in self.client.get(url).context["breadcrumbs"]
+                ]
+                self.assertNotIn("Préparation", labels)

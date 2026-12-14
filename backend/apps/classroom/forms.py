@@ -3,6 +3,7 @@ from django import forms
 from apps.pedagogy.models import Activity, Sequence, Session
 
 from .models import Classe, Suggestion
+from .utils import get_class_suggestable_sessions
 
 
 class ClasseForm(forms.ModelForm):
@@ -105,6 +106,44 @@ class ClassSuggestionForm(forms.ModelForm):
         labels = {
             'message': 'Message (optionnel)',
         }
+
+
+class SequenceSuggestionForm(forms.Form):
+    """Suggest one session of a sequence to a whole class."""
+
+    classe = forms.ModelChoiceField(
+        queryset=Classe.objects.none(),
+        label="Classe",
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    session = SuggestionSessionChoiceField(
+        queryset=Session.objects.none(),
+        label="Séance à suggérer",
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    message = forms.CharField(
+        required=False,
+        label="Message (optionnel)",
+        widget=forms.Textarea(attrs={
+            'class': 'form-control',
+            'rows': 3,
+            'placeholder': 'Ex: Revois cette séance avant le contrôle.',
+        }),
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        classe = cleaned.get('classe')
+        session = cleaned.get('session')
+        if classe and session:
+            allowed = get_class_suggestable_sessions(classe).filter(
+                pk=session.pk
+            )
+            if not allowed.exists():
+                raise forms.ValidationError(
+                    "Cette séance ne peut pas être suggérée à cette classe."
+                )
+        return cleaned
 
 
 class AddSequenceToClassForm(forms.Form):

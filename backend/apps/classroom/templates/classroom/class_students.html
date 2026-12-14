@@ -12,37 +12,37 @@
         {% endfor %}
     {% endif %}
 
+    {% include 'classroom/_class_tabs.html' %}
+
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <h2 class="mb-0 fw-bold" style="color: #6a1b9a;">
-            Élèves de la classe {{ classe.name }}
-        </h2>
+        <div>
+            <h3 class="mb-0 fw-bold text-muted">Élèves</h3>
+            <p class="text-muted small mb-0">
+                {{ students|length }} élève{{ students|length|pluralize }}
+                dans {{ classe.name }}
+            </p>
+        </div>
         <div class="d-flex flex-wrap gap-2 ms-auto">
-            <a href="{% url 'class_detail' classe.pk %}" class="btn btn-outline-secondary">
+            <a href="{% url 'class_detail' classe.pk %}" class="btn btn-outline-secondary rounded-pill px-3">
                 Retour à la classe
             </a>
-            <a href="{% url 'class_student_enrollment' classe.pk %}" class="btn btn-primary">
+            <a href="{% url 'class_student_enrollment' classe.pk %}" class="btn btn-primary rounded-pill px-3">
                 Ajouter des élèves
             </a>
         </div>
     </div>
 
-    <div class="card shadow-sm border-0">
-        <div class="card-header bg-white fw-bold">
-            Liste des élèves ({{ students|length }})
-        </div>
-        <div class="list-group list-group-flush">
-            {% for student in students %}
-                <div class="list-group-item d-flex justify-content-between align-items-center gap-2 p-3">
-                    <span class="fw-bold">{{ student.username }}</span>
-                    <a href="{% url 'student_profile' student.pk %}" class="btn btn-sm btn-outline-info">
-                        Voir le profil
-                    </a>
-                </div>
-            {% empty %}
-                <div class="list-group-item text-muted text-center py-4">
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+        {% for student in students %}
+            <div class="col">
+                {% include 'classroom/_student_card.html' with student=student %}
+            </div>
+        {% empty %}
+            <div class="col-12">
+                <p class="bg-white rounded-4 shadow-sm text-muted p-4 mb-0">
                     Aucun élève dans cette classe pour le moment.
-                </div>
-            {% endfor %}
-        </div>
+                </p>
+            </div>
+        {% endfor %}
     </div>
 {% endblock %}

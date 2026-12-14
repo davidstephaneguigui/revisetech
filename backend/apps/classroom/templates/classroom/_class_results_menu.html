@@ -1,0 +1,17 @@
+<div class="dropdown">
+    <button class="btn btn-outline-primary rounded-pill px-3 dropdown-toggle"
+            type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        Résultats d'une classe
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+        {% for item in results_classes %}
+            <li>
+                <a class="dropdown-item" href="{% url 'class_results' item.id %}">
+                    {{ item.name }}
+                </a>
+            </li>
+        {% empty %}
+            <li><span class="dropdown-item-text text-muted">Aucune classe</span></li>
+        {% endfor %}
+    </ul>
+</div>

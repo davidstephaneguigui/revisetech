@@ -1,0 +1,88 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}{{ sequence.name }} - Séquences{% endblock %}
+
+{% block content %}
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <header class="d-flex flex-wrap align-items-center gap-2 mb-4">
+        <div>
+            <h3 class="mb-0 fw-bold text-muted">{{ sequence.name }}</h3>
+            <p class="text-muted small mb-0">
+                {{ sequence.chapter.matiere.name }} —
+                {{ sequence.chapter.name }}
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 ms-auto">
+            <button type="button" class="btn btn-warning rounded-pill px-3"
+                    data-bs-toggle="modal" data-bs-target="#classSuggestionModal">
+                Suggérer une séance
+            </button>
+            <a href="{% url 'teacher:sequences' %}"
+               class="btn btn-outline-secondary rounded-pill px-3">
+                Toutes les séquences
+            </a>
+        </div>
+    </header>
+
+    {% if cards %}
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+            {% for card in cards %}
+                <div class="col">
+                    {% include 'classroom/_session_card.html' with card=card %}
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="bg-white rounded-4 shadow-sm text-muted p-4 mb-0">
+            Cette séquence ne contient aucune séance.
+        </p>
+    {% endif %}
+
+    <div class="modal fade" id="classSuggestionModal" tabindex="-1"
+         aria-labelledby="classSuggestionModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: 16px;">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="modal-header border-0">
+                        <h5 class="modal-title fw-bold" id="classSuggestionModalLabel">
+                            Suggérer une séance
+                        </h5>
+                        <button type="button" class="btn-close"
+                                data-bs-dismiss="modal" aria-label="Fermer"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="{{ suggestion_form.classe.id_for_label }}"
+                                   class="form-label">{{ suggestion_form.classe.label }}</label>
+                            {{ suggestion_form.classe }}
+                        </div>
+                        <div class="mb-3">
+                            <label for="{{ suggestion_form.session.id_for_label }}"
+                                   class="form-label">{{ suggestion_form.session.label }}</label>
+                            {{ suggestion_form.session }}
+                        </div>
+                        <div class="mb-3">
+                            <label for="{{ suggestion_form.message.id_for_label }}"
+                                   class="form-label">{{ suggestion_form.message.label }}</label>
+                            {{ suggestion_form.message }}
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0">
+                        <button type="button" class="btn btn-outline-secondary rounded-pill"
+                                data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" class="btn btn-warning rounded-pill px-4">Envoyer</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}

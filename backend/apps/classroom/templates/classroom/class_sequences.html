@@ -1,81 +1,30 @@
 {% extends 'base_dashboard.html' %}
 
 {% block content %}
-    <div class="col-12 col-lg-12 mx-auto py-2">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
-            <h2 class="h3 fw-bold mb-0">Séquences de {{ classe.name }}</h2>
-            <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-warning rounded-pill px-3"
-                        data-bs-toggle="modal" data-bs-target="#classSuggestionModal">
-                    Suggérer une séance
-                </button>
-                <a href="{% url 'teacher_catalogue_index' %}?classe={{ classe.id }}" class="btn btn-primary rounded-pill px-3">
-                    <span aria-hidden="true">+</span> Choisir une séquence
-                </a>
-            </div>
-        </div>
+    {% include 'classroom/_class_tabs.html' %}
 
-        {% regroup assigned_sequences by chapter as assigned_chapters %}
+    <div class="col-12 col-lg-12 mx-auto py-2">
+        <h2 class="h3 fw-bold mb-4">Séquences</h2>
+
+        {% regroup sequence_cards by chapter as assigned_chapters %}
 
         {% for chapter in assigned_chapters %}
-            <section class="card border-0 rounded-4 shadow-sm overflow-hidden mb-3">
-                <div class="px-4 py-3" style="background-color: #f4edf9;">
-                    <h3 class="h6 fw-bold mb-0" style="color: #5e167d;">
-                        {{ chapter.grouper.name }}
-                    </h3>
-                </div>
+            <h3 class="h6 fw-bold mt-4 mb-2" style="color: #5e167d;">
+                {{ chapter.grouper.name }}
+            </h3>
 
-                <ul class="list-group list-group-flush">
-                    {% for sequence in chapter.list %}
-                        <li class="list-group-item p-0">
-                            <a href="{% url 'class_sequence_detail' classe.id sequence.id %}"
-                               class="list-group-item-action d-flex align-items-center justify-content-between gap-3 px-4 py-3 fw-semibold text-decoration-none"
-                               style="color: #5e167d;">
-                                <span>{{ sequence.name }}</span>
-                                <span class="fs-5 lh-1" aria-hidden="true">›</span>
-                            </a>
-                        </li>
-                    {% endfor %}
-                </ul>
-            </section>
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3 mb-3">
+                {% for card in chapter.list %}
+                    <div class="col">
+                        {% include 'classroom/_sequence_card.html' with card=card %}
+                    </div>
+                {% endfor %}
+            </div>
         {% empty %}
             <p class="bg-white rounded-4 shadow-sm text-muted p-4 mb-0">
                 Aucune séquence n’est affectée à cette classe.
             </p>
         {% endfor %}
-    </div>
-
-    <div class="modal fade" id="classSuggestionModal" tabindex="-1"
-         aria-labelledby="classSuggestionModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 16px;">
-                <form method="post">
-                    {% csrf_token %}
-                    <div class="modal-header border-0">
-                        <h5 class="modal-title fw-bold" id="classSuggestionModalLabel">
-                            Suggérer une séance à {{ classe.name }}
-                        </h5>
-                        <button type="button" class="btn-close"
-                                data-bs-dismiss="modal" aria-label="Fermer"></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="mb-3">
-                            <label for="{{ form.session.id_for_label }}" class="form-label">{{ form.session.label }}</label>
-                            {{ form.session }}
-                        </div>
-                        <div class="mb-3">
-                            <label for="{{ form.message.id_for_label }}" class="form-label">{{ form.message.label }}</label>
-                            {{ form.message }}
-                        </div>
-                    </div>
-                    <div class="modal-footer border-0">
-                        <button type="button" class="btn btn-outline-secondary rounded-pill"
-                                data-bs-dismiss="modal">Annuler</button>
-                        <button type="submit" class="btn btn-warning rounded-pill px-4">Envoyer</button>
-                    </div>
-                </form>
-            </div>
-        </div>
     </div>
 
 {% endblock %}

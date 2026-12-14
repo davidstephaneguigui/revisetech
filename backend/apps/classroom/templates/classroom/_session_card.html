@@ -1,0 +1,20 @@
+<a href="{{ card.url }}" class="text-decoration-none d-block h-100">
+    <article class="card h-100 border-0 shadow-sm rounded-4">
+        <div class="card-body d-flex flex-column">
+            <h4 class="h6 fw-bold text-dark mb-1">Séance {{ card.session.order }}</h4>
+            <p class="mb-2">{{ card.session.name }}</p>
+            <p class="small text-muted mb-0">
+                {{ card.worked_students }}/{{ card.student_count }} élèves
+                · {{ card.worked_activities }}/{{ card.activity_count }}
+                activité{{ card.activity_count|pluralize }}
+            </p>
+            <div class="d-flex flex-wrap gap-1 mt-auto pt-3">
+                {% for item in card.classes %}
+                    <span class="badge rounded-pill {% if item.completed %}bg-success{% else %}bg-light text-body border{% endif %}">
+                        {{ item.classe.name }}{% if item.completed %} ✓{% endif %}
+                    </span>
+                {% endfor %}
+            </div>
+        </div>
+    </article>
+</a>

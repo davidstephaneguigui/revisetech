@@ -157,24 +157,25 @@ def _sequence_detail(request, subject_id, chapter_id, sequence_id, sequence_scop
     )
     sessions = sequence.sessions.all()
 
+    extra_context = extra_context or {}
     context = {
         'sequence': sequence,
         'sessions': sessions,
-        'breadcrumbs': _content_trail(
+        'catalogue': catalogue,
+    }
+    if 'breadcrumbs' not in extra_context:
+        context['breadcrumbs'] = _content_trail(
             sequence.chapter.matiere,
             sequence.chapter,
             sequence,
             catalogue=catalogue,
-        ),
-        'catalogue': catalogue,
-    }
-    if extra_context:
-        context.update(extra_context)
+        )
+    context.update(extra_context)
 
     return render(request, 'pedagogy/sequence_detail.html', context)
 
 
-def _session_detail(request, subject_id, chapter_id, sequence_id, session_id, sequence_scope=None, catalogue=DESIGNER_CATALOGUE):
+def _session_detail(request, subject_id, chapter_id, sequence_id, session_id, sequence_scope=None, catalogue=DESIGNER_CATALOGUE, extra_context=None):
     """
     Display the activities of a specific session.
 
@@ -192,18 +193,21 @@ def _session_detail(request, subject_id, chapter_id, sequence_id, session_id, se
     )
     activities = session.activities.all()
 
+    extra_context = extra_context or {}
     context = {
         'session': session,
         'activities': activities,
-        'breadcrumbs': _content_trail(
+        'catalogue': catalogue,
+    }
+    if 'breadcrumbs' not in extra_context:
+        context['breadcrumbs'] = _content_trail(
             session.sequence.chapter.matiere,
             session.sequence.chapter,
             session.sequence,
             session,
             catalogue=catalogue,
-        ),
-        'catalogue': catalogue,
-    }
+        )
+    context.update(extra_context)
 
     return render(request, 'pedagogy/session_detail.html', context)
 
@@ -268,6 +272,8 @@ def _catalogue_route(name, user):
     if "Concepteur" in roles:
         return f"catalogue_{name}"
     if "Enseignant" in roles:
+        if name in {"subject", "chapter"}:
+            return "teacher_catalogue_index"
         return f"teacher_catalogue_{name}"
     raise PermissionDenied
 
@@ -282,11 +288,13 @@ def contents_index_legacy(request):
 def subject_detail_legacy(request, subject_id):
     """Renvoie l'ancienne adresse de matière vers le catalogue."""
     get_object_or_404(Matiere, id=subject_id)
-    return redirect(
-        _catalogue_route("subject", request.user),
-        subject_id=subject_id,
-        permanent=True,
-    )
+    target = _catalogue_route("subject", request.user)
+    if target == "teacher_catalogue_index":
+        return redirect(
+            f"{reverse('teacher_catalogue_index')}?matiere={subject_id}",
+            permanent=True,
+        )
+    return redirect(target, subject_id=subject_id, permanent=True)
 
 
 @login_required
@@ -296,8 +304,14 @@ def chapter_detail_legacy(request, chapter_id, subject_id=None):
     if subject_id is not None:
         filters["matiere_id"] = subject_id
     chapter = get_object_or_404(Chapter, **filters)
+    target = _catalogue_route("chapter", request.user)
+    if target == "teacher_catalogue_index":
+        return redirect(
+            f"{reverse('teacher_catalogue_index')}?chapitre={chapter.id}",
+            permanent=True,
+        )
     return redirect(
-        _catalogue_route("chapter", request.user),
+        target,
         subject_id=chapter.matiere_id,
         chapter_id=chapter.id,
         permanent=True,

@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts.activation import issue_student_activation
 from apps.accounts.decorators import is_teacher
 from apps.classroom.utils import (
+    class_tabs,
     get_student_progress,
     get_suggestable_activities,
     get_suggestable_sessions,
@@ -169,6 +170,15 @@ def student_results(request, student_id):
         "sequence__name", "order"
     )
 
+    session_form = SuggestionForm()
+    session_form.fields["session"].queryset = form.fields["session"].queryset
+    session_form.fields["message"].widget.attrs.update({
+        'id': 'id_message_seance',
+        'rows': 3,
+        'class': 'form-control',
+        'placeholder': 'Ex: Revois cette séance avant le contrôle.',
+    })
+
     if request.method == 'POST' and form.is_valid():
         suggestion = form.save(commit=False)
         suggestion.teacher = request.user
@@ -216,6 +226,7 @@ def student_results(request, student_id):
         'stats': stats,
         'chart': chart,
         'form': form,
+        'session_form': session_form,
         'breadcrumbs': breadcrumbs
     }
     
@@ -249,6 +260,8 @@ def student_directory(request):
     context = {
         'students': students,
         'query': query,
+        'class_tabs': class_tabs(request.user, section='students'),
+        'hide_class_form': True,
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/student_directory.html', context)

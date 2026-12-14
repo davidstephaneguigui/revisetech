@@ -1,5 +1,7 @@
 {% extends 'base_dashboard.html' %}
 
+{% block title %}{% if classe %}{{ classe.name }}{% else %}Mes Classes{% endif %} - Revisetech{% endblock %}
+
 {% block content %}
     {% if messages %}
         {% for message in messages %}
@@ -10,34 +12,83 @@
         {% endfor %}
     {% endif %}
 
-    <h2 class="fw-bold mb-4">{{ classe.name }}</h2>
+    {% include 'classroom/_class_tabs.html' %}
 
-    <div class="row g-4">
-        <div class="col-12 col-md-4">
-            <a href="{% url 'class_sequences' classe.id %}"
-               class="card h-100 shadow-sm text-decoration-none text-center p-4">
-                <div class="fs-1" aria-hidden="true">📚</div>
-                <h3 class="h4 mt-2">Séquences de la classe</h3>
-                <p class="text-muted mb-0">Voir les séquences affectées et en ajouter.</p>
-            </a>
+    {% if classe %}
+        <div class="mb-4">
+            <h2 class="fw-bold mb-0">{{ classe.name }}</h2>
+            <p class="text-muted small mb-0">
+                {{ classe.level }} - {{ classe.specialty }}
+                &middot; {{ classe.students.count }} élève{{ classe.students.count|pluralize }}
+            </p>
         </div>
 
-        <div class="col-12 col-md-4">
-            <a href="{% url 'class_students' classe.id %}"
-               class="card h-100 shadow-sm text-decoration-none text-center p-4">
-                <div class="fs-1" aria-hidden="true">🎒</div>
-                <h3 class="h4 mt-2">Gérer les élèves</h3>
-                <p class="text-muted mb-0">Voir la liste, ajouter ou importer des élèves.</p>
-            </a>
+        <div class="row g-4">
+            <div class="col-12 col-md-4">
+                <a href="{% url 'class_sequences' classe.id %}"
+                   class="card h-100 shadow-sm text-decoration-none text-center p-4">
+                    <div class="fs-1" aria-hidden="true">📚</div>
+                    <h3 class="h4 mt-2">Séquences de la classe</h3>
+                    <p class="text-muted mb-0">Voir les séquences affectées et en ajouter.</p>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <a href="{% url 'class_students' classe.id %}"
+                   class="card h-100 shadow-sm text-decoration-none text-center p-4">
+                    <div class="fs-1" aria-hidden="true">🎒</div>
+                    <h3 class="h4 mt-2">Gérer les élèves</h3>
+                    <p class="text-muted mb-0">Voir la liste, ajouter ou importer des élèves.</p>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <a href="{% url 'class_results' classe.id %}"
+                   class="card h-100 shadow-sm text-decoration-none text-center p-4">
+                    <div class="fs-1" aria-hidden="true">📊</div>
+                    <h3 class="h4 mt-2">Voir les résultats</h3>
+                    <p class="text-muted mb-0">Suivi global et scores de la classe.</p>
+                </a>
+            </div>
+        </div>
+    {% else %}
+        <div class="mb-4">
+            <h2 class="fw-bold mb-0">Mes classes</h2>
+            <p class="text-muted small mb-0">
+                Vue globale des séquences, des élèves et des résultats de toutes vos classes.
+            </p>
         </div>
 
-        <div class="col-12 col-md-4">
-            <a href="{% url 'class_results' classe.id %}"
-               class="card h-100 shadow-sm text-decoration-none text-center p-4">
-                <div class="fs-1" aria-hidden="true">📊</div>
-                <h3 class="h4 mt-2">Voir les résultats</h3>
-                <p class="text-muted mb-0">Suivi global et scores de la classe.</p>
-            </a>
+        <div class="row g-4">
+            <div class="col-12 col-md-4">
+                <a href="{% url 'teacher:sequences' %}"
+                   class="card h-100 shadow-sm text-decoration-none text-center p-4">
+                    <div class="fs-1" aria-hidden="true">📚</div>
+                    <h3 class="h4 mt-2">Séquences</h3>
+                    <p class="display-6 fw-bold text-primary mb-0">{{ sequences_count }}</p>
+                    <p class="text-muted mb-0">séquences utilisées par vos classes</p>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <a href="{% url 'student_directory' %}"
+                   class="card h-100 shadow-sm text-decoration-none text-center p-4">
+                    <div class="fs-1" aria-hidden="true">🎒</div>
+                    <h3 class="h4 mt-2">Élèves</h3>
+                    <p class="display-6 fw-bold text-primary mb-0">{{ students_count }}</p>
+                    <p class="text-muted mb-0">élèves suivis dans vos classes</p>
+                </a>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <a href="{% url 'teacher:results' %}"
+                   class="card h-100 shadow-sm text-decoration-none text-center p-4">
+                    <div class="fs-1" aria-hidden="true">📊</div>
+                    <h3 class="h4 mt-2">Résultats</h3>
+                    <p class="display-6 fw-bold text-primary mb-0">{{ results_count }}</p>
+                    <p class="text-muted mb-0">activités réalisées</p>
+                </a>
+            </div>
         </div>
-    </div>
+    {% endif %}
 {% endblock %}

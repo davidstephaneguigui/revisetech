@@ -1,9 +1,35 @@
 from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 
-from apps.classroom.models import ActivitySelection, SessionCompletion, Suggestion
+from apps.classroom.models import ActivitySelection, Classe, SessionCompletion, Suggestion
 from apps.learning.models import Badge, Result, StudentSequencePlan
 from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
+
+CLASS_TAB_SECTIONS = {
+    'hub': ('teacher:classes', 'class_detail'),
+    'sequences': ('teacher:sequences', 'class_sequences'),
+    'students': ('student_directory', 'class_students'),
+    'results': ('teacher:results', 'class_results'),
+}
+
+
+def class_tabs(user, classe=None, section='hub'):
+    """Return the class tab bar: Toutes plus one tab per class of the teacher."""
+    global_name, class_name = CLASS_TAB_SECTIONS.get(
+        section, CLASS_TAB_SECTIONS['hub']
+    )
+    tabs = [{
+        'label': 'Tous' if section == 'students' else 'Toutes',
+        'url': reverse(global_name),
+        'active': classe is None,
+    }]
+    for item in Classe.objects.filter(main_teacher=user).order_by('name'):
+        tabs.append({
+            'label': item.name,
+            'url': reverse(class_name, args=[item.id]),
+            'active': classe is not None and item.id == classe.id,
+        })
+    return tabs
 
 
 def prepare_session_url(classe, session, origin=""):
@@ -12,6 +38,16 @@ def prepare_session_url(classe, session, origin=""):
     if origin:
         return f'{url}?depuis={origin}'
     return url
+
+
+CLASS_COLORS = (
+    '#6a1b9a', '#1976d2', '#00897b', '#ef6c00', '#c2185b', '#5e35b1',
+)
+
+
+def class_color(classe):
+    """Return a stable colour for a class badge."""
+    return CLASS_COLORS[classe.id % len(CLASS_COLORS)]
 
 
 def score_color(score_20):

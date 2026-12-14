@@ -301,9 +301,7 @@ class HierarchicalPathTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 301)
         self.assertEqual(
             response["Location"],
-            reverse(
-                "teacher_catalogue_chapter", args=[self.subject.id, self.chapter.id]
-            ),
+            f'{reverse("teacher_catalogue_index")}?chapitre={self.chapter.id}',
         )
 
     def test_old_sequence_address_redirects_for_good(self):
@@ -460,8 +458,6 @@ class TeacherCatalogueTests(RevisetechTestCase):
     def teacher_pages(self, sequence, session):
         return {
             "teacher_catalogue_index": [],
-            "teacher_catalogue_subject": [self.subject.id],
-            "teacher_catalogue_chapter": [self.subject.id, self.chapter.id],
             "teacher_catalogue_sequence": [self.subject.id, self.chapter.id, sequence.id],
             "teacher_catalogue_session": [self.subject.id, self.chapter.id, sequence.id, session.id],
         }
@@ -478,8 +474,6 @@ class TeacherCatalogueTests(RevisetechTestCase):
         draft_session = self.make_session(draft)
         index_page = self.client.get(reverse("teacher_catalogue_index"))
         self.assertNotContains(index_page, "Français")
-        subject_page = self.client.get(reverse("teacher_catalogue_subject", args=[private.id]))
-        self.assertEqual(list(subject_page.context["chapters"]), [])
         self.assertEqual(self.client.get(reverse("teacher_catalogue_sequence", args=[private.id, private_chapter.id, draft.id])).status_code, 404)
         self.assertEqual(self.client.get(reverse("teacher_catalogue_session", args=[private.id, private_chapter.id, draft.id, draft_session.id])).status_code, 404)
 
@@ -497,7 +491,13 @@ class TeacherCatalogueTests(RevisetechTestCase):
 
     def test_the_teacher_stack_keeps_its_own_links(self):
         index_page = self.client.get(reverse("teacher_catalogue_index"))
-        self.assertContains(index_page, f"/teacher/contenus/matiere/{self.subject.id}/")
+        self.assertContains(
+            index_page,
+            reverse(
+                "teacher_catalogue_sequence",
+                args=[self.subject.id, self.chapter.id, self.sequence.id],
+            ),
+        )
         self.assertNotContains(index_page, "/designer/contenus/")
         session_page = self.client.get(
             reverse(
@@ -507,14 +507,113 @@ class TeacherCatalogueTests(RevisetechTestCase):
         )
         urls = [step["url"] for step in session_page.context["breadcrumbs"]]
         self.assertEqual(urls[1], reverse("teacher_catalogue_index"))
-        self.assertEqual(urls[2], reverse("teacher_catalogue_subject", args=[self.subject.id]))
-        self.assertEqual(urls[3], reverse("teacher_catalogue_chapter", args=[self.subject.id, self.chapter.id]))
-        self.assertEqual(urls[4], reverse("teacher_catalogue_sequence", args=[self.subject.id, self.chapter.id, self.sequence.id]))
-        self.assertIsNone(urls[5])
+        self.assertEqual(
+            urls[2],
+            reverse(
+                "teacher_catalogue_sequence",
+                args=[self.subject.id, self.chapter.id, self.sequence.id],
+            ),
+        )
+        self.assertIsNone(urls[3])
+
+    def test_the_teacher_index_skips_the_subject_level(self):
+        response = self.client.get(reverse("teacher_catalogue_index"))
+        self.assertNotContains(
+            response, 'href="/teacher/contenus/matiere/%s/"' % self.subject.id
+        )
+        self.assertEqual(response.context["subject_tabs"], [])
+        self.assertContains(response, self.chapter.name)
+        self.assertContains(response, self.sequence.name)
+
+    def test_a_chapter_appears_once_however_many_sequences(self):
+        self.make_sequence(status="VALIDEE", name="Autre séquence")
+        response = self.client.get(reverse("teacher_catalogue_index"))
+        self.assertEqual(len(response.context["chapter_tabs"]), 1)
+        self.assertEqual(len(response.context["sequence_cards"]), 2)
+        self.assertContains(response, "Autre séquence")
+
+    def test_the_chapters_are_tabs_of_the_index(self):
+        other = Chapter.objects.create(
+            name="Chapitre 2", matiere=self.subject
+        )
+        second = self.make_sequence(
+            status="VALIDEE", name="Deuxième séquence", chapter=other
+        )
+        response = self.client.get(reverse("teacher_catalogue_index"))
+        self.assertEqual(
+            [tab["label"] for tab in response.context["chapter_tabs"]],
+            ["Chapitre 1", "Chapitre 2"],
+        )
+        self.assertContains(response, f"?chapitre={other.id}")
+        self.assertNotContains(response, second.name)
+        switched = self.client.get(
+            reverse("teacher_catalogue_index"), {"chapitre": other.id}
+        )
+        self.assertContains(switched, second.name)
+        self.assertNotContains(switched, self.sequence.name)
+
+    def test_a_second_subject_adds_subject_tabs(self):
+        other = Matiere.objects.create(name="Français", creator=self.designer)
+        chapter = Chapter.objects.create(name="Lecture", matiere=other)
+        self.make_sequence(
+            status="VALIDEE", name="Lecture 1", chapter=chapter
+        )
+        response = self.client.get(reverse("teacher_catalogue_index"))
+        self.assertEqual(
+            sorted(tab["label"] for tab in response.context["subject_tabs"]),
+            ["Français", "Mathématiques"],
+        )
+        self.assertContains(response, f"?matiere={other.id}")
+        switched = self.client.get(
+            reverse("teacher_catalogue_index"), {"matiere": other.id}
+        )
+        self.assertContains(switched, "Lecture 1")
+        self.assertNotContains(switched, self.sequence.name)
+
+    def test_the_selected_class_survives_the_tabs(self):
+        response = self.client.get(
+            reverse("teacher_catalogue_index"), {"classe": self.classe.id}
+        )
+        self.assertContains(response, "Affectée")
+        tab_url = response.context["chapter_tabs"][0]["url"]
+        self.assertIn(
+            f"?chapitre={self.chapter.id}&classe={self.classe.id}", tab_url
+        )
+
+    def test_the_teacher_subject_and_chapter_pages_are_gone(self):
+        self.login(self.teacher)
+        self.assertEqual(
+            self.client.get(
+                f"/teacher/contenus/matiere/{self.subject.id}/"
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/teacher/contenus/matiere/{self.subject.id}"
+                f"/chapitre/{self.chapter.id}/"
+            ).status_code,
+            404,
+        )
+
+    def test_the_old_subject_address_lands_on_the_index(self):
+        self.login(self.teacher)
+        self.assertRedirects(
+            self.client.get(f"/matiere/{self.subject.id}/"),
+            f"{reverse('teacher_catalogue_index')}?matiere={self.subject.id}",
+            status_code=301,
+            fetch_redirect_response=False,
+        )
 
     def test_the_teacher_index_has_its_own_title(self):
         response = self.client.get(reverse("teacher_catalogue_index"))
-        self.assertContains(response, '<h2 class="mb-3">Bibliothèque de séquences</h2>')
+        self.assertContains(
+            response,
+            '<h3 class="mb-0 fw-bold text-muted">'
+            'Bibliothèque de séquences</h3>',
+        )
+        self.assertContains(response, "nav-pills")
+        self.assertNotContains(response, "nav-tabs")
 
 
 class LegacyAddressTests(RevisetechTestCase):

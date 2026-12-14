@@ -1,12 +1,17 @@
 """Espace élève : accueil, correction des quiz par l'API, badges."""
 import json
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
+from django.utils import timezone
+from openai import OpenAIError
 
 from ai_services.services import (
+    DEEPSEEK_TIMEOUT_SECONDS,
+    MAX_WRITTEN_ANSWER_LENGTH,
     DeepSeekService,
     WrittenAnswerError,
     score_written_answer,
@@ -208,10 +213,40 @@ class WrittenAnswerScoringTests(RevisetechTestCase):
         with self.assertRaises(WrittenAnswerError):
             score_written_answer(self.question(), "x", service=service)
 
+    def test_an_oversized_answer_is_refused_before_calling_the_model(self):
+        service = self.FakeService('{"score": 1, "feedback": ""}')
+
+        with self.assertRaises(WrittenAnswerError):
+            score_written_answer(
+                self.question(), "x" * (MAX_WRITTEN_ANSWER_LENGTH + 1), service=service
+            )
+
+        self.assertEqual(service.calls, [])
+
+    def test_a_model_failure_becomes_a_written_answer_error(self):
+        class FailingService:
+            def complete(self, system, user, max_tokens=300):
+                raise OpenAIError("panne")
+
+        with self.assertRaises(WrittenAnswerError):
+            score_written_answer(self.question(), "x", service=FailingService())
+
     @override_settings(DEEPSEEK_API_KEY="")
     def test_without_a_key_the_service_refuses_to_start(self):
         with self.assertRaises(WrittenAnswerError):
             DeepSeekService()
+
+    @override_settings(DEEPSEEK_API_KEY="cle")
+    def test_the_deepseek_client_call_is_bounded(self):
+        with patch("ai_services.services.OpenAI") as client:
+            DeepSeekService()
+
+        client.assert_called_once_with(
+            api_key="cle",
+            base_url="https://api.deepseek.com",
+            timeout=DEEPSEEK_TIMEOUT_SECONDS,
+            max_retries=0,
+        )
 
     @override_settings(AI_WRITTEN_GRADING_ENABLED=False)
     def test_the_model_is_not_called_when_grading_is_disabled(self):
@@ -323,6 +358,64 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
         self.assertEqual(response.status_code, 400)
         scorer.assert_not_called()
         self.assertFalse(Result.objects.filter(activity=self.exercise).exists())
+
+    def test_an_oversized_written_answer_is_refused_without_calling_the_model(self):
+        with patch("apps.learning.views.views.score_written_answer") as scorer:
+            response = self.submit(
+                self.exercise,
+                {str(self.question.id): "x" * (MAX_WRITTEN_ANSWER_LENGTH + 1)},
+            )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(str(MAX_WRITTEN_ANSWER_LENGTH), response.json()["message"])
+        scorer.assert_not_called()
+        self.assertFalse(Result.objects.filter(activity=self.exercise).exists())
+
+    def test_an_answer_at_the_size_limit_is_accepted(self):
+        with patch(
+            "apps.learning.views.views.score_written_answer",
+            return_value=(1.0, "Bien"),
+        ) as scorer:
+            response = self.submit(
+                self.exercise,
+                {str(self.question.id): "x" * MAX_WRITTEN_ANSWER_LENGTH},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        scorer.assert_called_once()
+
+    def test_a_second_written_submission_inside_the_cooldown_is_refused(self):
+        with patch(
+            "apps.learning.views.views.score_written_answer",
+            return_value=(1.0, "Bien"),
+        ):
+            first = self.submit(
+                self.exercise, {str(self.question.id): "la sortie vaut 1"}
+            )
+            second = self.submit(
+                self.exercise, {str(self.question.id): "la sortie vaut 1"}
+            )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 429)
+        self.assertIn("Patiente", second.json()["message"])
+        self.assertEqual(Result.objects.filter(activity=self.exercise).count(), 1)
+
+    def test_a_written_submission_after_the_cooldown_is_accepted(self):
+        with patch(
+            "apps.learning.views.views.score_written_answer",
+            return_value=(1.0, "Bien"),
+        ):
+            self.submit(self.exercise, {str(self.question.id): "la sortie vaut 1"})
+            Result.objects.filter(activity=self.exercise).update(
+                date_attempt=timezone.now() - timedelta(seconds=31)
+            )
+            second = self.submit(
+                self.exercise, {str(self.question.id): "la sortie vaut 1"}
+            )
+
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(Result.objects.filter(activity=self.exercise).count(), 2)
 
 
 class QuizAccessTests(QuizApiMixin, RevisetechTestCase):

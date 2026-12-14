@@ -2,8 +2,11 @@
 import json
 
 from django.conf import settings
-from openai import OpenAI
+from openai import OpenAI, OpenAIError
 
+MAX_WRITTEN_ANSWER_LENGTH = 2000
+WRITTEN_GRADING_COOLDOWN_SECONDS = 30
+DEEPSEEK_TIMEOUT_SECONDS = 10.0
 
 class WrittenAnswerError(Exception):
     """Le modèle n'a pas rendu un score exploitable."""
@@ -52,6 +55,8 @@ class DeepSeekService:
         self.client = OpenAI(
             api_key=api_key,
             base_url="https://api.deepseek.com",
+            timeout=DEEPSEEK_TIMEOUT_SECONDS,
+            max_retries=0,
         )
 
     def complete(self, system, user, max_tokens=300):
@@ -80,10 +85,16 @@ def score_written_answer(question, answer, service=None):
         raise WrittenAnswerError(
             "La correction écrite par le modèle est désactivée."
         )
+    
+    if len(str(answer)) > MAX_WRITTEN_ANSWER_LENGTH:
+        raise WrittenAnswerError("La réponse écrite est trop longue.")
     service = service or DeepSeekService()
-    raw = service.complete(
-        GRADING_INSTRUCTIONS,
-        written_answer_prompt(question, answer),
-        max_tokens=200,
-    )
-    return parse_score(raw)
+    try:
+        raw = service.complete(
+            GRADING_INSTRUCTIONS,
+            written_answer_prompt(question, answer),
+            max_tokens=200,
+        )
+    except OpenAIError as error:
+        raise WrittenAnswerError("La correction écrite n'a pas répondu.") from error
+    return parse_score(raw)    

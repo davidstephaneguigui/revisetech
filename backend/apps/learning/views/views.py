@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -6,13 +7,19 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import F, Prefetch, Q
 from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from ai_services.services import WrittenAnswerError, score_written_answer
+from ai_services.services import (
+    MAX_WRITTEN_ANSWER_LENGTH,
+    WRITTEN_GRADING_COOLDOWN_SECONDS,
+    WrittenAnswerError,
+    score_written_answer,
+)
 from apps.accounts.decorators import can_enroll_as_student, is_student
 from apps.accounts.models import User
 from apps.classroom.enrollment import enroll_student
@@ -975,8 +982,19 @@ def api_submit_quiz(request, activity_id):
         if not answer:
             continue
         if question.question_type == "WRITTEN":
-            if str(answer).strip():
-                graded.append((question, str(answer)))
+            text = str(answer).strip()
+            if len(text) > MAX_WRITTEN_ANSWER_LENGTH:
+                return JsonResponse(
+                    {
+                        "status": "error",
+                        "message": (
+                            f"Ta réponse écrite dépasse {MAX_WRITTEN_ANSWER_LENGTH} caractères."
+                        ),
+                    },
+                    status=400,
+                )
+            if text:
+                graded.append((question, text))
             continue
         try:
             graded.append((question, question.choices.get(id=answer)))
@@ -991,6 +1009,21 @@ def api_submit_quiz(request, activity_id):
             },
             status=400,
         )
+
+    if any(question.question_type == "WRITTEN" for question, _ in graded):
+        threshold = timezone.now() - timedelta(seconds=WRITTEN_GRADING_COOLDOWN_SECONDS)
+        if Result.objects.filter(
+            student=request.user,
+            date_attempt__gte=threshold,
+            activity__questions__question_type="WRITTEN",
+        ).exists():
+            return JsonResponse(
+                {
+                    "status": "error",
+                    "message": "Patiente un peu avant d'envoyer une nouvelle réponse écrite.",
+                },
+                status=429,
+            )
 
     points = 0.0
     feedbacks = []

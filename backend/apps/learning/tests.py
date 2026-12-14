@@ -357,6 +357,35 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Result.objects.filter(student=self.designer).exists())
 
+    def test_an_enrolled_teacher_cannot_submit_a_quiz(self):
+        """Rapport 3.5 : un enseignant inscrit dans une classe ne signe pas un résultat."""
+        _, _, quiz = self.make_published_quiz()
+        self.classe.students.add(self.teacher)
+
+        self.login(self.teacher)
+        response = self.client.post(
+            reverse("api_submit_quiz", args=[quiz.id]),
+            data=json.dumps({"answers": self.answers(quiz)}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Result.objects.filter(student=self.teacher).exists())
+
+    def test_an_enrolled_administrator_cannot_submit_a_quiz(self):
+        _, _, quiz = self.make_published_quiz()
+        self.classe.students.add(self.admin)
+
+        self.login(self.admin)
+        response = self.client.post(
+            reverse("api_submit_quiz", args=[quiz.id]),
+            data=json.dumps({"answers": self.answers(quiz)}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Result.objects.filter(student=self.admin).exists())
+
     def test_error_response_does_not_leak_python_messages(self):
         """Rapport 2.3 : le message d'exception brut est renvoyé au navigateur."""
         _, _, quiz = self.make_published_quiz()

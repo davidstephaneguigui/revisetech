@@ -83,6 +83,15 @@ def can_enroll_as_student(user):
     )
 
 
+def is_student(user):
+    """Return whether the account is a student and holds no higher role."""
+    return (
+        user.is_authenticated
+        and not user.is_staff
+        and primary_role(user) == 'Élève'
+    )
+
+
 def role_required(allowed_roles):
     """
     Decorator for views that checks whether a user has a specific role,

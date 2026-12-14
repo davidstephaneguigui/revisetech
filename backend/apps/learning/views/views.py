@@ -13,7 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from ai_services.services import WrittenAnswerError, score_written_answer
-from apps.accounts.decorators import can_enroll_as_student
+from apps.accounts.decorators import can_enroll_as_student, is_student
 from apps.accounts.models import User
 from apps.classroom.enrollment import enroll_student
 from apps.classroom.forms import JoinClassForm
@@ -920,6 +920,14 @@ def api_submit_quiz(request, activity_id):
             {
                 "status": "error",
                 "message": "Aperçu en lecture seule : aucune réponse ne peut être enregistrée.",
+            },
+            status=403,
+        )
+    if not is_student(request.user):
+        return JsonResponse(
+            {
+                "status": "error",
+                "message": "Seuls les élèves peuvent envoyer un quiz.",
             },
             status=403,
         )

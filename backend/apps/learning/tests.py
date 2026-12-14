@@ -110,6 +110,7 @@ class WrittenQuestionTests(RevisetechTestCase):
         self.assertNotIn(question.expected_answer, str(payload))
 
 
+@override_settings(AI_WRITTEN_GRADING_ENABLED=True)
 class WrittenAnswerScoringTests(RevisetechTestCase):
     class FakeService:
         def __init__(self, raw):
@@ -171,7 +172,19 @@ class WrittenAnswerScoringTests(RevisetechTestCase):
         with self.assertRaises(WrittenAnswerError):
             DeepSeekService()
 
+    @override_settings(AI_WRITTEN_GRADING_ENABLED=False)
+    def test_the_model_is_not_called_when_grading_is_disabled(self):
+        service = self.FakeService('{"score": 1, "feedback": ""}')
 
+        with self.assertRaises(WrittenAnswerError):
+            score_written_answer(
+                self.question(), "ma réponse", service=service
+            )
+
+        self.assertEqual(service.calls, [])
+
+
+@override_settings(AI_WRITTEN_GRADING_ENABLED=True)
 class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
     def setUp(self):
         super().setUp()
@@ -224,6 +237,15 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
             response = self.submit(
                 self.exercise, {str(self.question.id): "la sortie vaut 1"}
             )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(Result.objects.filter(activity=self.exercise).exists())
+
+    @override_settings(AI_WRITTEN_GRADING_ENABLED=False)
+    def test_a_written_answer_is_refused_when_grading_is_disabled(self):
+        response = self.submit(
+            self.exercise, {str(self.question.id): "la sortie vaut 1"}
+        )
 
         self.assertEqual(response.status_code, 503)
         self.assertFalse(Result.objects.filter(activity=self.exercise).exists())

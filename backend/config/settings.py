@@ -60,6 +60,11 @@ CSRF_TRUSTED_ORIGINS = [
 # La clé du fournisseur d'IA ; vide, la correction écrite est indisponible.
 DEEPSEEK_API_KEY = os.getenv('DEEPSEEK_API_KEY', '')
 
+# La correction écrite envoie des réponses d'élèves à un fournisseur hors de
+# l'Union européenne : elle reste fermée tant que le traitement n'est pas
+# autorisé (délégué à la protection des données, information des familles).
+AI_WRITTEN_GRADING_ENABLED = env_flag('AI_WRITTEN_GRADING_ENABLED')
+
 
 if env_flag('DJANGO_BEHIND_PROXY'):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

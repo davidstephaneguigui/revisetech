@@ -76,6 +76,10 @@ class DeepSeekService:
 
 def score_written_answer(question, answer, service=None):
     """Note une réponse écrite de 0 à 1 avec le modèle."""
+    if not getattr(settings, "AI_WRITTEN_GRADING_ENABLED", False):
+        raise WrittenAnswerError(
+            "La correction écrite par le modèle est désactivée."
+        )
     service = service or DeepSeekService()
     raw = service.complete(
         GRADING_INSTRUCTIONS,

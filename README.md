@@ -144,12 +144,11 @@ docs/schema.md database schema reference
 
 ## Roadmap
 
-The lifecycle refactor is closed. What remains:
+The lifecycle refactor and the J13 designer workspace are closed. What remains:
 
 - **J5** — deployment: database, backup and restore drill, Docker image, static
   files, legal notice.
-- **J13** — designer workspace in three entries: workshop, catalogue, validated
-  sequences.
-- **J14–J15** — persistent notifications, then the J-7 and J-24h archiving notices.
+- **J14–J15** — notifications: the suggestion bell persists and clears per
+  student; the J-7 and J-24h archiving notices are still to come.
 - **J16–J20** — AI: provider key, prompt-generated activities and quizzes, local
   model study.

@@ -56,13 +56,48 @@ class QuizScoringTests(QuizApiMixin, RevisetechTestCase):
         self.assertEqual(response.json()["score"], 1)
 
     def test_missing_answers_count_as_wrong(self):
-        self.assertEqual(self.submit(self.quiz, {}).json()["score"], 0)
+        first = self.quiz.questions.first()
+        wrong = first.choices.get(is_correct=False)
+
+        response = self.submit(self.quiz, {str(first.id): wrong.id})
+
+        self.assertEqual(response.json()["score"], 0)
+        self.assertEqual(response.json()["max_score"], 4)
 
     def test_choice_from_another_question_is_ignored(self):
         first, second = list(self.quiz.questions.all())[:2]
         foreign_choice = second.choices.get(is_correct=True)
-        response = self.submit(self.quiz, {str(first.id): foreign_choice.id})
+        wrong = second.choices.get(is_correct=False)
+
+        response = self.submit(
+            self.quiz,
+            {str(first.id): foreign_choice.id, str(second.id): wrong.id},
+        )
+
+        self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["score"], 0)
+
+    def test_an_empty_submission_is_refused(self):
+        response = self.submit(self.quiz, {})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            {
+                "status": "error",
+                "message": "Réponds à au moins une question avant d'envoyer le quiz.",
+            },
+        )
+        self.assertEqual(Result.objects.count(), 0)
+
+    def test_a_choice_from_another_question_alone_is_refused(self):
+        first, second = list(self.quiz.questions.all())[:2]
+        foreign_choice = second.choices.get(is_correct=True)
+
+        response = self.submit(self.quiz, {str(first.id): foreign_choice.id})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Result.objects.exists())
 
     def test_result_is_saved_for_the_student(self):
         self.submit(self.quiz, self.answers(self.quiz, correct=3))
@@ -248,6 +283,14 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
         )
 
         self.assertEqual(response.status_code, 503)
+        self.assertFalse(Result.objects.filter(activity=self.exercise).exists())
+
+    def test_a_blank_written_answer_is_refused_without_calling_the_model(self):
+        with patch("apps.learning.views.views.score_written_answer") as scorer:
+            response = self.submit(self.exercise, {str(self.question.id): "   "})
+
+        self.assertEqual(response.status_code, 400)
+        scorer.assert_not_called()
         self.assertFalse(Result.objects.filter(activity=self.exercise).exists())
 
 
@@ -490,6 +533,21 @@ class StudentHomeTests(RevisetechTestCase):
         self.assertEqual(data["completed_sequences"], 0)
         self.assertEqual(data["total_sequences"], 1)
         self.assertEqual(data["badges"], [])
+
+    def test_an_empty_submission_leaves_the_progression_untouched(self):
+        _, _, quiz = self.make_published_quiz()
+        self.client.force_login(self.student)
+
+        refused = self.client.post(
+            reverse("api_submit_quiz", args=[quiz.id]),
+            data=json.dumps({"answers": {}}),
+            content_type="application/json",
+        )
+        progression = self.client.get(reverse("api_student_score")).json()
+
+        self.assertEqual(refused.status_code, 400)
+        self.assertEqual(progression["quizzes_done"], 0)
+        self.assertIsNone(progression["average_score"])
 
     def test_progression_api_uses_the_latest_attempt_per_quiz(self):
         """Count repeated attempts once and use the latest score."""
@@ -860,7 +918,7 @@ class ChallengeApiTests(RevisetechTestCase):
         read = self.client.get(reverse("api_get_quiz", args=[quiz.id]))
         sent = self.client.post(
             reverse("api_submit_quiz", args=[quiz.id]),
-            data=json.dumps({"answers": {}}),
+            data=json.dumps({"answers": self.answers(quiz)}),
             content_type="application/json",
         )
 
@@ -869,6 +927,27 @@ class ChallengeApiTests(RevisetechTestCase):
         self.assertTrue(
             Result.objects.filter(student=self.student, activity=quiz).exists()
         )
+
+    def test_an_empty_submission_does_not_open_the_challenge(self):
+        _, session, _ = self.make_challenge(2)
+        warmup = self.make_quiz(session, title="Échauffement")
+        SessionActivity.objects.filter(
+            session=session, activity=warmup
+        ).update(is_validated=True)
+        ActivitySelection.objects.get_or_create(
+            classe=self.classe, activity=warmup, defaults={"is_used": True}
+        )
+        self.login(self.student)
+
+        refused = self.client.post(
+            reverse("api_submit_quiz", args=[warmup.id]),
+            data=json.dumps({"answers": {}}),
+            content_type="application/json",
+        )
+        payload = self.client.get(reverse("api_student_challenges")).json()
+
+        self.assertEqual(refused.status_code, 400)
+        self.assertTrue(payload[0]["is_locked"])
 
     def test_a_one_star_challenge_is_readable_from_the_start(self):
         _, _, quiz = self.make_challenge(1)

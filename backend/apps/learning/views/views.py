@@ -949,17 +949,40 @@ def api_submit_quiz(request, activity_id):
                 status=403,
             )
 
+        if not isinstance(answers, dict):
+            answers = {}
+
         questions = activity.questions.all()
         max_score = questions.count()
-        points = 0.0
 
+        graded = []
         for question in questions:
             answer = answers.get(str(question.id))
             if not answer:
                 continue
             if question.question_type == "WRITTEN":
+                if str(answer).strip():
+                    graded.append((question, str(answer)))
+                continue
+            try:
+                graded.append((question, question.choices.get(id=answer)))
+            except (Choice.DoesNotExist, ValueError):
+                continue
+
+        if not graded:
+            return JsonResponse(
+                {
+                    "status": "error",
+                    "message": "Réponds à au moins une question avant d'envoyer le quiz.",
+                },
+                status=400,
+            )
+
+        points = 0.0
+        for question, answer in graded:
+            if question.question_type == "WRITTEN":
                 try:
-                    fraction, _ = score_written_answer(question, str(answer))
+                    fraction, _ = score_written_answer(question, answer)
                 except WrittenAnswerError:
                     return JsonResponse(
                         {
@@ -969,13 +992,8 @@ def api_submit_quiz(request, activity_id):
                         status=503,
                     )
                 points += fraction
-            else:
-                try:
-                    choice = question.choices.get(id=answer)
-                except (Choice.DoesNotExist, ValueError):
-                    continue
-                if choice.is_correct:
-                    points += 1
+            elif answer.is_correct:
+                points += 1
 
         # Half a point rounds up, so a half-right answer counts.
         score = int(points + 0.5)

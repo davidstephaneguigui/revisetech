@@ -8,7 +8,7 @@
         <h4 class="text-muted mb-4">Espace {{ role }}</h4>
     </div>
 
-    <div class="space-grid{% if role == 'Enseignant' %} space-grid--three{% endif %}">
+    <div class="space-grid{% if role == 'Enseignant' or role == 'Régulateur' %} space-grid--three{% endif %}">
 
         {% if role == 'Élève' %}
             <!-- Mes cours (ou Mon Espace) -->
@@ -147,7 +147,7 @@
                 <a href="{% url 'apprenticeship_stats' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">{% icon "chart" %}</div>
-                        <h5 class="fw-bold text-dark">Suivi</h5>
+                        <h5 class="fw-bold text-dark">Suivi des apprentissages</h5>
                         <h2 class="display-5 fw-bold text-primary mb-0 mt-3">{% icon "arrow-right" %}</h2>
                         <p class="text-muted small mb-0">Statistiques</p>
                     </div>

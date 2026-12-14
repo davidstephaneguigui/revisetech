@@ -87,6 +87,7 @@ class DashboardHomeTests(RevisetechTestCase):
         for label in ("Contenus", "Publiées", "Suivi"):
             self.assertContains(response, label)
         self.assertNotContains(response, "Intentions")
+        self.assertContains(response, "space-grid--three")        
         self.assertContains(
             response,
             f'href="{reverse("regulator_dashboard")}?section=contents"',

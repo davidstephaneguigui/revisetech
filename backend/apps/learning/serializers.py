@@ -32,7 +32,15 @@ class StudentSequenceSerializer(serializers.ModelSerializer):
     chapter_name = serializers.CharField(source='chapter.name', read_only=True)
     subject_id = serializers.IntegerField(source='chapter.matiere_id', read_only=True)
     subject_name = serializers.CharField(source='chapter.matiere.name', read_only=True)
+    is_test = serializers.SerializerMethodField()
+
+    def get_is_test(self, obj):
+        """A sequence under review is shown as a test version."""
+        return obj.status == "SOUMISE"
 
     class Meta:
         model = Sequence
-        fields = ['id', 'name', 'chapter_id', 'chapter_name', 'subject_id', 'subject_name']
+        fields = [
+            'id', 'name', 'chapter_id', 'chapter_name',
+            'subject_id', 'subject_name', 'is_test',
+        ]

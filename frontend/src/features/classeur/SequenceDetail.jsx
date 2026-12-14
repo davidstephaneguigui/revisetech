@@ -105,6 +105,12 @@ export default function SequenceDetail() {
             {sequence?.chapter_name}
           </div>
           <h4 className="fw-bold mb-1">{sequence?.name}</h4>
+          {sequence?.is_test && (
+            <div className="alert alert-warning small" role="status">
+              Version en test : cette séquence n'est pas encore validée par le
+              régulateur.
+            </div>
+          )}
           <p className="text-muted small mb-4">
             Sélectionne une activité pour la consulter.
           </p>

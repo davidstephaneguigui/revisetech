@@ -139,8 +139,11 @@ export default function StudentNotebook() {
                     }`}
                     className="card border-0 shadow-sm rounded-3 text-decoration-none text-reset"
                   >
-                    <div className="card-body py-2 fw-semibold">
-                      {sequence.name}
+                    <div className="card-body py-2 fw-semibold d-flex justify-content-between align-items-center gap-2">
+                      <span>{sequence.name}</span>
+                      {sequence.is_test && (
+                        <span className="badge text-bg-warning text-dark">Version en test</span>
+                      )}
                     </div>
                   </Link>
                 </li>

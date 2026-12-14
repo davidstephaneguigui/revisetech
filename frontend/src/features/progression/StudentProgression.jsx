@@ -298,7 +298,14 @@ export default function StudentProgression() {
               <div className="card-body py-2">
                 <div className="d-flex align-items-start gap-2">
                   <div className="flex-grow-1">
-                    <div className="fw-semibold">{sequence.name}</div>
+                    <div className="fw-semibold">
+                      {sequence.name}
+                      {sequence.is_test && (
+                        <span className="badge text-bg-warning text-dark ms-2">
+                          Version en test
+                        </span>
+                      )}
+                    </div>
                     <div className="small text-uppercase text-muted">
                       {sequence.chapter_name}
                     </div>
@@ -396,7 +403,14 @@ export default function StudentProgression() {
               >
                 <div className="card-body py-2">
                   <div className="d-flex align-items-center gap-2">
-                    <span className="fw-semibold">{sequence.name}</span>
+                    <span className="fw-semibold">
+                      {sequence.name}
+                      {sequence.is_test && (
+                        <span className="badge text-bg-warning text-dark ms-2">
+                          Version en test
+                        </span>
+                      )}
+                    </span>
                     <span className="ms-auto small text-uppercase text-muted">
                       {sequence.chapter_name}
                     </span>

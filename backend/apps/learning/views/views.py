@@ -769,6 +769,7 @@ def api_student_progression(request):
             "id": sequence.pk,
             "name": sequence.name,
             "chapter_name": sequence.chapter.name,
+            "is_test": sequence.status == "SOUMISE",
             "position": plans[sequence.pk].position if sequence.pk in plans else 0,
             "is_postponed": (
                 plans[sequence.pk].is_postponed if sequence.pk in plans else False

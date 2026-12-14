@@ -1578,7 +1578,6 @@ class SuggestionApiTests(RevisetechTestCase):
 
         self.assertEqual(payload, [])
 
-
     def test_a_class_suggestion_reaches_every_student(self):
         sequence, session, _ = self.make_published_quiz()
         Suggestion.objects.create(
@@ -1750,7 +1749,6 @@ class SuggestionApiTests(RevisetechTestCase):
             SuggestionRead.objects.filter(suggestion=suggestion).exists()
         )
 
-
     def test_clearing_removes_individual_suggestions_that_were_read(self):
         _, _, quiz = self.make_published_quiz()
         read = self.make_suggestion(quiz, self.student)
@@ -1811,3 +1809,29 @@ class SuggestionApiTests(RevisetechTestCase):
 
         self.assertEqual(response.json()["removed"], 0)
         self.assertTrue(Suggestion.objects.filter(pk=suggestion.pk).exists())
+
+
+class SequenceVersionBannerTests(RevisetechTestCase):
+    def test_a_submitted_sequence_is_flagged_as_a_test_version(self):
+        sequence = self.make_sequence(
+            status="SOUMISE", creator=self.teacher, name="Version test"
+        )
+        self.classe.sequences.add(sequence)
+        self.login(self.student)
+
+        sequences = self.client.get(reverse("api_student_sequences")).json()
+        programme = self.client.get(reverse("api_student_progression")).json()
+
+        self.assertEqual([item["id"] for item in sequences], [sequence.id])
+        self.assertTrue(sequences[0]["is_test"])
+        self.assertTrue(programme[0]["is_test"])
+
+    def test_a_validated_sequence_is_not_flagged_as_a_test_version(self):
+        sequence, _, _ = self.make_published_quiz()
+        self.login(self.student)
+
+        sequences = self.client.get(reverse("api_student_sequences")).json()
+        programme = self.client.get(reverse("api_student_progression")).json()
+
+        self.assertFalse(sequences[0]["is_test"])
+        self.assertFalse(programme[0]["is_test"])

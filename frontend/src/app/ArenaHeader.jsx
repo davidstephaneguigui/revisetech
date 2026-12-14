@@ -141,11 +141,13 @@ export default function ArenaHeader({ student = {} }) {
             </a>
 
             {/* Déconnexion */}
-            <div className="d-flex justify-content-between align-items-center pt-2">
-              <a href="/accounts/logout/" onClick={handleLogout} className="text-danger fw-bold text-decoration-none">
-                Déconnexion
-              </a>
-            </div>
+            <a
+              href="/accounts/logout/"
+              onClick={handleLogout}
+              className="d-flex justify-content-between align-items-center border-bottom pb-2 text-danger fw-bold text-decoration-none"
+            >
+              Déconnexion
+            </a>
 
           </div>
         </div>

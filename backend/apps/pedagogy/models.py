@@ -26,10 +26,12 @@ class Matiere(models.Model):
     name = models.CharField(max_length=100, verbose_name="Nom de la matière")
     color_hex = models.CharField(max_length=7, default="#333333", verbose_name="Couleur (hex)")
     creator = models.ForeignKey(
-        settings.AUTH_USER_MODEL, 
-        on_delete=models.CASCADE, 
-        related_name="created_subjects", 
-        verbose_name="Concepteur"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_subjects",
+        verbose_name="Concepteur",
     )
     
     class Meta:
@@ -68,7 +70,7 @@ class Sequence(models.Model):
         verbose_name="Statut",
     )
     chapter = models.ForeignKey(Chapter, on_delete=models.CASCADE, related_name="sequences", verbose_name="Chapitre")
-    creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="created_sequences", verbose_name="Concepteur", null=True, blank=True)
+    creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, related_name="created_sequences", verbose_name="Concepteur", null=True, blank=True)
     regulator_comment = models.TextField(blank=True, null=True, verbose_name="Commentaire du régulateur")
     needs_second_review = models.BooleanField(default=False, verbose_name="Nécessite une seconde validation")
     first_regulator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='first_reviews', verbose_name="Premier régulateur ayant validé")

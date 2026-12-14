@@ -1,11 +1,9 @@
 """Consultation des contenus : ce que l'élève voit, intégrité des données."""
 from datetime import timedelta
 from io import StringIO
-from unittest import expectedFailure
 
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.db.models import ProtectedError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -138,15 +136,16 @@ class DataIntegrityTests(RevisetechTestCase):
     def test_new_sequence_starts_in_progress(self):
         self.assertEqual(self.make_sequence().status, "EN_COURS")
 
-    @expectedFailure
     def test_deleting_a_designer_keeps_the_sequences(self):
         """Rapport 1 (point du 7 novembre) : CASCADE sur le créateur supprime ses contenus."""
         sequence = self.make_sequence(status="VALIDEE")
-        try:
-            self.designer.delete()
-        except ProtectedError:
-            pass  # PROTECT est une correction acceptable
-        self.assertTrue(Sequence.objects.filter(id=sequence.id).exists())
+
+        self.designer.delete()
+
+        sequence.refresh_from_db()
+        self.assertIsNone(sequence.creator)
+        self.assertTrue(Matiere.objects.filter(pk=self.subject.pk).exists())
+        self.assertTrue(Sequence.objects.filter(pk=sequence.id).exists())
 
 
 class ArchiveDraftsCommandTests(RevisetechTestCase):

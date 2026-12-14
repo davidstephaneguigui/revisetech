@@ -252,6 +252,16 @@ def student_directory(request):
             Q(last_name__icontains=query)
         )
 
+    default_class = (
+        Classe.objects
+        .filter(main_teacher=request.user)
+        .order_by('name', 'id')
+        .first()
+    )
+    enrollment_url = reverse('student_enrollment')
+    if default_class:
+        enrollment_url = f"{enrollment_url}?class_id={default_class.id}"
+
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Mes Élèves', 'url': None}
@@ -260,6 +270,7 @@ def student_directory(request):
     context = {
         'students': students,
         'query': query,
+        'enrollment_url': enrollment_url,
         'class_tabs': class_tabs(request.user, section='students'),
         'hide_class_form': True,
         'breadcrumbs': breadcrumbs

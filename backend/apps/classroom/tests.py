@@ -916,6 +916,14 @@ class StudentDirectoryTests(RevisetechTestCase):
             reverse("class_students", args=[self.classe.id]),
         )
 
+    def test_the_add_button_opens_the_first_class_directly(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("student_directory"))
+        self.assertContains(
+            response,
+            f"{reverse('student_enrollment')}?class_id={self.classe.id}",
+        )
+
     def test_the_students_page_lists_the_class_in_a_grid(self):
         self.login(self.teacher)
         response = self.client.get(

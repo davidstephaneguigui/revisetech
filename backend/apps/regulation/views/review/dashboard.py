@@ -52,7 +52,6 @@ def regulator_dashboard(request):
     if current_section_label:
         breadcrumbs = [
             {'label': 'Accueil', 'url': reverse('dashboard_home')},
-            {'label': 'Espace Régulateur', 'url': reverse('regulator_dashboard')},
             {'label': current_section_label, 'url': None}
         ]
     else:

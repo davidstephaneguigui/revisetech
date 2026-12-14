@@ -167,6 +167,17 @@ class SecondReviewTests(RevisetechTestCase):
 
 
 class RegulatorPagesTests(RevisetechTestCase):
+    def test_the_section_breadcrumb_skips_the_regulator_space(self):
+        self.login(self.regulator2)
+
+        for section, label in (("contents", "Contenus"), ("published", "Publiées")):
+            with self.subTest(section=section):
+                response = self.client.get(
+                    reverse("regulator_dashboard"), {"section": section}
+                )
+                labels = [crumb["label"] for crumb in response.context["breadcrumbs"]]
+                self.assertEqual(labels, ["Accueil", label])  
+     
     def test_exam_page_opens_for_regulator(self):
         sequence = self.make_sequence(status="SOUMISE")
         self.login(self.regulator2)

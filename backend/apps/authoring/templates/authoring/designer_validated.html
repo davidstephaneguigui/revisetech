@@ -70,10 +70,18 @@
                                                                     href="{% url 'manage_sequence' seq.pk %}"
                                                                 >{{ seq.name }}</a>
                                                             </h3>
-                                                            <p class="small text-muted mb-0">
+                                                            <p class="small text-muted mb-2">
                                                                 {{ seq.sessions.all|length }}
                                                                 séance{{ seq.sessions.all|length|pluralize:"s" }}
                                                             </p>
+                                                            {% if seq.creator %}
+                                                                <span class="badge rounded-pill bg-light text-body border">
+                                                                    {% icon "user" %}
+                                                                    {{ seq.creator.get_full_name|default:seq.creator.username }}
+                                                                </span>
+                                                            {% else %}
+                                                                <span class="badge rounded-pill bg-light text-body border">—</span>
+                                                            {% endif %}
                                                         </div>
                                                     </article>
                                                 </div>
@@ -118,13 +126,14 @@
                                                                     href="{% url 'catalogue_sequence' seq.chapter.matiere_id seq.chapter_id seq.pk %}"
                                                                 >{{ seq.name }}</a>
                                                             </h3>
-                                                            <p class="small text-muted mb-0">
-                                                                {% if seq.creator %}
+                                                            {% if seq.creator %}
+                                                                <span class="badge rounded-pill bg-light text-body border">
+                                                                    {% icon "user" %}
                                                                     {{ seq.creator.get_full_name|default:seq.creator.username }}
-                                                                {% else %}
-                                                                    —
-                                                                {% endif %}
-                                                            </p>
+                                                                </span>
+                                                            {% else %}
+                                                                <span class="badge rounded-pill bg-light text-body border">—</span>
+                                                            {% endif %}
                                                         </div>
                                                     </article>
                                                 </div>

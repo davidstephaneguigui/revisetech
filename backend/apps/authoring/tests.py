@@ -466,6 +466,29 @@ class DesignerValidatedTests(RevisetechTestCase):
         self.assertNotContains(response, "Brouillon")
         self.assertContains(response, self.chapter.name)
 
+    def test_each_card_shows_the_author_in_a_pill(self):
+        self.designer.first_name = "Ada"
+        self.designer.save()
+        self.other_designer.first_name = "Bob"
+        self.other_designer.save()
+        self.make_sequence(name="Ma séquence validée", status="VALIDEE")
+        self.make_sequence(
+            name="Autre séquence validée",
+            status="VALIDEE",
+            creator=self.other_designer,
+        )
+        self.login(self.designer)
+
+        response = self.client.get(reverse("designer_validated"))
+
+        self.assertContains(response, "Ada")
+        self.assertContains(response, "Bob")
+        self.assertContains(
+            response,
+            '<span class="badge rounded-pill bg-light text-body border">',
+            count=2,
+        )
+
     def test_validated_page_is_closed_to_teachers(self):
         self.login(self.teacher)
         response = self.client.get(reverse("designer_validated"))

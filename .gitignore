@@ -31,3 +31,16 @@ data_backup.json
 
 # Fichiers statiques collectés
 backend/staticfiles/
+
+# Exports et secrets
+*.sqlite3
+*.sqlite3-journal
+*.dump
+*.sql.gz
+*.pem
+*.key
+*.p12
+.env.*
+!.env.example
+!.env.*.example
+backups/

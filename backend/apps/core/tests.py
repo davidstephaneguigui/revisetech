@@ -10,7 +10,7 @@ from unittest.mock import patch
 from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
 from apps.accounts.decorators import space_from_path
@@ -460,3 +460,35 @@ class IconSpriteTests(SimpleTestCase):
         ids = re.findall(r'id="i-([a-z-]+)"', self.sprite())
 
         self.assertEqual(sorted(ids), sorted(set(ids)))
+
+
+class MediaServingTests(SimpleTestCase):
+    def test_a_media_file_is_served_as_a_download(self):
+        with TemporaryDirectory() as root, override_settings(
+            MEDIA_ROOT=root, SERVE_MEDIA=True, DEBUG=False
+        ):
+            target = Path(root) / "activities" / "cours.pdf"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b"%PDF-1.4")
+
+            response = self.client.get("/media/activities/cours.pdf")
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                response["Content-Disposition"],
+                "attachment; filename*=UTF-8''cours.pdf",
+            )
+            self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+            response.close()
+
+    def test_media_is_not_served_when_the_switch_is_off(self):
+        with TemporaryDirectory() as root, override_settings(
+            MEDIA_ROOT=root, SERVE_MEDIA=False, DEBUG=False
+        ):
+            target = Path(root) / "activities" / "cours.pdf"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b"%PDF-1.4")
+
+            response = self.client.get("/media/activities/cours.pdf")
+
+            self.assertEqual(response.status_code, 404)

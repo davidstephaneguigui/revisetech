@@ -492,3 +492,21 @@ class MediaServingTests(SimpleTestCase):
             response = self.client.get("/media/activities/cours.pdf")
 
             self.assertEqual(response.status_code, 404)
+
+class LocalAssetTests(RevisetechTestCase):
+    def test_the_login_page_loads_no_asset_from_a_cdn(self):
+        response = self.client.get(reverse("login"))
+
+        for host in ("cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"):
+            self.assertNotContains(response, host)
+        self.assertContains(response, "vendor/bootstrap/bootstrap.min.css")
+        self.assertContains(response, "vendor/bootstrap/bootstrap.bundle.min.js")
+        self.assertContains(response, "vendor/bootstrap-icons/bootstrap-icons.css")
+        self.assertContains(response, "vendor/roboto/roboto.css")
+
+    def test_the_base_templates_do_not_reference_a_cdn(self):
+        templates = Path(settings.BASE_DIR) / "templates"
+        for name in ("base.html", "base_dashboard.html"):
+            text = (templates / name).read_text(encoding="utf-8")
+            for host in ("cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"):
+                self.assertNotIn(host, text)

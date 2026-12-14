@@ -1,6 +1,7 @@
 """Accueil commun, aide, statistiques générales et réglages de sécurité."""
 
 import json
+import re
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,6 +16,7 @@ from django.urls import reverse
 from apps.accounts.decorators import space_from_path
 from apps.authoring.models import ActivityProposal
 from apps.classroom.models import SessionCompletion
+from apps.core.templatetags.icons import icon
 from apps.learning.models import Result
 from apps.testing import RevisetechTestCase
 
@@ -416,3 +418,44 @@ class BreadcrumbHomeTests(RevisetechTestCase):
         teacher = self.breadcrumb("teacher:results")
         self.assertIn(f'href="{reverse("teacher_space_home")}"', teacher)
         self.assertNotIn(f'href="{reverse("dashboard_home")}"', teacher)
+
+class IconTagTests(SimpleTestCase):
+    def test_a_decorative_icon_is_hidden_from_assistive_technologies(self):
+        markup = str(icon("bell"))
+
+        self.assertIn('href="#i-bell"', markup)
+        self.assertIn('aria-hidden="true"', markup)
+
+    def test_a_labelled_icon_is_announced(self):
+        markup = str(icon("bell", label="Suggestions"))
+
+        self.assertIn('role="img"', markup)
+        self.assertIn('aria-label="Suggestions"', markup)
+
+    def test_a_css_class_is_kept(self):
+        self.assertIn('class="icon fs-4"', str(icon("home", css="fs-4")))
+
+
+class IconSpriteTests(SimpleTestCase):
+    def sprite(self):
+        base = Path(settings.BASE_DIR)
+        return (base / "templates" / "partials" / "icon_sprite.html").read_text()
+
+    def test_every_icon_used_by_a_template_exists_in_the_sprite(self):
+        sprite = self.sprite()
+        available = set(re.findall(r'id="i-([a-z-]+)"', sprite))
+        used = set()
+
+        for path in Path(settings.BASE_DIR).rglob("*.html"):
+            if {".venv", "staticfiles", "node_modules"} & set(path.parts):
+                continue
+            used.update(re.findall(r'\{%\s*icon\s+"([a-z-]+)"', path.read_text()))
+
+        self.assertTrue(available)
+        self.assertTrue(used)
+        self.assertEqual(sorted(used - available), [])
+
+    def test_no_symbol_is_declared_twice(self):
+        ids = re.findall(r'id="i-([a-z-]+)"', self.sprite())
+
+        self.assertEqual(sorted(ids), sorted(set(ids)))

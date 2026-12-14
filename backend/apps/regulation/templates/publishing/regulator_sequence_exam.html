@@ -52,7 +52,7 @@
                                                             <ul class="list-unstyled ms-3 mb-0 mt-1">
                                                                 {% for choice in question.choices.all %}
                                                                     <li class="{% if choice.is_correct %}text-success fw-bold{% else %}text-muted{% endif %}">
-                                                                        {% if choice.is_correct %}✅{% else %}⬜{% endif %} {{ choice.text }}
+                                                                        {% if choice.is_correct %}{% icon "check" %}{% else %}{% icon "square" %}{% endif %} {{ choice.text }}
                                                                     </li>
                                                                 {% endfor %}
                                                             </ul>

@@ -9,7 +9,7 @@
         <div class="d-flex flex-wrap gap-1">
             {% for item in class_states %}
                 <span class="badge rounded-pill {% if item.completed %}bg-success{% else %}bg-light text-body border{% endif %}">
-                    {{ item.classe.name }}{% if item.completed %} ✓{% endif %}
+                    {{ item.classe.name }}{% if item.completed %} {% icon "check" %}{% endif %}
                 </span>
             {% endfor %}
         </div>

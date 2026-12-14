@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="{% static 'css/main.css' %}">
 </head>
 <body>
+    {% include 'partials/icon_sprite.html' %}
     <!-- En-tête (Header) -->
     <header class="bg-white shadow-sm mb-4">
         <div class="container-fluid px-4">
@@ -37,7 +38,7 @@
                             <!-- Suggestion Bell -->
                             {% get_unread_suggestions_count user as unread_count %}
                             <a href="{% url 'suggestion_list' %}" class="text-decoration-none position-relative me-2" style="color: #333;">
-                                <span class="fs-4">🔔</span>
+                                <span class="fs-4">{% icon "bell" label="Suggestions" %}</span>
                                 {% if unread_count > 0 %}
                                     <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">
                                         {{ unread_count }}
@@ -46,7 +47,7 @@
                             </a>
 
                             <span class="text-muted small d-none d-md-inline">{{ user.username }}</span>
-                            <a href="{% url 'help_page' %}" class="text-decoration-none text-muted me-3" style="font-size: 0.9rem;">❓ Aide</a>
+                            <a href="{% url 'help_page' %}" class="text-decoration-none text-muted me-3" style="font-size: 0.9rem;">{% icon "help" %} Aide</a>
                             <form action="{% url 'logout' %}" method="post" class="m-0">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">Déconnexion</button>
@@ -74,15 +75,15 @@
         <nav class="navbar fixed-bottom bg-white border-top d-md-none">
             <div class="container-fluid justify-content-around">
                 <a href="{% url 'student_home' %}" class="text-decoration-none text-center" style="color: #6a1b9a;">
-                    <span class="d-block fs-4">🏠</span>
+                    <span class="d-block fs-4">{% icon "home" %}</span>
                     <span class="small">Accueil</span>
                 </a>
                 <a href="{% url 'student_progression' %}" class="text-decoration-none text-center text-muted">
-                    <span class="d-block fs-4">📈</span>
+                    <span class="d-block fs-4">{% icon "trend-up" %}</span>
                     <span class="small">Progression</span>
                 </a>
                 <a href="#" class="text-decoration-none text-center text-muted">
-                    <span class="d-block fs-4">👤</span>
+                    <span class="d-block fs-4">{% icon "user" %}</span>
                     <span class="small">Profil</span>
                 </a>
             </div>

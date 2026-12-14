@@ -15,9 +15,9 @@
             <div>
                 <a href="{% url 'student_home' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">🎒</div>
+                        <div class="fs-1 mb-2">{% icon "bag" %}</div>
                         <h5 class="fw-bold text-dark">Mon Espace Élève</h5>
-                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
+                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">{% icon "arrow-right" %}</h2>
                         <p class="text-muted small mb-0">Accéder à mes cours et quiz</p>
                     </div>
                 </a>
@@ -28,7 +28,7 @@
             <div>
                 <a href="{% url 'teacher:classes' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">🏫</div>
+                        <div class="fs-1 mb-2">{% icon "school" %}</div>
                         <h5 class="fw-bold text-dark">Mes Classes</h5>
                         {% if classes_count > 0 %}
                             <h2 class="display-5 fw-bold text-primary mb-0">{{ classes_count }}</h2>
@@ -44,9 +44,9 @@
             <div>
                 <a href="{% url 'teacher:preparation' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">📋</div>
+                        <div class="fs-1 mb-2">{% icon "clipboard" %}</div>
                         <h5 class="fw-bold text-dark">Préparation</h5>
-                        <h2 class="display-5 fw-bold text-info mb-0 mt-3">➔</h2>
+                        <h2 class="display-5 fw-bold text-info mb-0 mt-3">{% icon "arrow-right" %}</h2>
                         <p class="text-muted small mb-0">Séquences &amp; séances</p>
                     </div>
                 </a>
@@ -56,7 +56,7 @@
             <div>
                 <a href="{% url 'teacher:results' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">📊</div>
+                        <div class="fs-1 mb-2">{% icon "chart" %}</div>
                         <h5 class="fw-bold text-dark">Résultats</h5>
                         {% if results_count > 0 %}
                             <h2 class="display-5 fw-bold text-success mb-0">{{ results_count }}</h2>
@@ -73,7 +73,7 @@
             <div>
                 <a href="{% url 'designer_dashboard' %}" class="d-block h-100 text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2" aria-hidden="true">📚</div>
+                        <div class="fs-1 mb-2" aria-hidden="true">{% icon "books" %}</div>
                         <h5 class="fw-bold text-dark">Atelier de conception</h5>
                         <h2 class="display-5 fw-bold text-primary mb-0">{{ sequences_count }}</h2>
                         <p class="text-muted small mb-0">Mes séquences</p>
@@ -85,7 +85,7 @@
             <div>
                 <a href="{% url 'activity_bank' %}" class="d-block h-100 text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2" aria-hidden="true">🧩</div>
+                        <div class="fs-1 mb-2" aria-hidden="true">{% icon "puzzle" %}</div>
                         <h5 class="fw-bold text-dark">Banque des activités</h5>
                         <h2 class="display-5 fw-bold text-success mb-0">{{ shared_activities_count }}</h2>
                         <p class="text-muted small mb-0">Activités partagées</p>
@@ -97,7 +97,7 @@
             <div>
                 <a href="{% url 'designer_validated' %}" class="d-block h-100 text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2" aria-hidden="true">✅</div>
+                        <div class="fs-1 mb-2" aria-hidden="true">{% icon "check" %}</div>
                         <h5 class="fw-bold text-dark">Séquences validées</h5>
                         <h2 class="display-5 fw-bold text-info mb-0">{{ validated_count }}</h2>
                         <p class="text-muted small mb-0">Mes séquences en ligne</p>
@@ -109,9 +109,9 @@
             <div>
                 <a href="{% url 'apprenticeship_stats' %}" class="d-block h-100 text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4 px-2" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2" aria-hidden="true">📊</div>
+                        <div class="fs-1 mb-2" aria-hidden="true">{% icon "chart" %}</div>
                         <h5 class="fw-bold text-dark">Suivi des apprentissages</h5>
-                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
+                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">{% icon "arrow-right" %}</h2>
                         <p class="text-muted small mb-0">Résultats et graphiques</p>
                     </div>
                 </a>
@@ -122,7 +122,7 @@
             <div>
                 <a href="{% url 'regulator_dashboard' %}?section=intentions" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">📝</div>
+                        <div class="fs-1 mb-2">{% icon "note" %}</div>
                         <h5 class="fw-bold text-dark">Intentions</h5>
                         <h2 class="display-5 fw-bold text-intention mb-0">{{ pending_intentions }}</h2>
                         <p class="text-muted small mb-0">À valider</p>
@@ -134,7 +134,7 @@
             <div>
                 <a href="{% url 'regulator_dashboard' %}?section=contents" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">📖</div>
+                        <div class="fs-1 mb-2">{% icon "book-open" %}</div>
                         <h5 class="fw-bold text-dark">Contenus</h5>
                         <h2 class="display-5 fw-bold text-in-progress mb-0">{{ pending_contents }}</h2>
                         <p class="text-muted small mb-0">À valider</p>
@@ -146,7 +146,7 @@
             <div>
                 <a href="{% url 'regulator_dashboard' %}?section=published" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">🚀</div>
+                        <div class="fs-1 mb-2">{% icon "rocket" %}</div>
                         <h5 class="fw-bold text-dark">Publiées</h5>
                         <h2 class="display-5 fw-bold text-published mb-0">{{ published }}</h2>
                         <p class="text-muted small mb-0">En ligne</p>
@@ -158,9 +158,9 @@
             <div>
                 <a href="{% url 'apprenticeship_stats' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">📊</div>
+                        <div class="fs-1 mb-2">{% icon "chart" %}</div>
                         <h5 class="fw-bold text-dark">Suivi</h5>
-                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">➔</h2>
+                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">{% icon "arrow-right" %}</h2>
                         <p class="text-muted small mb-0">Statistiques</p>
                     </div>
                 </a>
@@ -171,7 +171,7 @@
             <div>
                 <a href="/admin/" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">⚙️</div>
+                        <div class="fs-1 mb-2">{% icon "gear" %}</div>
                         <h5 class="fw-bold text-dark">Admin</h5>
                         <p class="text-muted small mt-4 mb-0">Gérer la plateforme</p>
                     </div>

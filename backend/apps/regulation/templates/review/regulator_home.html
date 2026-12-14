@@ -19,7 +19,7 @@
                         data-bs-toggle="tab" 
                         data-bs-target="#content-{{ tab.chapter.id }}" 
                         type="button" role="tab">
-                    📘 {{ tab.chapter.name }}
+                    {% icon "book" %} {{ tab.chapter.name }}
                     {% if tab.total_actions > 0 %}
                         <span class="badge bg-danger ms-2">{{ tab.total_actions }}</span>
                     {% endif %}

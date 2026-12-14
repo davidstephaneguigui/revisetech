@@ -19,6 +19,7 @@
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     </head>
     <body class="bg-light">
+        {% include 'partials/icon_sprite.html' %}
         
         {% block navbar %}
             <header class="position-relative z-3 bg-white shadow-sm mb-4">
@@ -34,7 +35,7 @@
                                 aria-expanded="false"
                                 aria-label="Menu de navigation"
                             >
-                                <span aria-hidden="true">☰</span>
+                                <span aria-hidden="true">{% icon "menu" %}</span>
                             </button>
 
                             <a href="{% space_home_url user request.path %}" class="fs-4 fw-bold text-decoration-none" style="color: #6a1b9a;">

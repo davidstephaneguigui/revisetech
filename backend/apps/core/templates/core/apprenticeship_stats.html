@@ -20,7 +20,7 @@
         <!-- Élèves Actifs -->
         <div class="col-12 col-md-6 col-lg-3">
             <div class="card shadow-sm border-0 text-center py-4" style="border-radius: 16px;">
-                <div class="fs-1 mb-2">👨‍🎓</div>
+                <div class="fs-1 mb-2">{% icon "student" %}</div>
                 <h5 class="fw-bold text-dark">Élèves actifs</h5>
                 <h2 class="display-5 fw-bold text-primary mb-0">{{ active_students }}</h2>
                 <p class="text-muted small mb-0">Ont réalisé au moins un quiz</p>
@@ -30,7 +30,7 @@
         <!-- Quiz réalisés -->
         <div class="col-12 col-md-6 col-lg-3">
             <div class="card shadow-sm border-0 text-center py-4" style="border-radius: 16px;">
-                <div class="fs-1 mb-2">📝</div>
+                <div class="fs-1 mb-2">{% icon "note" %}</div>
                 <h5 class="fw-bold text-dark">Quiz réalisés</h5>
                 <h2 class="display-5 fw-bold text-info mb-0">{{ total_results }}</h2>
                 <p class="text-muted small mb-0">Total des soumissions</p>
@@ -40,7 +40,7 @@
         <!-- Moyenne Globale -->
         <div class="col-12 col-md-6 col-lg-3">
             <div class="card shadow-sm border-0 text-center py-4" style="border-radius: 16px;">
-                <div class="fs-1 mb-2">📊</div>
+                <div class="fs-1 mb-2">{% icon "chart" %}</div>
                 <h5 class="fw-bold text-dark">Moyenne globale</h5>
                 {% if global_average >= 4 %}
                     <h2 class="display-5 fw-bold text-success mb-0">{{ global_average|floatformat:"-1" }}/5</h2>
@@ -58,7 +58,7 @@
         <!-- Séquences publiées -->
         <div class="col-12 col-md-6 col-lg-3">
             <div class="card shadow-sm border-0 text-center py-4" style="border-radius: 16px;">
-                <div class="fs-1 mb-2">🚀</div>
+                <div class="fs-1 mb-2">{% icon "rocket" %}</div>
                 <h5 class="fw-bold text-dark">Séquences</h5>
                 <h2 class="display-5 fw-bold text-published mb-0">{{ total_sequences }}</h2>
                 <p class="text-muted small mb-0">Actuellement en ligne</p>

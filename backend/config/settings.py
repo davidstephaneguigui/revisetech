@@ -132,6 +132,8 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
             ],
+            # The icon tag is available in every template without a load line.
+            'builtins': ['apps.core.templatetags.icons'],
         },
     },
 ]

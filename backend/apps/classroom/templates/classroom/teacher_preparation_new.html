@@ -17,7 +17,7 @@
             <div class="col-12 col-md-6 col-lg-4">
                 <a href="{% url 'class_sequences' classe.id %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center p-4" style="border-radius: 16px; transition: transform 0.2s;">
-                        <div class="fs-1 mb-2">🏫</div>
+                        <div class="fs-1 mb-2">{% icon "school" %}</div>
                         <h5 class="fw-bold text-dark">{{ classe.name }}</h5>
                         <p class="text-muted small mb-0">{{ classe.level }} - {{ classe.specialty }}</p>
                         {% with total=classe.students.count %}

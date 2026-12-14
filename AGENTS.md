@@ -188,6 +188,14 @@ données initiales de l'élève passent par le script JSON `#student-hub-data`.
 Les textes d'interface, les noms de groupes de rôles et les libellés des choix
 de modèle sont en français : les conserver.
 
+Quand on livre du code, donner les fonctions et les blocs **un par un**, prêts à
+coller à la main : fichier, fonction ou passage remplacé, texte complet du bloc.
+Pas de script Python de patch global ni de réécriture massée : c'est gourmand
+en tokens et cela cache ce qui change. Un bloc à la fois, on teste, puis on passe
+au suivant.
+
+Pas non plus de passage en Build, c'est toujours l'utilisateur qui doit coder, pas l'IA.
+
 Avant de retirer un champ, compter les tests et l'admin : ce sont eux qui
 cassent, pas la production.
 

@@ -19,19 +19,17 @@ def regulator_dashboard(request):
         seqs = Sequence.objects.filter(chapter=chapter)
         
         # On prépare les listes
-        pending_intentions = seqs.filter(status='EN_COURS').order_by('created_at') if open_section in ['', 'intentions'] else []
         pending_contents = seqs.filter(status='SOUMISE').order_by('created_at') if open_section in ['', 'contents'] else []
         second_reviews = seqs.filter(status='VALIDEE', needs_second_review=True).order_by('created_at') if open_section in ['', 'second_review'] else []
         published = seqs.filter(status='VALIDEE').order_by('-id') if open_section in ['', 'published'] else []
         
-        total_actions = len(pending_intentions) + len(pending_contents) + len(second_reviews)
+        total_actions = len(pending_contents) + len(second_reviews)
         
         # 2. On affiche le chapitre si on est sur la vue globale (et qu'il y a des séquences)
         # OU si on est sur une section spécifique (et qu'il y a des actions)
         if (not open_section and seqs.exists()) or (open_section and (total_actions > 0 or len(published) > 0)):
             chapter_tabs.append({
                 'chapter': chapter,
-                'pending_intentions': pending_intentions,
                 'pending_contents': pending_contents,
                 'second_reviews': second_reviews,
                 'published': published,
@@ -44,7 +42,6 @@ def regulator_dashboard(request):
 
     # Construction du fil d'Ariane dynamique selon la section
     section_labels = {
-        'intentions': 'Intentions',
         'contents': 'Contenus',
         'second_review': 'Second avis',
         'published': 'Publiées',
@@ -80,7 +77,6 @@ def regulator_chapter_detail(request, chapter_id):
     chapter = get_object_or_404(Chapter, id=chapter_id)
     
     # Tri strict : Intentions (date), puis Contenus (date), puis 2ème avis
-    pending_intentions = Sequence.objects.filter(chapter=chapter, status='EN_COURS').order_by('created_at')
     pending_contents = Sequence.objects.filter(chapter=chapter, status='SOUMISE').order_by('created_at')
     second_reviews = Sequence.objects.filter(chapter=chapter, status='VALIDEE', needs_second_review=True).order_by('created_at')
     published = Sequence.objects.filter(chapter=chapter, status='VALIDEE').order_by('-id')
@@ -94,7 +90,6 @@ def regulator_chapter_detail(request, chapter_id):
 
     context = {
         'chapter': chapter,
-        'pending_intentions': pending_intentions,
         'pending_contents': pending_contents,
         'second_reviews': second_reviews,
         'published': published,

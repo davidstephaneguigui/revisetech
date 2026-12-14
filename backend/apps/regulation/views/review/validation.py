@@ -15,30 +15,6 @@ from apps.regulation.forms import DevalidationForm
 @require_POST
 @login_required
 @is_regulator
-def validate_sequence(request, sequence_id):
-    """Approve a sequence's intention while preserving its existing sessions."""
-    sequence = get_object_or_404(Sequence, id=sequence_id)
-
-    if sequence.status == "EN_COURS":
-        comment = request.POST.get("regulator_comment", "")
-        if comment:
-            sequence.regulator_comment = comment
-
-        sequence.status = "EN_COURS"
-        sequence.needs_second_review = False
-        sequence.save()
-
-        messages.success(
-            request,
-            f"L’intention de la séquence « {sequence.name} » a été validée.",
-        )
-
-    return redirect(reverse("regulator_dashboard") + "?section=intentions")
-
-
-@require_POST
-@login_required
-@is_regulator
 def reject_sequence(request, sequence_id):
     """
     Allows a regulator to reject a sequence with a mandatory reason and comment.
@@ -100,65 +76,40 @@ def invalidate_sequence(request, sequence_id):
 @is_regulator
 @transaction.atomic
 def validate_content(request, sequence_id):
-    """
-    Allows a regulator to validate the final content of a sequence with a comment.
-    Handles both first validation and second reviews.
-    """
+    """Allow a regulator to validate the content of a submitted sequence."""
     sequence = get_object_or_404(
         Sequence.objects.select_for_update(),
         pk=sequence_id,
     )
     comment = request.POST.get('regulator_comment', '')
-    
-    # Case 1: First validation of the content
-    if sequence.status == 'SOUMISE':
-        # --- SÉCURITÉ 3.3 : Interdire de valider sa propre séquence ---
-        if sequence.creator == request.user:
-            messages.error(request, "Vous ne pouvez pas valider votre propre séquence. Un autre régulateur doit intervenir.")
-            return redirect(reverse('regulator_dashboard') + '?section=contents')
 
-        if sequence.needs_second_review and sequence.first_regulator_id == request.user.pk:
-            messages.error(request, "Un autre régulateur doit donner le second avis.")
-            return redirect(reverse("regulator_dashboard") + "?section=contents")
+    if sequence.status != 'SOUMISE':
+        return redirect(reverse('regulator_dashboard') + '?section=contents')
 
-        try:
-            # --- HISTORIQUE 2.1 : On utilise le workflow centralisé ---
-            request_comment = (sequence.regulator_comment or "").strip()
-            workflow.apply(sequence, "validate_content", request.user, comment)
+    try:
+        request_comment = (sequence.regulator_comment or "").strip()
+        workflow.apply(sequence, "validate_content", request.user, comment)
 
-            if sequence.needs_second_review:
-                second_comment = comment.strip()
-                comments = []
+        if sequence.needs_second_review:
+            second_comment = comment.strip()
+            comments = []
 
-                if request_comment:
-                    comments.append(f"Demande de second avis\n{request_comment}")
-                if second_comment:
-                    comments.append(f"Second avis\n{second_comment}")
+            if request_comment:
+                comments.append(f"Demande de second avis\n{request_comment}")
+            if second_comment:
+                comments.append(f"Second avis\n{second_comment}")
 
-                sequence.regulator_comment = "\n\n".join(comments)
-                sequence.needs_second_review = False
-                sequence.save(update_fields=["regulator_comment", "needs_second_review"])
-            else:
-                sequence.first_regulator = request.user
-                sequence.save(update_fields=["first_regulator"])
-            
-            messages.success(request, f"Le contenu de la séquence '{sequence.name}' a été validé.")
-            
-        except (ValueError, PermissionDenied) as e:
-            messages.error(request, str(e))
-            
-    # Case 2: Second review requested by a regulator
-    elif sequence.status == 'VALIDEE' and sequence.needs_second_review:
-        # <-- On vérifie que ce n'est pas le même régulateur
-        if sequence.first_regulator == request.user:
-            messages.error(request, "Vous ne pouvez pas donner un second avis sur une séquence que vous avez déjà validée. Un autre régulateur doit intervenir.")
-            return redirect(reverse('regulator_dashboard') + '?section=contents')
-            
-        sequence.regulator_comment += f"\n\n--- Second avis ---\n{comment}"
-        sequence.needs_second_review = False
-        sequence.save()
-        messages.success(request, f"Votre second avis sur la séquence '{sequence.name}' a été enregistré.")
-            
+            sequence.regulator_comment = "\n\n".join(comments)
+            sequence.needs_second_review = False
+            sequence.save(update_fields=["regulator_comment", "needs_second_review"])
+        else:
+            sequence.first_regulator = request.user
+            sequence.save(update_fields=["first_regulator"])
+
+        messages.success(request, f"Le contenu de la séquence '{sequence.name}' a été validé.")
+    except (ValueError, PermissionDenied) as e:
+        messages.error(request, str(e))
+
     return redirect(reverse('regulator_dashboard') + '?section=contents')
 
 

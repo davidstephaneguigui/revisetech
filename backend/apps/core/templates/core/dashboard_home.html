@@ -118,18 +118,6 @@
             </div>
 
         {% elif role == 'Régulateur' %}
-            <!-- Intentions (à valider) -->
-            <div>
-                <a href="{% url 'regulator_dashboard' %}?section=intentions" class="text-decoration-none">
-                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
-                        <div class="fs-1 mb-2">{% icon "note" %}</div>
-                        <h5 class="fw-bold text-dark">Intentions</h5>
-                        <h2 class="display-5 fw-bold text-intention mb-0">{{ pending_intentions }}</h2>
-                        <p class="text-muted small mb-0">À valider</p>
-                    </div>
-                </a>
-            </div>
-
             <!-- Contenus (à valider) -->
             <div>
                 <a href="{% url 'regulator_dashboard' %}?section=contents" class="text-decoration-none">

@@ -51,11 +51,14 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
     if required_role is not None:
         user_roles = get_user_roles(user)
         if required_role not in user_roles:
-            raise PermissionDenied(_("You do not have the required role for this action."))
+            raise PermissionDenied(_("Vous n’avez pas le rôle requis pour cette action."))
 
     # 2. Vérification du statut actuel
     if sequence.status not in sources:
-        raise ValueError(_(f"Impossible transition from the status {sequence.status}."))
+        raise ValueError(
+            _("Transition impossible depuis le statut « %(status)s ».")
+            % {"status": sequence.status}
+        )
 
     if (
         action == "submit_content"
@@ -65,6 +68,19 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
         raise ValueError(
             _("Ajoutez au moins une séance et une activité dans chaque séance avant de soumettre la séquence.")
         )
+
+    if action == "request_second_review" and sequence.creator_id == user.pk:
+        raise PermissionDenied(
+            _("Vous ne pouvez pas demander un second avis sur votre propre séquence.")
+        )
+
+    if action == "validate_content":
+        if sequence.creator_id == user.pk:
+            raise PermissionDenied(
+                _("Vous ne pouvez pas valider votre propre séquence. Un autre régulateur doit intervenir.")
+            )
+        if sequence.needs_second_review and sequence.first_regulator_id == user.pk:
+            raise PermissionDenied(_("Un autre régulateur doit donner le second avis."))
 
     # 3. Mise à jour du statut de la séquence
     previous = sequence.status

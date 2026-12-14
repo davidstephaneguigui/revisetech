@@ -107,27 +107,63 @@ class ContentValidationTests(RevisetechTestCase):
 
 class SecondReviewTests(RevisetechTestCase):
     def setUp(self):
-        self.sequence = self.make_sequence(status="VALIDEE")
-        self.sequence.first_regulator = self.regulator2
+        self.sequence = self.make_sequence(status="SOUMISE")
         self.sequence.regulator_comment = "Premier avis."
-        self.sequence.needs_second_review = True
         self.sequence.save()
         self.url = reverse("validate_content", args=[self.sequence.id])
 
-    def test_first_regulator_cannot_give_the_second_opinion(self):
+    def ask_for_second_review(self):
         self.login(self.regulator2)
+        self.client.post(reverse("request_second_review", args=[self.sequence.id]))
+        self.sequence.refresh_from_db()
+
+    def test_first_regulator_cannot_give_the_second_opinion(self):
+        self.ask_for_second_review()
+
         self.client.post(self.url, {"regulator_comment": "Je confirme."})
         self.sequence.refresh_from_db()
+        self.assertEqual(self.sequence.status, "SOUMISE")
         self.assertTrue(self.sequence.needs_second_review)
         self.assertEqual(self.sequence.regulator_comment, "Premier avis.")
 
     def test_another_regulator_gives_the_second_opinion(self):
+        self.ask_for_second_review()
+
         self.login(self.regulator3)
         self.client.post(self.url, {"regulator_comment": "D'accord."})
         self.sequence.refresh_from_db()
+        self.assertEqual(self.sequence.status, "VALIDEE")
         self.assertFalse(self.sequence.needs_second_review)
         self.assertIn("Premier avis.", self.sequence.regulator_comment)
         self.assertIn("D'accord.", self.sequence.regulator_comment)
+
+    def test_author_regulator_cannot_ask_for_a_second_review(self):
+        sequence = self.make_sequence(status="SOUMISE", creator=self.regulator)
+
+        self.login(self.regulator)
+        self.client.post(reverse("request_second_review", args=[sequence.id]))
+
+        sequence.refresh_from_db()
+        self.assertFalse(sequence.needs_second_review)
+        self.assertIsNone(sequence.first_regulator)
+        self.assertFalse(
+            ReviewAction.objects.filter(action_type="REQUEST_SECOND_REVIEW").exists()
+        )
+
+    def test_regulator_cannot_validate_own_sequence(self):
+        sequence = self.make_sequence(status="SOUMISE", creator=self.regulator)
+
+        self.login(self.regulator)
+        self.client.post(
+            reverse("validate_content", args=[sequence.id]),
+            {"regulator_comment": "Je valide."},
+        )
+
+        sequence.refresh_from_db()
+        self.assertEqual(sequence.status, "SOUMISE")
+        self.assertFalse(
+            ReviewAction.objects.filter(action_type="VALIDATE_CONTENT").exists()
+        )
 
 
 class RegulatorPagesTests(RevisetechTestCase):

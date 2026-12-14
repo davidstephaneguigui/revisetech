@@ -297,14 +297,13 @@ class Command(BaseCommand):
         """Files d'instruction du régulateur, telles que sa page les découpe."""
         context = self.get_context(client, reverse("regulator_dashboard"))
         buckets = {
-            "pending_intentions": [],
             "pending_contents": [],
             "second_reviews": [],
             "published": [],
             "all": [],
         }
         for tab in context["chapter_tabs"]:
-            for key in ("pending_intentions", "pending_contents", "second_reviews", "published"):
+            for key in ("pending_contents", "second_reviews", "published"):
                 buckets[key].extend(sequence.pk for sequence in tab[key])
             buckets["all"].extend(sequence.pk for sequence in tab["all_sequences"])
         return {key: sorted(set(values)) for key, values in buckets.items()}

@@ -53,7 +53,6 @@ def space_home(request, space):
 
     # 1. Régulateur
     if space == 'Régulateur':
-        context['pending_intentions'] = Sequence.objects.filter(status='EN_COURS').count()
         context['pending_contents'] = Sequence.objects.filter(status='SOUMISE').count()
         context['published'] = Sequence.objects.filter(status='VALIDEE').count()
 

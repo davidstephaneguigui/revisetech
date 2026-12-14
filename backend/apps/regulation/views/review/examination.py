@@ -1,7 +1,6 @@
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, render
-from django.urls import reverse
 
 from apps.accounts.decorators import is_regulator
 from apps.pedagogy.models import Sequence
@@ -46,32 +45,4 @@ def compare_sequences(request, sequence_id_1):
     
     return render(request, 'review/compare_sequences.html', context)
 
-
-@login_required
-@is_regulator
-def regulator_sequence_exam(request, sequence_id):
-    sequence = get_object_or_404(Sequence, id=sequence_id)
-    # On récupère le type depuis l'URL (par défaut 'content')
-    exam_type = request.GET.get('type', 'content') 
-    
-    breadcrumbs = [
-        {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Espace Régulateur', 'url': reverse('regulator_dashboard')},
-        {'label': sequence.name, 'url': None}
-    ]
-
-    context = {
-        'sequence': sequence,
-        'exam_type': exam_type,
-        'breadcrumbs': breadcrumbs,
-    }
-    
-    # Si on valide une intention, on montre les séances prévisionnelles
-    if exam_type == 'intention':
-        context['planned_sessions'] = sequence.planned_sessions.all().order_by('order')
-    # Sinon (contenu, second avis, publié), on montre les séances réelles
-    else:
-        context['sessions'] = sequence.sessions.all().order_by('order')
-
-    return render(request, 'review/regulator_sequence_exam.html', context)
 

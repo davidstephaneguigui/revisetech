@@ -11,7 +11,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer
-from apps.pedagogy.models import Chapter, PlannedSession, Sequence, Session
+from apps.pedagogy.models import Chapter, PlannedSession, Sequence
 from apps.pedagogy.services import fork_sequence
 from apps.regulation import workflow
 
@@ -22,6 +22,7 @@ from ..forms import (
     SessionCreationForm,
     SessionImportForm,
 )
+from ..importing import append_sessions, import_sequence_plan
 from ..models import ActivityProposal
 from ..prompts import prompt_text
 
@@ -97,30 +98,11 @@ def construction_guide(request):
     )
 
     if request.method == "POST" and form.is_valid():
-        data = form.cleaned_data["sequence_json"]
-
-        with transaction.atomic():
-            sequence = Sequence.objects.create(
-                chapter=form.cleaned_data["chapter"],
-                creator=request.user,
-                name=data["name"].strip(),
-                tags=data.get("tags", ""),
-                objectives=data.get("objectives", ""),
-                modalities=data.get("modalities", ""),
-                status="EN_COURS",
-            )
-            Session.objects.bulk_create(
-                [
-                    Session(
-                        sequence=sequence,
-                        order=order,
-                        name=session["name"].strip(),
-                        objective=session.get("objective", ""),
-                        session_type=session.get("session_type", "COURSE"),
-                    )
-                    for order, session in enumerate(data["planned_sessions"], start=1)
-                ]
-            )
+        sequence = import_sequence_plan(
+            request.user,
+            form.cleaned_data["chapter"],
+            form.cleaned_data["sequence_json"],
+        )
 
         messages.success(request, "La séquence a été importée en brouillon.")
         return redirect("manage_sequence", sequence_id=sequence.pk)
@@ -160,33 +142,7 @@ def session_construction_guide(request, sequence_id):
     form = SessionImportForm(request.POST if request.method == "POST" else None)
 
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            sequence = get_object_or_404(
-                editable_sequences.select_for_update(),
-                pk=sequence_id,
-            )
-            last_order = (
-                sequence.sessions.order_by("-order")
-                .values_list("order", flat=True)
-                .first()
-            )
-            Session.objects.bulk_create(
-                [
-                    Session(
-                        sequence=sequence,
-                        order=order,
-                        name=item["name"].strip(),
-                        objective=item.get("objective", ""),
-                        session_type=item.get("session_type", "COURSE"),
-                    )
-                    for order, item in enumerate(
-                        form.cleaned_data["sessions_json"]["sessions"],
-                        start=(last_order or 0) + 1,
-                    )
-                ]
-            )
-            sequence.has_unreviewed_changes = True
-            sequence.save(update_fields=["has_unreviewed_changes"])
+        append_sessions(request.user, sequence, form.cleaned_data["sessions_json"])
 
         messages.success(request, "Les séances ont été ajoutées à la séquence.")
         return redirect("manage_sequence", sequence_id=sequence.pk)

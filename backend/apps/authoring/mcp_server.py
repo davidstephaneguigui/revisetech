@@ -4,28 +4,26 @@ The server is launched by ``manage.py mcp`` over stdio and bound to one
 designer account: every query is scoped to that account's own sequences.
 The schemas and prompts are the same files the web guides serve.
 """
-from pathlib import Path
-
+from django.core.exceptions import ValidationError
 from django.db.models import Count
+from django.urls import reverse
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from apps.accounts.decorators import get_user_roles
+from apps.authoring import importing
 from apps.authoring.prompts import prompt_text
 from apps.pedagogy.models import Chapter, Sequence, Session
 
-SCHEMA_DIR = Path(__file__).resolve().parent / "schemas"
+SCHEMA_DIR = importing.SCHEMA_DIR
 
-SCHEMAS = {
-    "sequence": "sequence.schema.json",
-    "sessions": "session.schema.json",
-    "session_detail": "session-detail.schema.json",
-}
+SCHEMAS = importing.SCHEMAS
 
 INSTRUCTIONS = (
-    "Revisetech authoring workspace, read-only. Read the JSON schema and the "
-    "prompt of an authoring document (sequence, sessions or session_detail), "
-    "then read the designer's chapters and sequences. Answer in French."
+    "Revisetech authoring workspace. Read the JSON schema and the prompt of an "
+    "authoring document (sequence, sessions or session_detail), read the "
+    "designer's chapters and sequences, and import a validated plan as a draft "
+    "owned by the designer. Never submit or publish. Answer in French."
 )
 
 UNKNOWN_KIND = "Unknown kind. Expected: sequence, sessions or session_detail."
@@ -129,6 +127,63 @@ def get_sequence(user, sequence_id):
     }
 
 
+def _validated(kind, plan):
+    """Validate one plan and turn a schema failure into a tool error."""
+    try:
+        return importing.validate_plan(kind, plan)
+    except ValidationError as exc:
+        raise ToolError(" ".join(exc.messages)) from exc
+
+
+def import_sequence_plan(user, chapter_id, plan):
+    """Create a draft sequence and its sessions from a plan."""
+    chapter = Chapter.objects.filter(pk=chapter_id).first()
+    if chapter is None:
+        raise ToolError(f"Chapter not found: {chapter_id}.")
+    _validated("sequence", plan)
+    sequence = importing.import_sequence_plan(user, chapter, plan)
+    return {
+        "id": sequence.pk,
+        "name": sequence.name,
+        "status": sequence.status,
+        "url": reverse("manage_sequence", args=[sequence.pk]),
+    }
+
+
+def append_sessions(user, sequence_id, plan):
+    """Append sessions from a plan to one of the designer's draft sequences."""
+    sequence = Sequence.objects.filter(
+        creator=user, status="EN_COURS", pk=sequence_id
+    ).first()
+    if sequence is None:
+        raise ToolError(f"Draft sequence not found for this account: {sequence_id}.")
+    _validated("sessions", plan)
+    sessions = importing.append_sessions(user, sequence, plan)
+    return {
+        "sequence_id": sequence.pk,
+        "sessions": [
+            {"id": session.pk, "order": session.order, "name": session.name}
+            for session in sessions
+        ],
+        "url": reverse("manage_sequence", args=[sequence.pk]),
+    }
+
+
+def import_session_detail(user, session_id, plan):
+    """Append phases and activities from a plan to a draft session."""
+    session = editable_sessions(user).filter(pk=session_id).first()
+    if session is None:
+        raise ToolError(f"Draft session not found for this account: {session_id}.")
+    _validated("session_detail", plan)
+    phases = importing.import_session_detail(user, session, plan)
+    return {
+        "session_id": session.pk,
+        "sequence_id": session.sequence_id,
+        "phases": len(phases),
+        "url": reverse("manage_session", args=[session.pk]),
+    }
+
+
 def build_server(user):
     """Build the read-only MCP server bound to one designer account."""
     require_designer(user)
@@ -170,5 +225,39 @@ def build_server(user):
         Each session carries its order, name, objective, type and phase count.
         """
         return get_sequence(user, sequence_id)
+
+    @server.tool(name="import_sequence_plan")
+    def import_sequence_plan_tool(
+        chapter_id: int, plan: dict[str, object]
+    ) -> dict[str, object]:
+        """Validate a sequence plan and create it as a draft under one chapter.
+
+        plan must match the sequence schema. The sequence is created in draft
+        for the connected designer; nothing is submitted or published.
+        """
+        return import_sequence_plan(user, chapter_id, plan)
+
+    @server.tool(name="append_sessions")
+    def append_sessions_tool(
+        sequence_id: int, plan: dict[str, object]
+    ) -> dict[str, object]:
+        """Validate a session plan and append its sessions to a draft sequence.
+
+        plan must match the sessions schema; the sequence must belong to the
+        connected designer and still be in draft.
+        """
+        return append_sessions(user, sequence_id, plan)
+
+    @server.tool(name="import_session_detail")
+    def import_session_detail_tool(
+        session_id: int, plan: dict[str, object]
+    ) -> dict[str, object]:
+        """Validate a session outline and append its phases to a draft session.
+
+        plan must match the session_detail schema; the session must belong to a
+        draft sequence of the connected designer. Activities, questions and
+        choices are created as drafts and the sequence is flagged for review.
+        """
+        return import_session_detail(user, session_id, plan)
 
     return server

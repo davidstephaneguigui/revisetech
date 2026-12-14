@@ -115,8 +115,7 @@ npm run dev
 
 ## AI assistant (MCP)
 
-The designer workspace exposes a read-only Model Context Protocol server over
-stdio. Start it from `backend/` with a designer account:
+The designer workspace exposes a Model Context Protocol server over stdio. Start it from `backend/` with a designer account:
 
 ```bash
 ./.venv/bin/python manage.py mcp --user Concepteur1
@@ -137,8 +136,12 @@ in the MCP client; for example:
 }
 ```
 
-The tools are `get_schema`, `get_prompt`, `list_chapters`, `list_sequences`
-and `get_sequence`. The server only reads; it never writes to the database.
+The read tools are `get_schema`, `get_prompt`, `list_chapters`, `list_sequences`
+and `get_sequence`. Three import tools (`import_sequence_plan`,
+`append_sessions`, `import_session_detail`) validate a plan against its schema
+and write it as a draft owned by the connected designer. `append_sessions`
+needs a draft sequence and `import_session_detail` a session of a draft
+sequence; nothing is ever submitted, validated or deleted.
 
 ## Tests and checks
 

@@ -1,6 +1,7 @@
 """Atelier du concepteur : séquences, séances, quiz, propositions d'activités."""
 
 import asyncio
+import json
 import os
 import sys
 import tempfile
@@ -686,7 +687,7 @@ class McpToolTests(RevisetechTestCase):
 
         self.assertIsInstance(mcp_server.build_server(self.designer), MCPServer)
 
-    def test_the_server_exposes_the_five_read_tools(self):
+    def test_the_server_exposes_the_read_and_write_tools(self):
         server = mcp_server.build_server(self.designer)
 
         async def names():
@@ -696,7 +697,16 @@ class McpToolTests(RevisetechTestCase):
 
         self.assertEqual(
             asyncio.run(names()),
-            ["get_prompt", "get_schema", "get_sequence", "list_chapters", "list_sequences"],
+            [
+                "append_sessions",
+                "get_prompt",
+                "get_schema",
+                "get_sequence",
+                "import_sequence_plan",
+                "import_session_detail",
+                "list_chapters",
+                "list_sequences",
+            ],
         )
 
 
@@ -771,5 +781,245 @@ mcp_server.build_server(FakeUser()).run(transport="stdio")
 
         self.assertEqual(
             asyncio.run(names()),
-            ["get_prompt", "get_schema", "get_sequence", "list_chapters", "list_sequences"],
+            [
+                "append_sessions",
+                "get_prompt",
+                "get_schema",
+                "get_sequence",
+                "import_sequence_plan",
+                "import_session_detail",
+                "list_chapters",
+                "list_sequences",
+            ],
         )
+
+
+SEQUENCE_PLAN = {
+    "schema_version": 1,
+    "name": "Binaire",
+    "objectives": "Compter en binaire.",
+    "tags": "binaire",
+    "planned_sessions": [
+        {"name": "Découverte", "objective": "Compter", "session_type": "COURSE"},
+        {"name": "Travaux pratiques", "session_type": "TP"},
+    ],
+}
+
+SESSION_PLAN = {
+    "schema_version": 1,
+    "sessions": [
+        {"name": "Séance ajoutée", "objective": "Convertir", "session_type": "TD"},
+    ],
+}
+
+SESSION_DETAIL_PLAN = {
+    "schema_version": 1,
+    "phases": [
+        {
+            "name": "Mise en situation",
+            "duration_minutes": 10,
+            "instructions": "Présenter le binaire.",
+        },
+        {
+            "name": "Exercice",
+            "instructions": "Faire l'exercice.",
+            "activity": {
+                "type": "EXERCISE",
+                "title": "Conversion",
+                "content": "Convertir 5 en binaire.",
+            },
+        },
+    ],
+}
+
+
+class McpImportToolTests(RevisetechTestCase):
+    def test_a_sequence_plan_is_created_as_a_draft_for_the_designer(self):
+        result = mcp_server.import_sequence_plan(
+            self.designer, self.chapter.pk, SEQUENCE_PLAN
+        )
+
+        sequence = Sequence.objects.get(pk=result["id"])
+        self.assertEqual(sequence.status, "EN_COURS")
+        self.assertEqual(sequence.creator, self.designer)
+        self.assertEqual(sequence.chapter, self.chapter)
+        self.assertEqual(sequence.objectives, "Compter en binaire.")
+        self.assertEqual(
+            list(sequence.sessions.values_list("order", "name", "session_type")),
+            [
+                (1, "Découverte", "COURSE"),
+                (2, "Travaux pratiques", "TP"),
+            ],
+        )
+        self.assertEqual(result["status"], "EN_COURS")
+        self.assertEqual(result["url"], reverse("manage_sequence", args=[sequence.pk]))
+
+    def test_a_sequence_plan_outside_the_schema_is_refused(self):
+        plan = {"schema_version": 1, "planned_sessions": [{"name": "Sans titre"}]}
+
+        with self.assertRaises(ToolError):
+            mcp_server.import_sequence_plan(self.designer, self.chapter.pk, plan)
+
+        self.assertFalse(Sequence.objects.exists())
+
+    def test_an_unknown_chapter_is_refused(self):
+        with self.assertRaises(ToolError):
+            mcp_server.import_sequence_plan(self.designer, 9999, SEQUENCE_PLAN)
+
+        self.assertFalse(Sequence.objects.exists())
+
+    def test_sessions_are_appended_to_a_draft_sequence_and_flag_it(self):
+        sequence = self.make_sequence()
+        self.make_session(sequence, order=1, name="Existante")
+
+        result = mcp_server.append_sessions(self.designer, sequence.pk, SESSION_PLAN)
+
+        sequence.refresh_from_db()
+        self.assertTrue(sequence.has_unreviewed_changes)
+        self.assertEqual(
+            list(sequence.sessions.values_list("order", "name", "session_type")),
+            [
+                (1, "Existante", "COURSE"),
+                (2, "Séance ajoutée", "TD"),
+            ],
+        )
+        self.assertEqual(result["sessions"][0]["order"], 2)
+        self.assertEqual(result["url"], reverse("manage_sequence", args=[sequence.pk]))
+
+    def test_sessions_are_refused_on_a_validated_sequence(self):
+        sequence = self.make_sequence(status="VALIDEE")
+
+        with self.assertRaises(ToolError):
+            mcp_server.append_sessions(self.designer, sequence.pk, SESSION_PLAN)
+
+        self.assertFalse(sequence.sessions.exists())
+
+    def test_sessions_are_refused_on_someone_elses_sequence(self):
+        foreign = self.make_sequence(creator=self.other_designer)
+
+        with self.assertRaises(ToolError):
+            mcp_server.append_sessions(self.designer, foreign.pk, SESSION_PLAN)
+
+        self.assertFalse(foreign.sessions.exists())
+
+    def test_a_session_outline_adds_phases_activity_and_flags_the_sequence(self):
+        sequence = self.make_sequence()
+        session = self.make_session(sequence, order=1, name="Séance")
+
+        result = mcp_server.import_session_detail(
+            self.designer, session.pk, SESSION_DETAIL_PLAN
+        )
+
+        sequence.refresh_from_db()
+        self.assertTrue(sequence.has_unreviewed_changes)
+        self.assertEqual(result["phases"], 2)
+        self.assertEqual(
+            list(session.phases.values_list("order", "name")),
+            [(1, "Mise en situation"), (2, "Exercice")],
+        )
+        activity = session.phases.get(order=2).activity
+        self.assertEqual(activity.title, "Conversion")
+        self.assertEqual(activity.creator, self.designer)
+        self.assertTrue(activity.sessions.filter(pk=session.pk).exists())
+
+    def test_a_session_outline_outside_the_schema_is_refused(self):
+        sequence = self.make_sequence()
+        session = self.make_session(sequence, order=1)
+
+        with self.assertRaises(ToolError):
+            mcp_server.import_session_detail(
+                self.designer, session.pk, {"schema_version": 1, "phases": []}
+            )
+
+        self.assertFalse(session.phases.exists())
+        sequence.refresh_from_db()
+        self.assertFalse(sequence.has_unreviewed_changes)
+
+    def test_a_session_outline_is_refused_on_a_validated_sequence(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        session = self.make_session(sequence, order=1)
+
+        with self.assertRaises(ToolError):
+            mcp_server.import_session_detail(
+                self.designer, session.pk, SESSION_DETAIL_PLAN
+            )
+
+        self.assertFalse(session.phases.exists())
+
+    def test_a_session_outline_is_refused_on_someone_elses_session(self):
+        foreign = self.make_sequence(creator=self.other_designer)
+        session = self.make_session(foreign, order=1)
+
+        with self.assertRaises(ToolError):
+            mcp_server.import_session_detail(
+                self.designer, session.pk, SESSION_DETAIL_PLAN
+            )
+
+        self.assertFalse(session.phases.exists())
+
+    def test_the_server_exposes_the_import_tool_schemas(self):
+        server = mcp_server.build_server(self.designer)
+
+        async def parameters():
+            async with Client(server) as client:
+                result = await client.list_tools()
+                return {
+                    tool.name: tool.input_schema
+                    for tool in result.tools
+                    if tool.name
+                    in {
+                        "import_sequence_plan",
+                        "append_sessions",
+                        "import_session_detail",
+                    }
+                }
+
+        schemas = asyncio.run(parameters())
+
+        self.assertEqual(len(schemas), 3)
+        self.assertIn("plan", schemas["import_sequence_plan"]["properties"])
+
+
+class ImportGuideTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.login(self.designer)
+
+    def test_the_sequence_guide_still_creates_a_draft(self):
+        response = self.client.post(
+            reverse("construction_guide"),
+            {"chapter": self.chapter.pk, "sequence_json": json.dumps(SEQUENCE_PLAN)},
+        )
+
+        sequence = Sequence.objects.get(creator=self.designer)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("manage_sequence", args=[sequence.pk]))
+        self.assertEqual(sequence.status, "EN_COURS")
+        self.assertEqual(sequence.sessions.count(), 2)
+
+    def test_the_session_guide_still_appends_sessions(self):
+        sequence = self.make_sequence()
+
+        response = self.client.post(
+            reverse("session_construction_guide", args=[sequence.pk]),
+            {"sessions_json": json.dumps(SESSION_PLAN)},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("manage_sequence", args=[sequence.pk]))
+        self.assertEqual(
+            list(sequence.sessions.values_list("name", flat=True)), ["Séance ajoutée"]
+        )
+
+    def test_the_session_detail_guide_still_appends_phases(self):
+        sequence = self.make_sequence()
+        session = self.make_session(sequence, order=1)
+
+        response = self.client.post(
+            reverse("session_detail_construction_guide", args=[session.pk]),
+            {"session_detail_json": json.dumps(SESSION_DETAIL_PLAN)},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("manage_session", args=[session.pk]))
+        self.assertEqual(session.phases.count(), 2)

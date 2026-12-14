@@ -1,9 +1,6 @@
-import json
-from pathlib import Path
-
 from django import forms
-from jsonschema import Draft202012Validator
 
+from apps.authoring.importing import validate_plan
 from apps.pedagogy.models import (
     Activity,
     Chapter,
@@ -86,18 +83,7 @@ class SequenceImportForm(forms.Form):
 
     def clean_sequence_json(self):
         """Check the parsed JSON against the published sequence schema."""
-        data = self.cleaned_data["sequence_json"]
-        schema_path = Path(__file__).with_name("schemas") / "sequence.schema.json"
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
-
-        error = next(Draft202012Validator(schema).iter_errors(data), None)
-        if error is not None:
-            raise forms.ValidationError(
-                "Le JSON ne respecte pas le schéma à l’emplacement %(path)s. %(detail)s",
-                params={"path": error.json_path, "detail": error.message},
-            )
-
-        return data
+        return validate_plan("sequence", self.cleaned_data["sequence_json"])
 
 
 class SessionImportForm(forms.Form):
@@ -119,18 +105,7 @@ class SessionImportForm(forms.Form):
 
     def clean_sessions_json(self):
         """Check the parsed JSON against the session import schema."""
-        data = self.cleaned_data["sessions_json"]
-        schema_path = Path(__file__).with_name("schemas") / "session.schema.json"
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
-
-        error = next(Draft202012Validator(schema).iter_errors(data), None)
-        if error is not None:
-            raise forms.ValidationError(
-                "Le JSON ne respecte pas le schéma à l’emplacement %(path)s. %(detail)s",
-                params={"path": error.json_path, "detail": error.message},
-            )
-
-        return data
+        return validate_plan("sessions", self.cleaned_data["sessions_json"])
 
 
 class SessionDetailImportForm(forms.Form):
@@ -152,20 +127,7 @@ class SessionDetailImportForm(forms.Form):
 
     def clean_session_detail_json(self):
         """Check the parsed outline against the session detail schema."""
-        data = self.cleaned_data["session_detail_json"]
-        schema_path = (
-            Path(__file__).with_name("schemas") / "session-detail.schema.json"
-        )
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
-
-        error = next(Draft202012Validator(schema).iter_errors(data), None)
-        if error is not None:
-            raise forms.ValidationError(
-                "Le JSON ne respecte pas le schéma à l’emplacement %(path)s. %(detail)s",
-                params={"path": error.json_path, "detail": error.message},
-            )
-
-        return data
+        return validate_plan("session_detail", self.cleaned_data["session_detail_json"])
 
 
 class PlannedSessionForm(forms.ModelForm):

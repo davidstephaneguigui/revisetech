@@ -2,17 +2,17 @@ from pathlib import Path
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer
-from apps.pedagogy.models import Activity, Choice, Sequence, Session, SessionPhase
+from apps.pedagogy.models import Sequence, Session
 from apps.pedagogy.services import flag_activity_sequences_for_review
 
 from ..forms import ActivityForm, SessionDetailImportForm, SessionForm
+from ..importing import import_session_detail
 from ..prompts import prompt_text
 
 
@@ -49,72 +49,9 @@ def session_detail_construction_guide(request, session_id):
     )
 
     if request.method == "POST" and form.is_valid():
-        phases = form.cleaned_data["session_detail_json"]["phases"]
-
-        with transaction.atomic():
-            sequence = get_object_or_404(
-                editable_sequences.select_for_update(),
-                pk=session.sequence_id,
-            )
-            session = get_object_or_404(
-                Session.objects.select_for_update(),
-                pk=session_id,
-                sequence=sequence,
-            )
-            last_order = (
-                session.phases.order_by("-order")
-                .values_list("order", flat=True)
-                .first()
-            )
-
-            for order, phase in enumerate(phases, start=(last_order or 0) + 1):
-                activity = None
-                activity_data = phase.get("activity")
-
-                if activity_data:
-                    activity = Activity.objects.create(
-                        title=activity_data["title"].strip(),
-                        activity_type=activity_data["type"],
-                        content=activity_data.get("content", ""),
-                        creator=request.user,
-                    )
-                    activity.sessions.add(session)
-
-                    for question_order, question_data in enumerate(
-                        activity_data.get("questions", []), start=1
-                    ):
-                        question = activity.questions.create(
-                            text=question_data["text"],
-                            order=question_order,
-                            question_type=question_data.get(
-                                "question_type", "CHOICE"
-                            ),
-                            expected_answer=question_data.get("expected_answer", ""),
-                            keywords=question_data.get("keywords", ""),
-                        )
-                        Choice.objects.bulk_create(
-                            [
-                                Choice(
-                                    question=question,
-                                    text=choice["text"],
-                                    is_correct=choice["is_correct"],
-                                )
-                                for choice in question_data.get("choices", [])
-                            ]
-                        )
-
-                SessionPhase.objects.create(
-                    session=session,
-                    order=order,
-                    name=phase["name"].strip(),
-                    duration_minutes=phase.get("duration_minutes"),
-                    objective=phase.get("objective", ""),
-                    instructions=phase["instructions"],
-                    activity=activity,
-                )
-
-            sequence.has_unreviewed_changes = True
-            sequence.save(update_fields=["has_unreviewed_changes"])
+        import_session_detail(
+            request.user, session, form.cleaned_data["session_detail_json"]
+        )
 
         messages.success(request, "Le déroulé a été ajouté à la séance.")
         return redirect("manage_session", session_id=session.pk)

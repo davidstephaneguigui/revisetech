@@ -979,10 +979,11 @@ def api_submit_quiz(request, activity_id):
             )
 
         points = 0.0
+        feedbacks = []
         for question, answer in graded:
             if question.question_type == "WRITTEN":
                 try:
-                    fraction, _ = score_written_answer(question, answer)
+                    fraction, feedback = score_written_answer(question, answer)
                 except WrittenAnswerError:
                     return JsonResponse(
                         {
@@ -991,6 +992,9 @@ def api_submit_quiz(request, activity_id):
                         },
                         status=503,
                     )
+                feedback = feedback.strip()
+                if feedback:
+                    feedbacks.append({"question_id": question.id, "feedback": feedback})
                 points += fraction
             elif answer.is_correct:
                 points += 1
@@ -1029,7 +1033,14 @@ def api_submit_quiz(request, activity_id):
                 else:
                     Badge.objects.filter(student=request.user, sequence=sequence).delete()
 
-        return JsonResponse({'status': 'success', 'score': score, 'max_score': max_score})
+        return JsonResponse(
+            {
+                'status': 'success',
+                'score': score,
+                'max_score': max_score,
+                'feedback': feedbacks,
+            }
+        )
         
     except Exception:
         return JsonResponse({'status': 'error', 'message': 'Une erreur est survenue lors de la soumission du quiz.'}, status=400)

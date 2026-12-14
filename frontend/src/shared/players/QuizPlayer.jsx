@@ -12,7 +12,7 @@ export default function QuizPlayer({
   const [answers, setAnswers] = useState({});
   const [isFinished, setIsFinished] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [result, setResult] = useState({ score: 0, max_score: 0 });
+  const [result, setResult] = useState({ score: 0, max_score: 0, feedback: [] });
 
   useEffect(() => {
     if (propsQuestions) {
@@ -79,7 +79,7 @@ export default function QuizPlayer({
       const data = await response.json();
       
       if (data.status === 'success') {
-        setResult({ score: data.score, max_score: data.max_score });
+        setResult({ score: data.score, max_score: data.max_score, feedback: data.feedback || [] });
         setIsFinished(true);
       } else {
         alert(data.message || "Une erreur est survenue lors de l'envoi du quiz.");
@@ -105,6 +105,24 @@ export default function QuizPlayer({
           {result.score} / {result.max_score}
         </div>
         <p className="text-muted mb-4">Ton score a bien été enregistré.</p>
+
+        {result.feedback?.length > 0 && (
+          <div className="text-start mb-4">
+            <h3 className="h6 fw-bold text-muted text-uppercase mb-2">Commentaires</h3>
+            <ul className="list-unstyled d-flex flex-column gap-2 mb-0">
+              {result.feedback.map((item) => {
+                const question = questions.find((candidate) => candidate.id === item.question_id);
+                if (!question) return null;
+                return (
+                  <li key={item.question_id} className="border rounded-3 px-3 py-2 bg-light">
+                    <div className="small fw-semibold mb-1">{question.text}</div>
+                    <div className="small text-muted">{item.feedback}</div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
         
         <div className="d-flex justify-content-center gap-3">
            <button 

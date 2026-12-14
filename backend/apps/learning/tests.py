@@ -48,8 +48,14 @@ class QuizScoringTests(QuizApiMixin, RevisetechTestCase):
     def test_all_correct_answers_give_the_full_score(self):
         response = self.submit(self.quiz, self.answers(self.quiz))
         self.assertEqual(
-            response.json(), {"status": "success", "score": 4, "max_score": 4}
+            response.json(),
+            {"status": "success", "score": 4, "max_score": 4, "feedback": []},
         )
+
+    def test_a_choice_quiz_returns_no_feedback(self):
+        response = self.submit(self.quiz, self.answers(self.quiz))
+
+        self.assertEqual(response.json()["feedback"], [])
 
     def test_score_counts_only_correct_answers(self):
         response = self.submit(self.quiz, self.answers(self.quiz, correct=1))
@@ -263,6 +269,31 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
 
         self.assertEqual(response.json()["score"], 1)
         self.assertEqual(response.json()["max_score"], 1)
+
+    def test_the_model_feedback_is_returned_with_the_score(self):
+        with patch(
+            "apps.learning.views.views.score_written_answer",
+            return_value=(0.75, "Bien, à préciser."),
+        ):
+            response = self.submit(
+                self.exercise, {str(self.question.id): "la sortie vaut 1"}
+            )
+
+        self.assertEqual(
+            response.json()["feedback"],
+            [{"question_id": self.question.id, "feedback": "Bien, à préciser."}],
+        )
+
+    def test_an_empty_feedback_is_left_out(self):
+        with patch(
+            "apps.learning.views.views.score_written_answer",
+            return_value=(1.0, "   "),
+        ):
+            response = self.submit(
+                self.exercise, {str(self.question.id): "la sortie vaut 1"}
+            )
+
+        self.assertEqual(response.json()["feedback"], [])
 
     def test_without_a_corrector_the_exercise_is_not_recorded(self):
         with patch(

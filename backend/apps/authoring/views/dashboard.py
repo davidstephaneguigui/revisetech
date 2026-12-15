@@ -173,7 +173,6 @@ def designer_validated(request):
 
     breadcrumbs = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
-        {"label": "Atelier de conception", "url": reverse("designer_dashboard")},
         {"label": "Séquences validées", "url": None},
     ]
     return render(

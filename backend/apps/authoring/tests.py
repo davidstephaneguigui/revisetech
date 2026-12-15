@@ -466,7 +466,7 @@ class DesignerValidatedTests(RevisetechTestCase):
         self.assertNotContains(response, "Brouillon")
         self.assertContains(response, self.chapter.name)
 
-    def test_each_card_shows_the_author_in_a_pill(self):
+    def test_only_other_designers_cards_show_the_author_in_a_pill(self):
         self.designer.first_name = "Ada"
         self.designer.save()
         self.other_designer.first_name = "Bob"
@@ -481,12 +481,22 @@ class DesignerValidatedTests(RevisetechTestCase):
 
         response = self.client.get(reverse("designer_validated"))
 
-        self.assertContains(response, "Ada")
+        self.assertNotContains(response, "Ada")
         self.assertContains(response, "Bob")
         self.assertContains(
             response,
             '<span class="badge rounded-pill bg-light text-body border">',
-            count=2,
+            count=1,
+        )
+
+    def test_the_breadcrumbs_go_straight_from_home_to_validated_sequences(self):
+        self.login(self.designer)
+
+        response = self.client.get(reverse("designer_validated"))
+
+        self.assertEqual(
+            [crumb["label"] for crumb in response.context["breadcrumbs"]],
+            ["Accueil", "Séquences validées"],
         )
 
     def test_validated_page_is_closed_to_teachers(self):

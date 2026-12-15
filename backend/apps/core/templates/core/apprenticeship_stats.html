@@ -7,53 +7,61 @@
     <h3 class="mb-4 fw-bold text-muted">Suivi des apprentissages</h3>
 
     <!-- Cartes de chiffres clés -->
-    <div class="row g-4 mb-5">
+    <div class="row g-3 mb-4">
 
         <!-- Séquences publiées -->
         <div class="col-12 col-md-6 col-lg-3">
-            <div class="card shadow-sm border-0 text-center py-4" style="border-radius: 16px;">
-                <div class="fs-1 mb-2">{% icon "rocket" %}</div>
-                <h5 class="fw-bold text-dark">Séquences</h5>
-                <h2 class="display-5 fw-bold text-published mb-0">{{ total_sequences }}</h2>
-                <p class="text-muted small mb-0">Actuellement en ligne</p>
+            <div class="card shadow-sm border-0 h-100 px-3 py-2" style="border-radius: 16px;">
+                <div class="d-flex align-items-center justify-content-center gap-2">
+                    <span class="fs-4">{% icon "rocket" %}</span>
+                    <h5 class="h6 fw-bold text-dark mb-0">Séquences</h5>
+                    <h2 class="h4 fw-bold text-published mb-0">{{ total_sequences }}</h2>
+                </div>
+                <p class="text-muted small mb-0 text-center">Actuellement en ligne</p>
             </div>
         </div>
 
         <!-- Élèves Actifs -->
         <div class="col-12 col-md-6 col-lg-3">
-            <div class="card shadow-sm border-0 text-center py-4" style="border-radius: 16px;">
-                <div class="fs-1 mb-2">{% icon "student" %}</div>
-                <h5 class="fw-bold text-dark">Élèves actifs</h5>
-                <h2 class="display-5 fw-bold text-primary mb-0">{{ active_students }}</h2>
-                <p class="text-muted small mb-0">Ont réalisé au moins un quiz</p>
+            <div class="card shadow-sm border-0 h-100 px-3 py-2" style="border-radius: 16px;">
+                <div class="d-flex align-items-center justify-content-center gap-2">
+                    <span class="fs-4">{% icon "student" %}</span>
+                    <h5 class="h6 fw-bold text-dark mb-0">Élèves actifs</h5>
+                    <h2 class="h4 fw-bold text-primary mb-0">{{ active_students }}</h2>
+                </div>
+                <p class="text-muted small mb-0 text-center">Ont réalisé au moins un quiz</p>
             </div>
         </div>
 
         <!-- Quiz réalisés -->
         <div class="col-12 col-md-6 col-lg-3">
-            <div class="card shadow-sm border-0 text-center py-4" style="border-radius: 16px;">
-                <div class="fs-1 mb-2">{% icon "note" %}</div>
-                <h5 class="fw-bold text-dark">Quiz réalisés</h5>
-                <h2 class="display-5 fw-bold text-info mb-0">{{ total_results }}</h2>
-                <p class="text-muted small mb-0">Total des soumissions</p>
+            <div class="card shadow-sm border-0 h-100 px-3 py-2" style="border-radius: 16px;">
+                <div class="d-flex align-items-center justify-content-center gap-2">
+                    <span class="fs-4">{% icon "note" %}</span>
+                    <h5 class="h6 fw-bold text-dark mb-0">Quiz réalisés</h5>
+                    <h2 class="h4 fw-bold text-info mb-0">{{ total_results }}</h2>
+                </div>
+                <p class="text-muted small mb-0 text-center">Total des soumissions</p>
             </div>
         </div>
 
         <!-- Moyenne Globale -->
         <div class="col-12 col-md-6 col-lg-3">
-            <div class="card shadow-sm border-0 text-center py-4" style="border-radius: 16px;">
-                <div class="fs-1 mb-2">{% icon "chart" %}</div>
-                <h5 class="fw-bold text-dark">Moyenne globale</h5>
-                {% if global_average >= 4 %}
-                    <h2 class="display-5 fw-bold text-success mb-0">{{ global_average|floatformat:"-1" }}/5</h2>
-                {% elif global_average >= 2.5 %}
-                    <h2 class="display-5 fw-bold text-warning mb-0">{{ global_average|floatformat:"-1" }}/5</h2>
-                {% elif global_average > 0 %}
-                    <h2 class="display-5 fw-bold text-danger mb-0">{{ global_average|floatformat:"-1" }}/5</h2>
-                {% else %}
-                    <h2 class="display-5 fw-bold text-secondary mb-0">-</h2>
-                {% endif %}
-                <p class="text-muted small mb-0">Sur l'ensemble des quiz</p>
+            <div class="card shadow-sm border-0 h-100 px-3 py-2" style="border-radius: 16px;">
+                <div class="d-flex align-items-center justify-content-center gap-2">
+                    <span class="fs-4">{% icon "chart" %}</span>
+                    <h5 class="h6 fw-bold text-dark mb-0">Moyenne globale</h5>
+                    {% if global_average >= 4 %}
+                        <h2 class="h4 fw-bold text-success mb-0">{{ global_average|floatformat:"-1" }}/5</h2>
+                    {% elif global_average >= 2.5 %}
+                        <h2 class="h4 fw-bold text-warning mb-0">{{ global_average|floatformat:"-1" }}/5</h2>
+                    {% elif global_average > 0 %}
+                        <h2 class="h4 fw-bold text-danger mb-0">{{ global_average|floatformat:"-1" }}/5</h2>
+                    {% else %}
+                        <h2 class="h4 fw-bold text-secondary mb-0">-</h2>
+                    {% endif %}
+                </div>
+                <p class="text-muted small mb-0 text-center">Sur l'ensemble des quiz</p>
             </div>
         </div>
 

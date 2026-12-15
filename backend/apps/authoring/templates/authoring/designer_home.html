@@ -93,29 +93,47 @@
                                                     </span>
                                                 </div>
                                                 <p class="small text-muted mb-2">
-                                                    {% if seq.creator %}
-                                                        {{ seq.creator.get_full_name|default:seq.creator.username }}
-                                                    {% else %}
-                                                        —
-                                                    {% endif %}
+                                                    {{ group.chapter.matiere.name }} —
+                                                    {{ group.chapter.name }}
                                                 </p>
-                                                <ul class="list-unstyled small mb-0 mt-auto">
-                                                    {% for session in seq.sessions.all %}
-                                                        <li class="d-flex gap-1">
-                                                            <span class="text-muted">{{ session.order }}.</span>
-                                                            {% if section.key == "mine" and not is_regulator %}
-                                                                <a
-                                                                    class="text-decoration-none"
-                                                                    href="{% url 'manage_session' session.pk %}"
-                                                                >{{ session.name }}</a>
-                                                            {% else %}
-                                                                <span>{{ session.name }}</span>
-                                                            {% endif %}
-                                                        </li>
-                                                    {% empty %}
-                                                        <li class="text-muted">Aucune séance.</li>
-                                                    {% endfor %}
-                                                </ul>
+                                                {% if is_regulator %}
+                                                    <p class="small text-muted mb-2">
+                                                        {% if seq.creator %}
+                                                            Par {{ seq.creator.get_full_name|default:seq.creator.username }}
+                                                        {% else %}
+                                                            —
+                                                        {% endif %}
+                                                    </p>
+                                                {% endif %}
+
+                                                {% if seq.work_progress.session_count %}
+                                                    <p class="small mb-2">
+                                                        <span class="fw-semibold" style="color: {{ seq.work_progress.color }};">
+                                                            {{ seq.work_progress.filled_count }}/{{ seq.work_progress.session_count }}
+                                                        </span>
+                                                        séance{{ seq.work_progress.filled_count|pluralize }} prête{{ seq.work_progress.filled_count|pluralize }}
+                                                        <span class="text-muted">({{ seq.work_progress.percent }} %)</span>
+                                                        {% if seq.work_progress.ready %}
+                                                            <span class="badge bg-success rounded-pill ms-1">Terminé</span>
+                                                        {% endif %}
+                                                    </p>
+                                                    <div class="progress mb-2" style="height: 6px;" role="progressbar"
+                                                         aria-label="Avancement du travail"
+                                                         aria-valuenow="{{ seq.work_progress.percent }}"
+                                                         aria-valuemin="0" aria-valuemax="100">
+                                                        <div class="progress-bar"
+                                                             style="width: {{ seq.work_progress.percent }}%; background-color: {{ seq.work_progress.color }};"></div>
+                                                    </div>
+                                                    <p class="small text-muted mb-0 mt-2">
+                                                        {% if seq.work_progress.current_session %}
+                                                            En cours : {{ seq.work_progress.current_session.name }}
+                                                        {% else %}
+                                                            Toutes les séances sont prêtes.
+                                                        {% endif %}
+                                                    </p>
+                                                {% else %}
+                                                    <p class="small text-muted mb-0">Aucune séance</p>
+                                                {% endif %}
                                             </div>
                                         </article>
                                     </div>

@@ -506,6 +506,33 @@ class DesignerAtelierTests(RevisetechTestCase):
         self.assertContains(response, "Ma séquence")
         self.assertContains(response, "Séance dans la carte")
 
+    def test_the_atelier_shows_the_work_progress_of_a_sequence(self):
+        sequence = self.make_sequence(name="Séquence en cours")
+        ready = self.make_session(sequence, order=1, name="Séance prête")
+        self.make_quiz(ready, title="Quiz de la séance")
+        self.make_session(sequence, order=2, name="Séance à remplir")
+        self.login(self.designer)
+
+        response = self.client.get(reverse("designer_dashboard"))
+
+        self.assertContains(response, "1/2")
+        self.assertContains(response, "50 %")
+        self.assertContains(response, "En cours : Séance à remplir")
+        self.assertContains(response, "progress-bar")
+
+    def test_a_sequence_with_every_session_filled_is_terminée(self):
+        sequence = self.make_sequence(name="Séquence prête")
+        ready = self.make_session(sequence, order=1, name="Séance prête")
+        self.make_quiz(ready, title="Quiz de la séance")
+        self.login(self.designer)
+
+        response = self.client.get(reverse("designer_dashboard"))
+
+        self.assertContains(response, "1/1")
+        self.assertContains(response, "100 %")
+        self.assertContains(response, "Terminé")
+        self.assertContains(response, "Toutes les séances sont prêtes.")
+
     def test_the_atelier_shows_chapter_tabs_with_the_total_counter(self):
         self.make_sequence(name="Séquence alpha")
         other_chapter = self.subject.chapters.create(name="Chapitre 2")

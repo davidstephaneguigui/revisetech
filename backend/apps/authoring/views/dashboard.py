@@ -11,6 +11,32 @@ from ..models import ActivityProposal
 from ..prompts import PROMPTS
 
 
+def _work_progress(sequence):
+    """Count the sessions that already hold at least one activity."""
+    sessions = list(sequence.sessions.all())
+    total = len(sessions)
+    filled = 0
+    current_session = None
+    for session in sessions:
+        if list(session.activities.all()):
+            filled += 1
+        elif current_session is None:
+            current_session = session
+    if total and filled == total:
+        color = '#198754'
+    elif filled and filled * 3 >= total:
+        color = '#fd7e14'
+    else:
+        color = '#dc3545'
+    return {
+        'session_count': total,
+        'filled_count': filled,
+        'percent': round(100 * filled / total) if total else 0,
+        'color': color,
+        'current_session': current_session,
+        'ready': bool(total) and filled == total,
+    }
+
 @login_required
 @is_designer
 def designer_dashboard(request):
@@ -32,12 +58,12 @@ def designer_dashboard(request):
         form = SequenceForm()
         form.fields['chapter'].queryset = Chapter.objects.all()
 
-    chapters = Chapter.objects.order_by("name")
+    chapters = Chapter.objects.select_related("matiere").order_by("name")
     is_regulator = "Régulateur" in get_user_roles(request.user)
 
     sequences = (
         Sequence.objects.select_related("creator")
-        .prefetch_related("sessions")
+        .prefetch_related("sessions__activities")
         .order_by("name", "pk")
     )
 
@@ -84,6 +110,8 @@ def designer_dashboard(request):
                 ]
 
             if visible_sequences:
+                for sequence in visible_sequences:
+                    sequence.work_progress = _work_progress(sequence)
                 section["chapters"].append({
                     "chapter": chapter,
                     "sequences": visible_sequences,

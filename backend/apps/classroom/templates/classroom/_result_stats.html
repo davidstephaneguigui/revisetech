@@ -1,49 +1,61 @@
 <div class="row row-cols-2 row-cols-lg-4 g-3">
     <div class="col">
-        <div class="card h-100 border-0 shadow-sm rounded-4 text-center py-3">
-            <div class="fs-4 mb-1" aria-hidden="true">{% icon "target" %}</div>
-            <p class="text-muted small mb-1">Moyenne</p>
-            {% if stats.average is not None %}
-                <p class="fs-3 fw-bold mb-0" style="color: {{ stats.color }};">
-                    {{ stats.average }}<span class="fs-6 text-muted">/20</span>
-                </p>
-            {% else %}
-                <p class="fs-3 fw-bold mb-0 text-secondary">—</p>
-            {% endif %}
+        <div class="card h-100 border-0 shadow-sm rounded-4 px-3 py-2">
+            <div class="d-flex align-items-center justify-content-center gap-2">
+                <span class="fs-4" aria-hidden="true">{% icon "target" %}</span>
+                <span class="small fw-bold text-dark">Moyenne</span>
+                {% if stats.average is not None %}
+                    <span class="fs-5 fw-bold" style="color: {{ stats.color }};">
+                        {{ stats.average }}<span class="fs-6 text-muted">/20</span>
+                    </span>
+                {% else %}
+                    <span class="fs-5 fw-bold text-secondary">—</span>
+                {% endif %}
+            </div>
         </div>
     </div>
 
     <div class="col">
-        <div class="card h-100 border-0 shadow-sm rounded-4 text-center py-3">
-            <div class="fs-4 mb-1" aria-hidden="true">{% icon "check" %}</div>
-            <p class="text-muted small mb-1">Élèves actifs</p>
-            <p class="fs-3 fw-bold text-primary mb-0">{{ stats.active_students }}</p>
-            <p class="text-muted small mb-0">sur {{ stats.students_count }}</p>
+        <div class="card h-100 border-0 shadow-sm rounded-4 px-3 py-2">
+            <div class="d-flex align-items-center justify-content-center gap-2">
+                <span class="fs-4" aria-hidden="true">{% icon "check" %}</span>
+                <span class="small fw-bold text-dark">Élèves actifs</span>
+                <span class="fs-5 fw-bold text-primary">{{ stats.active_students }}</span>
+            </div>
+            <p class="text-muted small mb-0 text-center">sur {{ stats.students_count }}</p>
         </div>
     </div>
 
     <div class="col">
-        <div class="card h-100 border-0 shadow-sm rounded-4 text-center py-3">
-            <div class="fs-4 mb-1" aria-hidden="true">{% icon "note" %}</div>
-            <p class="text-muted small mb-1">Activités par élève</p>
+        <div class="card h-100 border-0 shadow-sm rounded-4 px-3 py-2">
+            <div class="d-flex align-items-center justify-content-center gap-2">
+                <span class="fs-4" aria-hidden="true">{% icon "note" %}</span>
+                <span class="small fw-bold text-dark">Activités par élève</span>
+                {% if stats.activities_per_student is not None %}
+                    <span class="fs-5 fw-bold text-primary">{{ stats.activities_per_student }}</span>
+                {% else %}
+                    <span class="fs-5 fw-bold text-secondary">—</span>
+                {% endif %}
+            </div>
             {% if stats.activities_per_student is not None %}
-                <p class="fs-3 fw-bold text-primary mb-0">{{ stats.activities_per_student }}</p>
-                <p class="text-muted small mb-0">{{ stats.activities_done }} activité{{ stats.activities_done|pluralize }} faite{{ stats.activities_done|pluralize }}</p>
-            {% else %}
-                <p class="fs-3 fw-bold mb-0 text-secondary">—</p>
+                <p class="text-muted small mb-0 text-center">{{ stats.activities_done }} activité{{ stats.activities_done|pluralize }} faite{{ stats.activities_done|pluralize }}</p>
             {% endif %}
         </div>
     </div>
 
     <div class="col">
-        <div class="card h-100 border-0 shadow-sm rounded-4 text-center py-3">
-            <div class="fs-4 mb-1" aria-hidden="true">⏱</div>
-            <p class="text-muted small mb-1">Temps par activité</p>
-            {% if stats.average_duration is not None %}
-                <p class="fs-3 fw-bold text-primary mb-0">{{ stats.average_duration }} min</p>
-            {% else %}
-                <p class="fs-3 fw-bold mb-0 text-secondary">—</p>
-                <p class="text-muted small mb-0">À venir</p>
+        <div class="card h-100 border-0 shadow-sm rounded-4 px-3 py-2">
+            <div class="d-flex align-items-center justify-content-center gap-2">
+                <span class="fs-4" aria-hidden="true">⏱</span>
+                <span class="small fw-bold text-dark">Temps par activité</span>
+                {% if stats.average_duration is not None %}
+                    <span class="fs-5 fw-bold text-primary">{{ stats.average_duration }} min</span>
+                {% else %}
+                    <span class="fs-5 fw-bold text-secondary">—</span>
+                {% endif %}
+            </div>
+            {% if stats.average_duration is None %}
+                <p class="text-muted small mb-0 text-center">À venir</p>
             {% endif %}
         </div>
     </div>

@@ -89,6 +89,12 @@ def designer_dashboard(request):
                     "sequences": visible_sequences,
                 })
 
+    for section in sequence_sections:
+        section["total_sequences"] = sum(
+            len(group["sequences"]) for group in section["chapters"]
+        )
+
+
     breadcrumbs = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
         {"label": "Atelier de conception", "url": None},

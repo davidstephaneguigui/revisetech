@@ -35,74 +35,98 @@
                 <h2 class="h5 mb-3">{{ section.title }}</h2>
             {% endif %}
 
-            {% for group in section.chapters %}
-                <div class="mb-4">
-                    <h3 class="h6 text-muted mb-2">
-                        {{ group.chapter.name }}
-                        <span class="badge rounded-pill bg-light text-body border ms-2">
-                            {{ group.sequences|length }}
-                            séquence{{ group.sequences|length|pluralize:"s" }}
-                        </span>
-                    </h3>
-
-                    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
-                        {% for seq in group.sequences %}
-                            <div class="col">
-                                <article class="card h-100 border-0 shadow-sm rounded-4">
-                                    <div class="card-body d-flex flex-column">
-                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                            <h4 class="h6 mb-0">
-                                                {% if is_regulator %}
-                                                    <a
-                                                        class="text-body text-decoration-none"
-                                                        href="{% url 'regulator_sequence_exam' seq.pk %}?type=content"
-                                                    >{{ seq.name }}</a>
-                                                {% elif section.key == "mine" %}
-                                                    <a
-                                                        class="text-body text-decoration-none"
-                                                        href="{% url 'manage_sequence' seq.pk %}{% if open_status %}?from_status={{ open_status|urlencode }}{% endif %}"
-                                                    >{{ seq.name }}</a>
-                                                {% else %}
-                                                    {{ seq.name }}
-                                                {% endif %}
-                                            </h4>
-                                            <span class="badge {% if seq.status == 'EN_COURS' %}bg-secondary{% elif seq.status == 'SOUMISE' %}bg-intention{% elif seq.status == 'VALIDEE' %}bg-validated{% else %}bg-dark{% endif %}">
-                                                {{ seq.get_status_display }}
-                                            </span>
-                                        </div>
-                                        <p class="small text-muted mb-2">
-                                            {% if seq.creator %}
-                                                {{ seq.creator.get_full_name|default:seq.creator.username }}
-                                            {% else %}
-                                                —
-                                            {% endif %}
-                                        </p>
-                                        <ul class="list-unstyled small mb-0 mt-auto">
-                                            {% for session in seq.sessions.all %}
-                                                <li class="d-flex gap-1">
-                                                    <span class="text-muted">{{ session.order }}.</span>
-                                                    {% if section.key == "mine" and not is_regulator %}
-                                                        <a
-                                                            class="text-decoration-none"
-                                                            href="{% url 'manage_session' session.pk %}"
-                                                        >{{ session.name }}</a>
-                                                    {% else %}
-                                                        <span>{{ session.name }}</span>
-                                                    {% endif %}
-                                                </li>
-                                            {% empty %}
-                                                <li class="text-muted">Aucune séance.</li>
-                                            {% endfor %}
-                                        </ul>
-                                    </div>
-                                </article>
-                            </div>
+            {% if section.chapters %}
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <ul class="nav nav-pills flex-wrap gap-2 mb-0" role="tablist" style="font-size: 0.8rem;">
+                        {% for group in section.chapters %}
+                            <li class="nav-item" role="presentation">
+                                <button
+                                    class="nav-link {% if forloop.first %}active{% endif %}"
+                                    type="button"
+                                    role="tab"
+                                    data-bs-toggle="pill"
+                                    data-bs-target="#chapitre-{{ section.key }}-{{ group.chapter.pk }}"
+                                    aria-controls="chapitre-{{ section.key }}-{{ group.chapter.pk }}"
+                                    aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"
+                                >
+                                    {{ group.chapter.name }}
+                                </button>
+                            </li>
                         {% endfor %}
-                    </div>
+                    </ul>
+                    <span class="badge rounded-pill bg-light text-body border ms-auto">
+                        {{ section.total_sequences }}
+                        séquence{{ section.total_sequences|pluralize:"s" }}
+                    </span>
                 </div>
-            {% empty %}
+
+                <div class="tab-content">
+                    {% for group in section.chapters %}
+                        <div
+                            class="tab-pane fade {% if forloop.first %}show active{% endif %}"
+                            id="chapitre-{{ section.key }}-{{ group.chapter.pk }}"
+                            role="tabpanel"
+                        >
+                            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+                                {% for seq in group.sequences %}
+                                    <div class="col">
+                                        <article class="card h-100 border-0 shadow-sm rounded-4">
+                                            <div class="card-body d-flex flex-column">
+                                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                                    <h4 class="h6 mb-0">
+                                                        {% if is_regulator %}
+                                                            <a
+                                                                class="text-body text-decoration-none"
+                                                                href="{% url 'regulator_sequence_exam' seq.pk %}?type=content"
+                                                            >{{ seq.name }}</a>
+                                                        {% elif section.key == "mine" %}
+                                                            <a
+                                                                class="text-body text-decoration-none"
+                                                                href="{% url 'manage_sequence' seq.pk %}{% if open_status %}?from_status={{ open_status|urlencode }}{% endif %}"
+                                                            >{{ seq.name }}</a>
+                                                        {% else %}
+                                                            {{ seq.name }}
+                                                        {% endif %}
+                                                    </h4>
+                                                    <span class="badge {% if seq.status == 'EN_COURS' %}bg-secondary{% elif seq.status == 'SOUMISE' %}bg-intention{% elif seq.status == 'VALIDEE' %}bg-validated{% else %}bg-dark{% endif %}">
+                                                        {{ seq.get_status_display }}
+                                                    </span>
+                                                </div>
+                                                <p class="small text-muted mb-2">
+                                                    {% if seq.creator %}
+                                                        {{ seq.creator.get_full_name|default:seq.creator.username }}
+                                                    {% else %}
+                                                        —
+                                                    {% endif %}
+                                                </p>
+                                                <ul class="list-unstyled small mb-0 mt-auto">
+                                                    {% for session in seq.sessions.all %}
+                                                        <li class="d-flex gap-1">
+                                                            <span class="text-muted">{{ session.order }}.</span>
+                                                            {% if section.key == "mine" and not is_regulator %}
+                                                                <a
+                                                                    class="text-decoration-none"
+                                                                    href="{% url 'manage_session' session.pk %}"
+                                                                >{{ session.name }}</a>
+                                                            {% else %}
+                                                                <span>{{ session.name }}</span>
+                                                            {% endif %}
+                                                        </li>
+                                                    {% empty %}
+                                                        <li class="text-muted">Aucune séance.</li>
+                                                    {% endfor %}
+                                                </ul>
+                                            </div>
+                                        </article>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
                 <p class="text-muted mb-0">Aucune séquence à afficher.</p>
-            {% endfor %}
+            {% endif %}
         </section>
     {% endfor %}
 

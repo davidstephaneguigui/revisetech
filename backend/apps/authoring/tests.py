@@ -506,6 +506,19 @@ class DesignerAtelierTests(RevisetechTestCase):
         self.assertContains(response, "Ma séquence")
         self.assertContains(response, "Séance dans la carte")
 
+    def test_the_atelier_shows_chapter_tabs_with_the_total_counter(self):
+        self.make_sequence(name="Séquence alpha")
+        other_chapter = self.subject.chapters.create(name="Chapitre 2")
+        self.make_sequence(name="Séquence beta", chapter=other_chapter)
+        self.login(self.designer)
+
+        response = self.client.get(reverse("designer_dashboard"))
+
+        self.assertContains(response, 'data-bs-toggle="pill"', count=2)
+        self.assertContains(response, "Chapitre 1")
+        self.assertContains(response, "Chapitre 2")
+        self.assertContains(response, "tab-content")
+
     def test_the_atelier_hides_other_designers_sequences_and_section_titles(self):
         self.make_sequence(name="Ma séquence")
         self.make_sequence(name="Séquence voisine", creator=self.other_designer)

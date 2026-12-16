@@ -169,7 +169,9 @@
                                                     <th scope="col">Titre de la séance</th>
                                                     <th scope="col">Objectif</th>
                                                     <th scope="col">Type</th>
-                                                    <th scope="col" class="text-center text-nowrap" style="width: 1%;">Modifier</th>
+                                                    {% if sequence.status == 'EN_COURS' %}
+                                                        <th scope="col" class="text-center text-nowrap" style="width: 1%;">Modifier</th>
+                                                    {% endif %}
                                                     <th scope="col" class="text-center text-nowrap" style="width: 1%;">Activités</th>
                                                     {% if sequence.status == 'EN_COURS' %}
                                                         <th scope="col">Supprimer</th>
@@ -209,11 +211,13 @@
                                                         <td>{{ session.objective|default:"—"|linebreaksbr }}</td>
                                                         <td>{{ session.get_session_type_display }}</td>
 
-                                                        <td class="text-center text-nowrap">
-                                                            <a href="{% url 'edit_session' session.pk %}" class="btn btn-sm btn-outline-secondary px-2" aria-label="Modifier {{ session.name }}" title="Modifier la séance">
-                                                                <i class="bi bi-pencil" aria-hidden="true"></i>
-                                                            </a>
-                                                        </td>
+                                                        {% if sequence.status == 'EN_COURS' %}
+                                                            <td class="text-center text-nowrap">
+                                                                <a href="{% url 'edit_session' session.pk %}" class="btn btn-sm btn-outline-secondary px-2" aria-label="Modifier {{ session.name }}" title="Modifier la séance">
+                                                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                                                </a>
+                                                            </td>
+                                                        {% endif %}
 
                                                         <td class="text-center text-nowrap">
                                                             <a href="{% url 'manage_session' session.pk %}" class="btn btn-sm btn-outline-primary">
@@ -288,37 +292,38 @@
     </div>
 
     <!-- Modal to add a new session -->
-    <div class="modal fade" id="addSessionModal" tabindex="-1" aria-labelledby="addSessionModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 16px;">
-                <div class="modal-header border-0">
-                    <h5 class="modal-title fw-bold" id="addSessionModalLabel">Nouvelle séance</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    {% if sequence.status == 'EN_COURS' %}
+        <div class="modal fade" id="addSessionModal" tabindex="-1" aria-labelledby="addSessionModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content" style="border-radius: 16px;">
+                    <div class="modal-header border-0">
+                        <h5 class="modal-title fw-bold" id="addSessionModalLabel">Nouvelle séance</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="modal-body">
+                            {% if sequence.status == 'EN_COURS' %}
+                                <div class="alert alert-light border">
+                                    Pour ajouter plusieurs séances d'un coup, passez par le
+                                    <a href="{% url 'session_construction_guide' sequence.id %}">schéma et le prompt</a>.
+                                </div>
+                            {% endif %}
+                            {% for field in session_form %}
+                                <div class="mb-3">
+                                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                                    {{ field }}
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <div class="modal-footer border-0">
+                            <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Annuler</button>
+                            <button type="submit" name="add_session" class="btn btn-primary rounded-pill px-4">Ajouter</button>
+                        </div>
+                    </form>
                 </div>
-                <form method="post">
-                    {% csrf_token %}
-                    <div class="modal-body">
-                        {% if sequence.status == 'EN_COURS' %}
-                            <div class="alert alert-light border">
-                                Pour ajouter plusieurs séances d'un coup, passez par le
-                                <a href="{% url 'session_construction_guide' sequence.id %}">schéma et le prompt</a>.
-                            </div>
-                        {% endif %}
-                        {% for field in session_form %}
-                            <div class="mb-3">
-                                <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
-                                {{ field }}
-                            </div>
-                        {% endfor %}
-                    </div>
-                    <div class="modal-footer border-0">
-                        <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Annuler</button>
-                        <button type="submit" name="add_session" class="btn btn-primary rounded-pill px-4">Ajouter</button>
-                    </div>
-                </form>
             </div>
         </div>
-    </div>
-
+    {% endif %}
     <script src="{% static 'js/authoring/sequence_formset.js' %}"></script>
 {% endblock %}

@@ -9,7 +9,10 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer
 from apps.pedagogy.models import Sequence, Session
-from apps.pedagogy.services import flag_activity_sequences_for_review
+from apps.pedagogy.services import (
+    flag_activity_sequences_for_review,
+    is_sequence_read_only,
+)
 
 from ..forms import ActivityForm, SessionDetailImportForm, SessionForm
 from ..importing import import_session_detail
@@ -93,6 +96,20 @@ def manage_session(request, session_id, sequence_id=None):
         )
 
     activities = session.activities.all()
+
+    read_only = is_sequence_read_only(session.sequence)
+
+    if request.method == "POST" and read_only:
+        messages.error(
+            request,
+            "Cette séance appartient à une séquence validée ou archivée : "
+            "elle est en lecture seule.",
+        )
+        return redirect(
+            "manage_session",
+            sequence_id=session.sequence_id,
+            session_id=session.pk,
+        )
     
     if request.method == 'POST':
         form = ActivityForm(request.POST, request.FILES)
@@ -132,6 +149,7 @@ def manage_session(request, session_id, sequence_id=None):
         'session': session,
         'activities': activities,
         'form': form,
+        'read_only' : read_only,
         'breadcrumbs' : breadcrumbs,
     }
     

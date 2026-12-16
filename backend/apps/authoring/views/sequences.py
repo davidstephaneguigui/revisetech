@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer
 from apps.pedagogy.models import Chapter, PlannedSession, Sequence
-from apps.pedagogy.services import fork_sequence
+from apps.pedagogy.services import fork_sequence, is_sequence_read_only
 from apps.regulation import workflow
 
 from ..forms import (
@@ -170,6 +170,13 @@ def manage_sequence(request, sequence_id):
     """
     sequence = get_object_or_404(Sequence, id=sequence_id, creator=request.user)
     sessions = sequence.sessions.all()
+
+    if request.method == "POST" and is_sequence_read_only(sequence):
+        messages.error(
+            request,
+            "Cette séquence est validée ou archivée : elle est en lecture seule.",
+        )
+        return redirect("manage_sequence", sequence_id=sequence.pk)
     
     PlannedSessionFormSet = inlineformset_factory(
         Sequence, 

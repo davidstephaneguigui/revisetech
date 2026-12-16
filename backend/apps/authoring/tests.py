@@ -250,33 +250,35 @@ class ActivityAndQuizTests(RevisetechTestCase):
 
         self.assertTrue(form.is_valid())
 
-    def test_editing_a_published_activity_flags_the_sequence_for_review(self):
-        """Rapport 3.9 : un contenu publié se modifie sans nouvelle relecture."""
+    def test_editing_an_activity_of_a_validated_sequence_is_refused(self):
         sequence, session, quiz = self.make_published_quiz()
-        self.client.post(
+        get_response = self.client.get(reverse("edit_activity", args=[quiz.id]))
+        response = self.client.post(
             reverse("edit_activity", args=[quiz.id]),
             {"title": "Titre modifié après publication", "activity_type": "QUIZ"},
         )
+        quiz.refresh_from_db()
         sequence.refresh_from_db()
-        self.assertTrue(sequence.has_unreviewed_changes)
+        self.assertEqual(get_response.status_code, 302)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(quiz.title, "Quiz de test")
+        self.assertFalse(sequence.has_unreviewed_changes)
 
-    def test_editing_a_shared_activity_flags_every_sequence(self):
+    def test_editing_an_activity_shared_with_a_validated_sequence_is_refused(self):
         first_sequence, first_session, quiz = self.make_published_quiz()
-        second_sequence = self.make_sequence(
-            status="VALIDEE",
-            name="Séquence partagée",
-        )
-        self.make_session(second_sequence).activities.add(quiz)
+        draft_sequence = self.make_sequence(name="Séquence partagée")
+        self.make_session(draft_sequence).activities.add(quiz)
 
-        self.client.post(
+        response = self.client.post(
             reverse("edit_activity", args=[quiz.id]),
             {"title": "Titre partagé", "activity_type": "QUIZ"},
         )
 
+        quiz.refresh_from_db()
         first_sequence.refresh_from_db()
-        second_sequence.refresh_from_db()
-        self.assertTrue(first_sequence.has_unreviewed_changes)
-        self.assertTrue(second_sequence.has_unreviewed_changes)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(quiz.title, "Quiz de test")
+        self.assertFalse(first_sequence.has_unreviewed_changes)
 
     def test_adding_an_activity_flags_the_sequence(self):
         self.client.post(
@@ -306,7 +308,104 @@ class ActivityAndQuizTests(RevisetechTestCase):
         )
         self.sequence.refresh_from_db()
         self.assertTrue(self.sequence.has_unreviewed_changes)
-        
+
+
+class ValidatedSequenceReadOnlyTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence, self.session, self.quiz = self.make_published_quiz()
+        self.question = self.quiz.questions.get()
+        self.login(self.designer)
+
+    def test_the_session_page_hides_edit_actions(self):
+        response = self.client.get(
+            reverse("manage_session", args=[self.sequence.id, self.session.id])
+        )
+
+        self.assertContains(response, "consultation seule")
+        self.assertNotContains(response, reverse("edit_activity", args=[self.quiz.id]))
+        self.assertNotContains(
+            response,
+            reverse("manage_quiz_questions", args=[self.quiz.id]),
+        )
+        self.assertNotContains(response, 'id="addActivityModal"')
+
+    def test_the_sequence_page_hides_session_editing(self):
+        response = self.client.get(reverse("manage_sequence", args=[self.sequence.id]))
+
+        self.assertNotContains(response, reverse("edit_session", args=[self.session.id]))
+        self.assertNotContains(response, 'id="addSessionModal"')
+        self.assertContains(
+            response,
+            reverse("create_variant", args=[self.sequence.id]),
+        )
+
+    def test_creating_an_activity_in_a_validated_session_is_refused(self):
+        response = self.client.post(
+            reverse("manage_session", args=[self.session.id]),
+            {"title": "Activité ajoutée", "activity_type": "COURSE", "content": "Contenu"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Activity.objects.filter(title="Activité ajoutée").exists())
+
+    def test_editing_the_sequence_or_adding_a_session_is_refused(self):
+        intention = self.client.post(
+            reverse("manage_sequence", args=[self.sequence.id]),
+            {
+                "save_intention": "1",
+                "tags": "modifié",
+                "objectives": "Objectif modifié",
+                "modalities": "Modalité modifiée",
+            },
+        )
+        add_session = self.client.post(
+            reverse("manage_sequence", args=[self.sequence.id]),
+            {"add_session": "1", "name": "Nouvelle séance", "objective": ""},
+        )
+
+        self.sequence.refresh_from_db()
+        self.assertEqual(intention.status_code, 302)
+        self.assertEqual(add_session.status_code, 302)
+        self.assertEqual(self.sequence.tags, "")
+        self.assertFalse(
+            self.sequence.sessions.filter(name="Nouvelle séance").exists()
+        )
+
+    def test_adding_a_question_to_a_validated_quiz_is_refused(self):
+        response = self.client.post(
+            reverse("manage_quiz_questions", args=[self.quiz.id]),
+            {
+                "text": "Nouvelle question",
+                "order": 2,
+                "choice_1": "Oui",
+                "choice_2": "Non",
+                "choice_3": "",
+                "choice_4": "",
+                "correct_choice": "1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.quiz.questions.count(), 1)
+
+    def test_question_pages_and_deletion_are_refused(self):
+        for name, args in (
+            ("manage_quiz_questions", [self.quiz.id]),
+            ("manage_question_choices", [self.question.id]),
+        ):
+            with self.subTest(name=name):
+                response = self.client.get(reverse(name, args=args))
+                self.assertEqual(response.status_code, 302)
+
+        delete = self.client.post(
+            reverse("delete_question", args=[self.question.id])
+        )
+
+        self.assertEqual(delete.status_code, 302)
+        self.assertTrue(
+            self.quiz.questions.filter(pk=self.question.pk).exists()
+        )   
 
 class ProposalTests(RevisetechTestCase):
     def setUp(self):

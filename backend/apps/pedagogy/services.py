@@ -2,7 +2,14 @@
 
 from django.db import transaction
 
-from .models import PlannedSession, Sequence, Session, SessionActivity, SessionPhase
+from .models import (
+    PlannedSession,
+    Sequence,
+    SequenceStatus,
+    Session,
+    SessionActivity,
+    SessionPhase,
+)
 
 
 @transaction.atomic
@@ -74,3 +81,21 @@ def flag_activity_sequences_for_review(activity):
     Sequence.objects.filter(
         pk__in=activity.sessions.values("sequence_id")
     ).update(has_unreviewed_changes=True)
+
+
+READ_ONLY_SEQUENCE_STATUSES = (
+    SequenceStatus.VALIDEE,
+    SequenceStatus.ARCHIVEE,
+)
+
+
+def is_sequence_read_only(sequence):
+    """Return whether the sequence is a finished or archived product."""
+    return sequence.status in READ_ONLY_SEQUENCE_STATUSES
+
+
+def activity_is_read_only(activity):
+    """Return whether the activity belongs to a finished or archived sequence."""
+    return activity.sessions.filter(
+        sequence__status__in=READ_ONLY_SEQUENCE_STATUSES
+    ).exists()

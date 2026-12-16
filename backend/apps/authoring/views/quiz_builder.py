@@ -8,9 +8,36 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer
 from apps.pedagogy.models import Activity, Choice, Question
-from apps.pedagogy.services import flag_activity_sequences_for_review
+from apps.pedagogy.services import (
+    activity_is_read_only,
+    flag_activity_sequences_for_review,
+)
 
 from ..forms import ActivityForm, ChoiceForm, QuestionForm
+
+
+def _redirect_if_activity_read_only(request, activity):
+    """Redirect when the activity belongs to a finished or archived sequence."""
+    if not activity_is_read_only(activity):
+        return None
+
+    messages.error(
+        request,
+        "Cette activité appartient à une séquence validée ou archivée : "
+        "elle est en lecture seule.",
+    )
+    session = (
+        activity.sessions.filter(sequence__creator=request.user)
+        .order_by("pk")
+        .first()
+    )
+    if session is None:
+        return redirect("designer_dashboard")
+    return redirect(
+        "manage_session",
+        sequence_id=session.sequence_id,
+        session_id=session.pk,
+    )
 
 
 @login_required
@@ -26,6 +53,10 @@ def edit_activity(request, activity_id):
     )
     if session is None:
         raise Http404("Cette activité est introuvable.")
+
+    blocked = _redirect_if_activity_read_only(request, activity)
+    if blocked is not None:
+        return blocked
 
     sequence = session.sequence
     chapter = sequence.chapter
@@ -73,6 +104,11 @@ def delete_question(request, question_id):
     """
     question = get_object_or_404(Question, id=question_id, activity__sessions__sequence__creator=request.user)
     activity = question.activity
+
+    blocked = _redirect_if_activity_read_only(request, activity)
+    if blocked is not None:
+        return blocked
+
     activity_id = activity.id
     question.delete()
     flag_activity_sequences_for_review(activity)
@@ -87,6 +123,10 @@ def manage_quiz_questions(request, activity_id):
     Display the questions of a quiz and handle adding a new one.
     """
     activity = get_object_or_404(Activity, id=activity_id, sessions__sequence__creator=request.user)
+
+    blocked = _redirect_if_activity_read_only(request, activity)
+    if blocked is not None:
+        return blocked
     
     if activity.activity_type not in {'QUIZ', 'EXERCISE'}:
         messages.error(request, "Cette activité n'a pas de questions.")
@@ -141,6 +181,10 @@ def manage_question_choices(request, question_id):
     Display and handle the choices (answers) for a specific question.
     """
     question = get_object_or_404(Question, id=question_id, activity__sessions__sequence__creator=request.user)
+
+    blocked = _redirect_if_activity_read_only(request, question.activity)
+    if blocked is not None:
+        return blocked
     
     ChoiceFormSet = inlineformset_factory(
         Question, 

@@ -1,9 +1,13 @@
 """Services du domaine pédagogique."""
 
+from django.core.files.base import ContentFile
 from django.db import transaction
 
 from .models import (
+    Activity,
+    Choice,
     PlannedSession,
+    Question,
     Sequence,
     SequenceStatus,
     Session,
@@ -99,3 +103,47 @@ def activity_is_read_only(activity):
     return activity.sessions.filter(
         sequence__status__in=READ_ONLY_SEQUENCE_STATUSES
     ).exists()
+
+
+@transaction.atomic
+def clone_activity(original, *, creator, is_local=False, classe=None):
+    """Copy an activity with its file and questions into a new owned activity."""
+    clone = Activity.objects.create(
+        title=f"{original.title} (Copie)",
+        activity_type=original.activity_type,
+        is_challenge=original.is_challenge,
+        difficulty=original.difficulty,
+        objective=original.objective,
+        content=original.content,
+        external_url=original.external_url,
+        is_local=is_local,
+        classe=classe,
+        creator=creator,
+        cloned_from=original,
+    )
+    if original.file_upload:
+        with original.file_upload.open("rb") as source:
+            clone.file_upload.save(
+                original.file_upload.name,
+                ContentFile(source.read()),
+                save=False,
+            )
+        clone.save(update_fields=["file_upload"])
+    for question in original.questions.prefetch_related("choices"):
+        copied_question = Question.objects.create(
+            activity=clone,
+            text=question.text,
+            order=question.order,
+            question_type=question.question_type,
+            expected_answer=question.expected_answer,
+            keywords=question.keywords,
+        )
+        Choice.objects.bulk_create(
+            Choice(
+                question=copied_question,
+                text=choice.text,
+                is_correct=choice.is_correct,
+            )
+            for choice in question.choices.all()
+        )
+    return clone

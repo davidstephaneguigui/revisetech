@@ -115,6 +115,7 @@ def manage_session(request, session_id, sequence_id=None):
         form = ActivityForm(request.POST, request.FILES)
         if form.is_valid():
             activity = form.save(commit=False)
+            activity.creator = request.user
             activity.save()
             activity.sessions.add(session)
             flag_activity_sequences_for_review(activity)

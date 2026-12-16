@@ -186,6 +186,7 @@ class Activity(models.Model):
         ('TP', 'Travaux Pratiques'),
         ('EXERCISE', 'Exercice'),
         ('QUIZ', 'Quiz'),
+        ('EVALUATION', 'Évaluation'),
     ]
     
     title = models.CharField(max_length=200, verbose_name="Titre de l'activité")
@@ -229,7 +230,22 @@ class Activity(models.Model):
     )
 
     is_local = models.BooleanField(default=False, verbose_name="Activité locale", help_text="Si coché, cette activité n'apparaît que pour la classe spécifiée.")
-    creator = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='created_activities', verbose_name="Créateur (si local)")
+    creator = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_activities',
+        verbose_name="Créateur",
+    )
+    cloned_from = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='clones',
+        verbose_name="Clonée depuis",
+    )
     classe = models.ForeignKey('classroom.Classe', on_delete=models.CASCADE, null=True, blank=True, related_name='local_activities', verbose_name="Classe concernée (si local)")
     
     class Meta:
@@ -338,8 +354,8 @@ class Question(models.Model):
         Activity,
         on_delete=models.CASCADE,
         related_name="questions",
-        limit_choices_to={"activity_type__in": ["QUIZ", "EXERCISE"]},
-        verbose_name="Activité (Quiz ou exercice)",
+        limit_choices_to={"activity_type__in": ["QUIZ", "EXERCISE", "EVALUATION"]},
+        verbose_name="Activité (Quiz, exercice ou évaluation)",
     )
     text = models.TextField(verbose_name="Question")
     order = models.IntegerField(default=1, verbose_name="Ordre d'apparition")

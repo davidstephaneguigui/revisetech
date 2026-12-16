@@ -128,7 +128,7 @@ def manage_quiz_questions(request, activity_id):
     if blocked is not None:
         return blocked
     
-    if activity.activity_type not in {'QUIZ', 'EXERCISE'}:
+    if activity.activity_type not in {'QUIZ', 'EXERCISE', 'EVALUATION'}:
         messages.error(request, "Cette activité n'a pas de questions.")
         return redirect('manage_session', session_id=activity.sessions.first().id)
     

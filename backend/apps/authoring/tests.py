@@ -159,6 +159,7 @@ class ActivityAndQuizTests(RevisetechTestCase):
         )
         activity = Activity.objects.get(title="Cours sur le binaire")
         self.assertEqual(list(activity.sessions.all()), [self.session])
+        self.assertEqual(activity.creator, self.designer)
 
     def test_designer_adds_a_question_with_its_choices(self):
         quiz = self.make_quiz(self.session, questions=0)
@@ -199,6 +200,29 @@ class ActivityAndQuizTests(RevisetechTestCase):
         self.assertEqual(question.question_type, "WRITTEN")
         self.assertEqual(question.choices.count(), 0)
         self.assertEqual(question.keywords, "ET, sortie")
+
+    def test_designer_adds_a_question_to_an_evaluation(self):
+        evaluation = Activity.objects.create(
+            title="Évaluation de fin de séquence",
+            activity_type="EVALUATION",
+        )
+        evaluation.sessions.add(self.session)
+
+        response = self.client.post(
+            reverse("manage_quiz_questions", args=[evaluation.id]),
+            {
+                "text": "Que vaut 101 en binaire ?",
+                "order": 1,
+                "choice_1": "5",
+                "choice_2": "3",
+                "choice_3": "",
+                "choice_4": "",
+                "correct_choice": "1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(evaluation.questions.count(), 1)
 
     def test_a_choice_question_needs_its_correct_choice(self):
         quiz = self.make_quiz(self.session, questions=0)

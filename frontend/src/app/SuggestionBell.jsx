@@ -199,7 +199,7 @@ export default function SuggestionBell() {
                           Ouvrir la séance
                         </Link>
                       ) : suggestion.sequence_id
-                        && ['QUIZ', 'EXERCISE'].includes(suggestion.activity_type) ? (
+                        && ['QUIZ', 'EXERCISE', 'EVALUATION'].includes(suggestion.activity_type) ? (
                           <Link
                             to={`/classeur/sequence/${suggestion.sequence_id}/activite/${suggestion.activity_id}`}
                             className={`btn btn-sm ${

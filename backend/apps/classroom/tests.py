@@ -535,6 +535,8 @@ class SessionPreparationTests(RevisetechTestCase):
             {"global_activity_id": self.quiz.id},
         )
         copy = Activity.objects.get(is_local=True)
+        self.assertEqual(copy.cloned_from, self.quiz)
+        self.assertEqual(copy.creator, self.teacher)
         self.assertEqual(copy.questions.count(), self.quiz.questions.count())
         self.assertEqual(
             copy.questions.get().choices.count(),
@@ -1634,6 +1636,7 @@ class ActivityBankImportTests(RevisetechTestCase):
 
         local = Activity.objects.get(is_local=True, title__startswith=self.quiz.title)
         self.assertEqual((local.classe, local.creator), (self.second_classe, self.teacher))
+        self.assertEqual(local.cloned_from, self.quiz)
         self.assertTrue(
             SessionActivity.objects.filter(
                 session=self.session, activity=local, is_validated=True

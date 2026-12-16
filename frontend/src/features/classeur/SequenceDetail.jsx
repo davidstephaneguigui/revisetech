@@ -140,7 +140,7 @@ export default function SequenceDetail() {
                       <ul className="mb-0 mt-2 ps-3 small">
                         {sessionActivities.map((activity) => (
                           <li key={activity.id}>
-                            {['QUIZ', 'EXERCISE'].includes(activity.activity_type) ? (
+                            {['QUIZ', 'EXERCISE', 'EVALUATION'].includes(activity.activity_type) ? (
                               <Link
                                 to={`/classeur/sequence/${sequenceId}/activite/${activity.id}${tab}`}
                               >

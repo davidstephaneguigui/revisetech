@@ -9,7 +9,11 @@ export default function ActivityPlayer() {
   const navigate = useNavigate();
   const [result, setResult] = useState(null);
 
-  const tab = searchParams.get('tab') === 'exercices' ? '?tab=exercices' : '';
+  const requestedTab = searchParams.get('tab');
+  const tab =
+    requestedTab === 'exercices' || requestedTab === 'evaluations'
+      ? `?tab=${requestedTab}`
+      : '';
   const sequencePath = `/classeur/sequence/${sequenceId}${tab}`;
   const currentResult = result?.activityId === activityId ? result : null;
 

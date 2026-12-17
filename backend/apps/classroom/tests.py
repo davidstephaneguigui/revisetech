@@ -471,7 +471,6 @@ class SessionPreparationTests(RevisetechTestCase):
         completion = SessionCompletion.objects.get(classe=self.classe, session=self.session)
         self.assertIsNotNone(completion.prepared_at)
 
-
     def test_toggling_a_session_marks_it_done_then_not_done(self):
         url = reverse("toggle_session_completion", args=[self.classe.id, self.session.id])
         self.assertTrue(self.client.post(url).json()["is_completed"])
@@ -508,6 +507,25 @@ class SessionPreparationTests(RevisetechTestCase):
         local = Activity.objects.get(title="Rappel de cours")
         link = SessionActivity.objects.get(session=self.session, activity=local)
         self.assertTrue(link.is_validated)
+
+    def test_a_local_evaluation_appears_in_the_session_preparation(self):
+        self.client.post(
+            reverse("create_local_activity", args=[self.classe.id, self.session.id]),
+            {
+                "title": "Évaluation de fin",
+                "activity_type": "EVALUATION",
+                "content": "Consignes",
+            },
+        )
+        evaluation = Activity.objects.get(title="Évaluation de fin")
+
+        response = self.client.get(
+            reverse("prepare_session", args=[self.classe.id, self.session.id])
+        )
+
+        self.assertIn(evaluation, response.context["all_activities"])
+        self.assertContains(response, "Évaluation de fin")
+        self.assertContains(response, evaluation.get_activity_type_display())
 
     def test_local_activity_can_be_edited_from_preparation(self):
         self.client.post(

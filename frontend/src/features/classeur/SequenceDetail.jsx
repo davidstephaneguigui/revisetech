@@ -19,10 +19,13 @@ async function fetchJson(url, signal) {
 export default function SequenceDetail() {
   const { sequenceId } = useParams();
   const [searchParams] = useSearchParams();
-  const isCours = searchParams.get('tab') !== 'exercices';
+  const requestedTab = searchParams.get('tab');
   const highlightedSessionId = Number(searchParams.get('session')) || null;
-  const section = isCours ? 'cours' : 'exercices';
-  const tab = isCours ? '' : '?tab=exercices';
+  const section =
+    requestedTab === 'exercices' || requestedTab === 'evaluations'
+      ? requestedTab
+      : 'cours';
+  const tab = section === 'cours' ? '' : `?tab=${section}`;
 
   const [sequence, setSequence] = useState(null);
   const [sessions, setSessions] = useState(null);

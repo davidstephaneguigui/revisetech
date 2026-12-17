@@ -275,6 +275,22 @@ class ActivityAndQuizTests(RevisetechTestCase):
 
         self.assertTrue(form.is_valid())
 
+    def test_audio_video_and_package_files_are_accepted(self):
+        for filename in (
+            "podcast.mp3",
+            "capsule.mp4",
+            "animation.scorm",
+            "exercice.h5p",
+        ):
+            with self.subTest(filename=filename):
+                form = ActivityForm(
+                    data={"title": "Média", "activity_type": "COURSE"},
+                    files={
+                        "file_upload": SimpleUploadedFile(filename, b"data")
+                    },
+                )
+                self.assertTrue(form.is_valid(), form.errors)
+
     def test_editing_an_activity_of_a_validated_sequence_is_refused(self):
         sequence, session, quiz = self.make_published_quiz()
         get_response = self.client.get(reverse("edit_activity", args=[quiz.id]))

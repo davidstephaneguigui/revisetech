@@ -25,11 +25,23 @@ class ClasseForm(forms.ModelForm):
 class LocalActivityForm(forms.ModelForm):
     class Meta:
         model = Activity
-        fields = ['title', 'activity_type', 'content']
+        fields = ['title', 'activity_type', 'content', 'external_url', 'file_upload']
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Titre de l\'activité'}),
             'activity_type': forms.Select(attrs={'class': 'form-select'}),
             'content': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Contenu de l\'activité (texte, consignes...)'}),
+            'external_url': forms.URLInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'https://... (vidéo, simulateur, tableau blanc...)',
+            }),
+            'file_upload': forms.FileInput(attrs={
+                'class': 'form-control',
+                'accept': '.pdf,.zip,.scorm,.h5p,.png,.jpg,.jpeg,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.ogv',
+            }),
+        }
+        labels = {
+            'external_url': 'Lien externe (vidéo, simulateur, tableau blanc...)',
+            'file_upload': 'Fichier joint (H5P, SCORM, PDF, audio, vidéo...)',
         }
 
 

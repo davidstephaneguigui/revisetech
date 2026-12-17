@@ -10,6 +10,7 @@ from django.utils import timezone
 from openpyxl import Workbook
 
 from apps.authoring.models import ActivityProposal
+from apps.classroom.forms import LocalActivityForm
 from apps.classroom.models import (
     ActivitySelection,
     Classe,
@@ -507,6 +508,49 @@ class SessionPreparationTests(RevisetechTestCase):
         local = Activity.objects.get(title="Rappel de cours")
         link = SessionActivity.objects.get(session=self.session, activity=local)
         self.assertTrue(link.is_validated)
+
+    def test_local_activity_form_accepts_audio_video_and_packages(self):
+        for filename in (
+            "podcast.mp3",
+            "capsule.mp4",
+            "animation.scorm",
+            "exercice.h5p",
+        ):
+            with self.subTest(filename=filename):
+                form = LocalActivityForm(
+                    data={
+                        "title": "Média",
+                        "activity_type": "COURSE",
+                        "content": "",
+                    },
+                    files={
+                        "file_upload": SimpleUploadedFile(filename, b"data")
+                    },
+                )
+                self.assertTrue(form.is_valid(), form.errors)
+
+    def test_local_activity_pages_accept_files_and_links(self):
+        create = self.client.get(
+            reverse("create_local_activity", args=[self.classe.id, self.session.id])
+        )
+        self.assertContains(create, 'enctype="multipart/form-data"')
+        self.assertContains(create, 'name="external_url"')
+        self.assertContains(create, 'name="file_upload"')
+
+        self.client.post(
+            reverse("create_local_activity", args=[self.classe.id, self.session.id]),
+            {"title": "Rappel de cours", "activity_type": "COURSE", "content": "…"},
+        )
+        local = Activity.objects.get(title="Rappel de cours")
+        edit = self.client.get(
+            reverse(
+                "edit_local_activity",
+                args=[self.classe.id, self.session.id, local.id],
+            )
+        )
+        self.assertContains(edit, 'enctype="multipart/form-data"')
+        self.assertContains(edit, 'name="external_url"')
+        self.assertContains(edit, 'name="file_upload"')
 
     def test_a_local_evaluation_appears_in_the_session_preparation(self):
         self.client.post(

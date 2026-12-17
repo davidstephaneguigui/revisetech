@@ -3,7 +3,22 @@ from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
 
-ALLOWED_ATTACHMENT_EXTENSIONS = ["pdf", "zip", "scorm", "h5p", "png", "jpg", "jpeg"]
+ALLOWED_ATTACHMENT_EXTENSIONS = [
+    "pdf",
+    "zip",
+    "scorm",
+    "h5p",
+    "png",
+    "jpg",
+    "jpeg",
+    "mp3",
+    "wav",
+    "ogg",
+    "m4a",
+    "mp4",
+    "webm",
+    "ogv",
+]
 
 class SequenceStatus(models.TextChoices):
     """Les quatre états du cycle de vie d'une séquence."""
@@ -223,7 +238,8 @@ class Activity(models.Model):
                 ALLOWED_ATTACHMENT_EXTENSIONS,
                 message=(
                     "Ce type de fichier n'est pas accepté. "
-                    "Formats autorisés : PDF, ZIP, SCORM, H5P, PNG ou JPEG."
+                    "Formats autorisés : PDF, ZIP, SCORM, H5P, PNG, JPEG, "
+                    "MP3, WAV, OGG, M4A, MP4, WEBM ou OGV."
                 ),
             )
         ],

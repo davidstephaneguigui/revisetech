@@ -4,6 +4,21 @@
 {% block title %}Modifier une activité locale{% endblock %}
 
 {% block content %}
+                        <div class="mb-3">
+                            <label class="form-label fw-bold" for="{{ form.external_url.id_for_label }}">{{ form.external_url.label }}</label>
+                            {{ form.external_url }}
+                            {% if form.external_url.errors %}
+                                <div class="text-danger small">{{ form.external_url.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-bold" for="{{ form.file_upload.id_for_label }}">{{ form.file_upload.label }}</label>
+                            {{ form.file_upload }}
+                            {% if form.file_upload.errors %}
+                                <div class="text-danger small">{{ form.file_upload.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
     <div class="row justify-content-center mt-2">
         <div class="col-12 col-lg-8">
             <div class="card shadow-sm border-0" style="border-radius: 12px;">
@@ -15,7 +30,7 @@
                     </p>
                 </div>
                 <div class="card-body">
-                    <form method="post">
+                    <form method="post" enctype="multipart/form-data">
                         {% csrf_token %}
                         <div class="mb-3">
                             <label class="form-label fw-bold" for="{{ form.title.id_for_label }}">Titre</label>
@@ -48,3 +63,4 @@
         </div>
     </div>
 {% endblock %}
+

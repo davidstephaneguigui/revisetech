@@ -188,9 +188,16 @@
                 document.addEventListener("click", (event) => {
                     if (
                         !menu.classList.contains("show")
-                        || menu.contains(event.target)
                         || toggle.contains(event.target)
                     ) {
+                        return;
+                    }
+
+                    bootstrap.Collapse.getOrCreateInstance(menu, { toggle: false }).hide();
+                });
+
+                document.addEventListener("keydown", () => {
+                    if (!menu.classList.contains("show")) {
                         return;
                     }
 

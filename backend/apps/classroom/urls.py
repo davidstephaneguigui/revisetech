@@ -65,6 +65,7 @@ urlpatterns = [
     path('teacher/classes/<int:class_id>/sessions/<int:session_id>/toggle/', views.toggle_session_completion, name='toggle_session_completion'),
     path('teacher/classes/<int:class_id>/sessions/<int:session_id>/inclusion/', views.set_session_inclusion, name='set_session_inclusion'),
     path('teacher/classes/<int:class_id>/sessions/<int:session_id>/activities/add-local/', views.create_local_activity, name='create_local_activity'),
+    path('teacher/classes/<int:class_id>/sessions/<int:session_id>/activities/<int:activity_id>/edit/', views.edit_local_activity, name='edit_local_activity'),    
     path('teacher/classes/<int:class_id>/sessions/<int:session_id>/activities/add-existing/', views.add_existing_activity, name='add_existing_activity'),
     path('teacher/classes/<int:class_id>/activities/<int:activity_id>/toggle-usage/', views.toggle_activity_usage, name='toggle_activity_usage'),
     path('teacher/classes/<int:class_id>/sessions/<int:session_id>/activities/<int:activity_id>/move/<str:direction>/', views.move_activity, name='move_activity'),

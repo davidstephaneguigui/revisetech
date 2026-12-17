@@ -55,6 +55,51 @@ def create_local_activity(request, class_id, session_id):
     })
 
 
+@login_required
+@is_teacher
+def edit_local_activity(request, class_id, session_id, activity_id):
+    """Edit a class-local activity from one of its session preparation rows."""
+    classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
+    session = get_object_or_404(Session, id=session_id, sequence__classes=classe)
+    activity = get_object_or_404(
+        Activity,
+        id=activity_id,
+        is_local=True,
+        classe=classe,
+        sessions=session,
+    )
+
+    if request.method == "POST":
+        form = LocalActivityForm(request.POST, instance=activity)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "L'activité locale a été modifiée.")
+            return redirect(
+                prepare_session_url(
+                    classe,
+                    session,
+                    request.GET.get("depuis", ""),
+                )
+            )
+    else:
+        form = LocalActivityForm(instance=activity)
+
+    origin = request.GET.get("depuis", "")
+    return render(
+        request,
+        "classroom/edit_local_activity.html",
+        {
+            "form": form,
+            "classe": classe,
+            "session": session,
+            "activity": activity,
+            "origin_query": (
+                f"?depuis={origin}" if origin == "preparation" else ""
+            ),
+        },
+    )
+
+
 @require_POST
 @login_required
 @is_teacher

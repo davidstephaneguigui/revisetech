@@ -509,6 +509,84 @@ class SessionPreparationTests(RevisetechTestCase):
         link = SessionActivity.objects.get(session=self.session, activity=local)
         self.assertTrue(link.is_validated)
 
+    def test_local_activity_can_be_edited_from_preparation(self):
+        self.client.post(
+            reverse("create_local_activity", args=[self.classe.id, self.session.id]),
+            {"title": "Rappel de cours", "activity_type": "COURSE", "content": "Ancien contenu"},
+        )
+        local = Activity.objects.get(title="Rappel de cours")
+        edit_url = reverse(
+            "edit_local_activity",
+            args=[self.classe.id, self.session.id, local.id],
+        )
+
+        prepare = self.client.get(
+            reverse("prepare_session", args=[self.classe.id, self.session.id])
+        )
+        response = self.client.post(
+            edit_url,
+            {
+                "title": "Rappel modifié",
+                "activity_type": "EXERCISE",
+                "content": "Nouveau contenu",
+            },
+        )
+
+        local.refresh_from_db()
+        self.assertContains(prepare, edit_url)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response["Location"],
+            reverse("prepare_session", args=[self.classe.id, self.session.id]),
+        )
+        self.assertEqual(local.title, "Rappel modifié")
+        self.assertEqual(local.activity_type, "EXERCISE")
+        self.assertEqual(local.content, "Nouveau contenu")
+
+    def test_global_activity_cannot_be_edited_from_preparation(self):
+        edit_url = reverse(
+            "edit_local_activity",
+            args=[self.classe.id, self.session.id, self.quiz.id],
+        )
+
+        prepare = self.client.get(
+            reverse("prepare_session", args=[self.classe.id, self.session.id])
+        )
+        response = self.client.get(edit_url)
+
+        self.assertNotContains(prepare, edit_url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_other_teacher_cannot_edit_a_local_activity(self):
+        self.client.post(
+            reverse("create_local_activity", args=[self.classe.id, self.session.id]),
+            {"title": "Rappel de cours", "activity_type": "COURSE", "content": "…"},
+        )
+        local = Activity.objects.get(title="Rappel de cours")
+        self.login(self.other_teacher)
+
+        response = self.client.get(
+            reverse(
+                "edit_local_activity",
+                args=[self.classe.id, self.session.id, local.id],
+            )
+        )
+        self.client.post(
+            reverse(
+                "edit_local_activity",
+                args=[self.classe.id, self.session.id, local.id],
+            ),
+            {
+                "title": "Activité voisine",
+                "activity_type": "COURSE",
+                "content": "…",
+            },
+        )
+
+        local.refresh_from_db()
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(local.title, "Rappel de cours")
+
     def test_moving_an_activity_changes_the_order_for_the_class_only(self):
         second = self.make_quiz(self.session, title="Second quiz")
         self.client.post(

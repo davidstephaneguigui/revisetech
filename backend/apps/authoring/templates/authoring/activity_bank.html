@@ -16,6 +16,57 @@
             Inspirez-vous des activités validées ou proposées par les enseignants pour construire vos séquences.
         </p>
     {% endif %}
+    {% if clones_count %}
+        <div class="accordion mb-4">
+            <div class="accordion-item border-0 shadow-sm rounded-4 overflow-hidden">
+                <h2 class="accordion-header">
+                    <button
+                        class="accordion-button collapsed fw-bold"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#clonedActivities"
+                        aria-expanded="false"
+                        aria-controls="clonedActivities"
+                    >
+                        Activités clonées et modifiées
+                        <span class="badge rounded-pill bg-light text-body border ms-2">
+                            {{ clones_count }}
+                        </span>
+                    </button>
+                </h2>
+                <div id="clonedActivities" class="accordion-collapse collapse">
+                    <div class="accordion-body">
+                        <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-2">
+                            {% for activity in clones %}
+                                {% include 'authoring/_cloned_activity_card.html' %}
+                            {% endfor %}
+                        </div>
+                        {% if more_clones %}
+                            <div class="collapse mt-2" id="moreClonedActivities">
+                                <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-2">
+                                    {% for activity in more_clones %}
+                                        {% include 'authoring/_cloned_activity_card.html' %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="text-center mt-3">
+                                <button
+                                    class="btn btn-sm btn-outline-secondary rounded-pill"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#moreClonedActivities"
+                                    aria-expanded="false"
+                                    aria-controls="moreClonedActivities"
+                                >
+                                    En voir plus…
+                                </button>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
 
     {% if activities_count %}
         <ul class="nav nav-pills flex-wrap gap-2 mb-3" role="tablist" style="font-size: 0.85rem;">
@@ -89,7 +140,7 @@
                                                         </select>
                                                         <button type="submit" class="btn btn-sm btn-outline-primary w-100 rounded-pill">
                                                             <i class="bi bi-plus-circle" aria-hidden="true"></i>
-                                                            Utiliser pour ma classe
+                                                            Utiliser
                                                         </button>
                                                     {% else %}
                                                         <p class="text-muted small mb-0">

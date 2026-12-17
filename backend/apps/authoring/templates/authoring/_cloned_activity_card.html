@@ -1,0 +1,26 @@
+<div class="col">
+    <article class="card h-100 border-0 shadow-sm rounded-4 position-relative">
+        <div class="card-body p-3 d-flex flex-column">
+            <h4 class="h6 fw-bold text-dark mb-2">
+                <a href="{% url 'edit_activity' activity.id %}" class="text-body text-decoration-none stretched-link">
+                    {{ activity.title }}
+                </a>
+            </h4>
+            <div class="d-flex flex-wrap gap-1 mb-2">
+                <span class="badge bg-info text-dark">
+                    {{ activity.get_activity_type_display }}
+                </span>
+                {% if activity.is_challenge %}
+                    <span class="badge rounded-pill" style="background-color: #6a1b9a;">
+                        Défi
+                    </span>
+                {% endif %}
+            </div>
+            {% if activity.cloned_from %}
+                <p class="small text-muted mb-0 mt-auto">
+                    D’après {{ activity.cloned_from.title }}
+                </p>
+            {% endif %}
+        </div>
+    </article>
+</div>

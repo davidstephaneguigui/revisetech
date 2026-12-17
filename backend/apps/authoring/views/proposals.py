@@ -106,6 +106,20 @@ def _editable_sessions(user):
         .order_by("sequence__name", "sequence_id", "order", "pk")
     )
 
+
+def _owned_clones(user):
+    """Return the designer's cloned activities, most recent first."""
+    return list(
+        Activity.objects.filter(
+            creator=user,
+            is_local=False,
+            cloned_from__isnull=False,
+        )
+        .select_related("cloned_from")
+        .order_by("-pk")
+    )
+
+
 def _activity_bank_context(request, bank_mode):
     """Build the shared grid context for designers and teachers."""
     activities = list(_bank_activities())
@@ -173,6 +187,10 @@ def _activity_bank_context(request, bank_mode):
         context["classes"] = request.user.main_classes.order_by("name", "id")
     else:
         context["editable_sessions"] = _editable_sessions(request.user)
+        clones = _owned_clones(request.user)
+        context["clones"] = clones[:12]
+        context["more_clones"] = clones[12:]
+        context["clones_count"] = len(clones)
     return context
 
 

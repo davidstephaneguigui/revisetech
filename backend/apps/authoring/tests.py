@@ -1516,3 +1516,69 @@ class BankCloneTests(RevisetechTestCase):
 
         self.assertEqual(response.status_code, 404)
         self.assertFalse(Activity.objects.filter(cloned_from=draft).exists())
+
+
+class ClonedActivitiesAccordionTests(RevisetechTestCase):
+    def make_source(self):
+        source = Activity.objects.create(
+            title="Source partagée",
+            activity_type="COURSE",
+        )
+        ActivityProposal.objects.create(
+            activity=source,
+            teacher=self.teacher,
+            status="ACCEPTED",
+        )
+        return source
+
+    def test_the_designer_sees_only_own_clones_in_a_collapsed_accordion(self):
+        source = self.make_source()
+        mine = clone_activity(source, creator=self.designer)
+        theirs = clone_activity(source, creator=self.other_designer)
+        self.login(self.designer)
+
+        response = self.client.get(reverse("activity_bank"))
+
+        self.assertEqual(response.context["clones_count"], 1)
+        self.assertEqual(list(response.context["clones"]), [mine])
+        self.assertContains(response, "Activités clonées et modifiées")
+        self.assertContains(response, "accordion-button collapsed")
+        self.assertContains(response, 'data-bs-target="#clonedActivities"')
+        self.assertContains(response, reverse("edit_activity", args=[mine.id]))
+        self.assertNotContains(response, reverse("edit_activity", args=[theirs.id]))
+
+    def test_show_more_button_only_appears_beyond_two_rows(self):
+        source = self.make_source()
+        clones = [
+            clone_activity(source, creator=self.designer)
+            for _ in range(12)
+        ]
+        self.login(self.designer)
+
+        response = self.client.get(reverse("activity_bank"))
+
+        self.assertEqual(len(response.context["clones"]), 12)
+        self.assertEqual(list(response.context["more_clones"]), [])
+        self.assertNotContains(response, "En voir plus…")
+
+        extra = clone_activity(source, creator=self.designer)
+        response = self.client.get(reverse("activity_bank"))
+
+        self.assertEqual(len(response.context["clones"]), 12)
+        self.assertIn(extra, response.context["clones"])
+        self.assertEqual(list(response.context["more_clones"]), [clones[0]])
+        self.assertContains(response, "En voir plus…")
+        self.assertContains(
+            response,
+            reverse("edit_activity", args=[extra.id]),
+        )
+
+    def test_the_teacher_bank_has_no_personal_clone_accordion(self):
+        source = self.make_source()
+        clone_activity(source, creator=self.designer)
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("teacher:activity_bank"))
+
+        self.assertNotIn("clones_count", response.context)
+        self.assertNotContains(response, "Activités clonées et modifiées")

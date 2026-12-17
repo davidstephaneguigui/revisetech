@@ -126,47 +126,27 @@
 
                                         {% if bank_mode == 'teacher' %}
                                             <div class="card-footer bg-white border-0 pt-0 px-3 pb-3 position-relative" style="z-index: 2;">
-                                                <form method="post" action="{% url 'import_global_activity' activity.id %}" class="m-0">
-                                                    {% csrf_token %}
-                                                    {% if classes %}
-                                                        <label class="visually-hidden" for="import-class-{{ activity.id }}">Classe</label>
-                                                        <select name="class_id" id="import-class-{{ activity.id }}" class="form-select form-select-sm mb-2" required>
-                                                            {% if classes|length > 1 %}
-                                                                <option value="" disabled selected>Choisir une classe</option>
-                                                            {% endif %}
-                                                            {% for classe in classes %}
-                                                                <option value="{{ classe.id }}">{{ classe.name }}</option>
-                                                            {% endfor %}
-                                                        </select>
-                                                        <button type="submit" class="btn btn-sm btn-outline-primary w-100 rounded-pill">
-                                                            <i class="bi bi-plus-circle" aria-hidden="true"></i>
-                                                            Utiliser
-                                                        </button>
-                                                    {% else %}
-                                                        <p class="text-muted small mb-0">
-                                                            Créez une classe pour utiliser cette activité.
-                                                        </p>
-                                                    {% endif %}
-                                                </form>
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-outline-primary w-100 rounded-pill"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#activity-action-{{ activity.id }}"
+                                                >
+                                                    <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                                                    Utiliser
+                                                </button>
                                             </div>
                                         {% else %}
                                             <div class="card-footer bg-white border-0 pt-0 px-3 pb-3 position-relative" style="z-index: 2;">
-                                                <form method="post" action="{% url 'clone_bank_activity' activity.id %}" class="m-0">
-                                                    {% csrf_token %}
-                                                    <label class="visually-hidden" for="clone-session-{{ activity.id }}">Séance de destination</label>
-                                                    <select name="session_id" id="clone-session-{{ activity.id }}" class="form-select form-select-sm mb-2">
-                                                        <option value="">Cloner sans rattacher</option>
-                                                        {% for session in editable_sessions %}
-                                                            <option value="{{ session.id }}">
-                                                                {{ session.sequence.name }} — Séance {{ session.order }} : {{ session.name }}
-                                                            </option>
-                                                        {% endfor %}
-                                                    </select>
-                                                    <button type="submit" class="btn btn-sm btn-outline-primary w-100 rounded-pill">
-                                                        <i class="bi bi-files" aria-hidden="true"></i>
-                                                        Cloner pour modifier
-                                                    </button>
-                                                </form>
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-outline-primary w-100 rounded-pill"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#activity-action-{{ activity.id }}"
+                                                >
+                                                    <i class="bi bi-files" aria-hidden="true"></i>
+                                                    Cloner
+                                                </button>
                                             </div>
                                         {% endif %}
                                     </article>
@@ -186,4 +166,103 @@
             La banque est vide pour le moment.
         </p>
     {% endif %}
+
+    {% for activity in activities %}
+        <div class="modal fade" id="activity-action-{{ activity.id }}" tabindex="-1" aria-labelledby="activity-action-label-{{ activity.id }}" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content" style="border-radius: 16px;">
+                    <div class="modal-header border-0">
+                        <h5 class="modal-title fw-bold" id="activity-action-label-{{ activity.id }}">
+                            {{ activity.title }}
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="d-flex flex-wrap gap-1 mb-2">
+                            <span class="badge bg-info text-dark">
+                                {{ activity.get_activity_type_display }}
+                            </span>
+                            {% if activity.is_challenge %}
+                                <span class="badge rounded-pill" style="background-color: #6a1b9a;">Défi</span>
+                            {% endif %}
+                        </div>
+                        <p class="small text-muted mb-3">
+                            {{ activity.reuse_count }} réutilisation{{ activity.reuse_count|pluralize }}
+                        </p>
+
+                        {% if activity.objective %}
+                            <div class="mb-3">
+                                <h6 class="fw-bold text-muted mb-1">Objectif</h6>
+                                <p class="mb-0">{{ activity.objective|linebreaksbr }}</p>
+                            </div>
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <h6 class="fw-bold text-muted mb-1">Description</h6>
+                            {% if activity.content %}
+                                <p class="mb-0">{{ activity.content|truncatechars:400|linebreaksbr }}</p>
+                            {% else %}
+                                <p class="text-muted mb-0">Aucune description renseignée.</p>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            <a href="{% url 'activity_detail' activity.id %}" class="btn btn-sm btn-outline-secondary rounded-pill">
+                                Voir la fiche complète
+                            </a>
+                        </div>
+
+                        {% if bank_mode == 'teacher' %}
+                            <form method="post" action="{% url 'import_global_activity' activity.id %}" id="activity-use-form-{{ activity.id }}">
+                                {% csrf_token %}
+                                {% if classes %}
+                                    <label for="modal-class-{{ activity.id }}" class="form-label small fw-bold">Classe</label>
+                                    <select name="class_id" id="modal-class-{{ activity.id }}" class="form-select" required>
+                                        {% if classes|length > 1 %}
+                                            <option value="" disabled selected>Choisir une classe</option>
+                                        {% endif %}
+                                        {% for classe in classes %}
+                                            <option value="{{ classe.id }}">{{ classe.name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                {% else %}
+                                    <p class="text-muted small mb-0">Créez une classe pour utiliser cette activité.</p>
+                                {% endif %}
+                            </form>
+                        {% else %}
+                            <form method="post" action="{% url 'clone_bank_activity' activity.id %}" id="activity-clone-form-{{ activity.id }}">
+                                {% csrf_token %}
+                                <label for="modal-session-{{ activity.id }}" class="form-label small fw-bold">
+                                    Séance de destination (facultatif)
+                                </label>
+                                <select name="session_id" id="modal-session-{{ activity.id }}" class="form-select">
+                                    <option value="">Cloner sans rattacher</option>
+                                    {% for session in editable_sessions %}
+                                        <option value="{{ session.id }}">
+                                            {{ session.sequence.name }} — Séance {{ session.order }} : {{ session.name }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+                        {% endif %}
+                    </div>
+                    <div class="modal-footer border-0">
+                        <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Annuler</button>
+                        {% if bank_mode == 'teacher' %}
+                            {% if classes %}
+                                <button type="submit" form="activity-use-form-{{ activity.id }}" class="btn btn-primary rounded-pill px-4">
+                                    Utiliser pour ma classe
+                                </button>
+                            {% endif %}
+                        {% else %}
+                            <button type="submit" form="activity-clone-form-{{ activity.id }}" class="btn btn-primary rounded-pill px-4">
+                                Cloner
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+
 {% endblock %}

@@ -177,6 +177,7 @@ def _activity_bank_context(request, bank_mode):
     context = {
         "bank_mode": bank_mode,
         "tabs": tabs,
+        "activities": activities,
         "activities_count": len(activities),
         "breadcrumbs": [
             {"label": "Accueil", "url": reverse("dashboard_home")},

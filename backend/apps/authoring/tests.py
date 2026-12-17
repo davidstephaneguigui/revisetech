@@ -1325,6 +1325,34 @@ class ActivityBankTests(RevisetechTestCase):
         self.assertContains(detail, "Description complète.")
         self.assertContains(detail, "https://example.com/binaire")
 
+    def test_the_use_button_opens_a_modal_with_details_and_class_form(self):
+        activity = Activity.objects.create(
+            title="Activité modale",
+            activity_type="COURSE",
+            objective="Objectif de la modale.",
+            content="Description de la modale.",
+        )
+        ActivityProposal.objects.create(
+            activity=activity,
+            teacher=self.teacher,
+            status="ACCEPTED",
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("teacher:activity_bank"))
+
+        self.assertContains(
+            response,
+            f'data-bs-target="#activity-action-{activity.id}"',
+        )
+        self.assertContains(response, f'id="activity-action-{activity.id}"')
+        self.assertContains(
+            response,
+            f'form="activity-use-form-{activity.id}"',
+        )
+        self.assertContains(response, "Objectif de la modale.")
+        self.assertContains(response, "Description de la modale.")
+
     def test_teacher_bank_uses_the_same_grid_with_class_form(self):
         _, _, quiz = self.make_published_quiz()
         self.login(self.teacher)

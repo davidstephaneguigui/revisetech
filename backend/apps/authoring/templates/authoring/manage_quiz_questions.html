@@ -11,9 +11,15 @@
             
             <!-- Back button -->
             <div class="mb-4 mt-2">
-                <a href="{% url 'manage_session' activity.sessions.first.id %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
-                    &larr; Retour à la séance
-                </a>
+                {% if activity.sessions.first %}
+                    <a href="{% url 'manage_session' activity.sessions.first.id %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                        &larr; Retour à la séance
+                    </a>
+                {% else %}
+                    <a href="{% url 'edit_activity' activity.id %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                        &larr; Retour à l’activité
+                    </a>
+                {% endif %}
             </div>
 
             <h2 class="mb-4">Questions : {{ activity.title }}</h2>

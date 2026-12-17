@@ -98,6 +98,25 @@
                                                     {% endif %}
                                                 </form>
                                             </div>
+                                        {% else %}
+                                            <div class="card-footer bg-white border-0 pt-0 px-3 pb-3 position-relative" style="z-index: 2;">
+                                                <form method="post" action="{% url 'clone_bank_activity' activity.id %}" class="m-0">
+                                                    {% csrf_token %}
+                                                    <label class="visually-hidden" for="clone-session-{{ activity.id }}">Séance de destination</label>
+                                                    <select name="session_id" id="clone-session-{{ activity.id }}" class="form-select form-select-sm mb-2">
+                                                        <option value="">Cloner sans rattacher</option>
+                                                        {% for session in editable_sessions %}
+                                                            <option value="{{ session.id }}">
+                                                                {{ session.sequence.name }} — Séance {{ session.order }} : {{ session.name }}
+                                                            </option>
+                                                        {% endfor %}
+                                                    </select>
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary w-100 rounded-pill">
+                                                        <i class="bi bi-files" aria-hidden="true"></i>
+                                                        Cloner pour modifier
+                                                    </button>
+                                                </form>
+                                            </div>
                                         {% endif %}
                                     </article>
                                 </div>

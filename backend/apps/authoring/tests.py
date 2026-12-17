@@ -1342,3 +1342,177 @@ class ActivityBankTests(RevisetechTestCase):
         response = self.client.get(reverse("activity_bank"))
 
         self.assertEqual(response.status_code, 403)
+
+
+class BankCloneTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.source_sequence, self.source_session, self.source_quiz = (
+            self.make_published_quiz()
+        )
+        self.target_sequence = self.make_sequence(name="Ma séquence cible")
+        self.target_session = self.make_session(
+            self.target_sequence, name="Séance cible"
+        )
+        self.login(self.designer)
+
+    def test_the_designer_bank_offers_a_clone_form(self):
+        response = self.client.get(reverse("activity_bank"))
+
+        self.assertContains(
+            response,
+            reverse("clone_bank_activity", args=[self.source_quiz.id]),
+        )
+        self.assertContains(response, 'name="session_id"')
+        self.assertContains(response, self.target_session.name)
+
+    def test_cloning_creates_an_owned_copy_and_opens_it_for_editing(self):
+        response = self.client.post(
+            reverse("clone_bank_activity", args=[self.source_quiz.id]),
+            {},
+        )
+        clone = Activity.objects.get(cloned_from=self.source_quiz)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response["Location"],
+            reverse("edit_activity", args=[clone.id]),
+        )
+        self.assertEqual(clone.creator, self.designer)
+        self.assertFalse(clone.is_local)
+        self.assertEqual(clone.title, f"{self.source_quiz.title} (Copie)")
+        self.assertEqual(
+            clone.questions.count(),
+            self.source_quiz.questions.count(),
+        )
+        self.assertFalse(clone.sessions.exists())
+
+        edit = self.client.get(reverse("edit_activity", args=[clone.id]))
+        questions = self.client.get(
+            reverse("manage_quiz_questions", args=[clone.id])
+        )
+        self.assertEqual(edit.status_code, 200)
+        self.assertContains(edit, "Rattacher à une séance")
+        self.assertEqual(questions.status_code, 200)
+
+    def test_cloning_into_a_session_attaches_and_flags_the_sequence(self):
+        response = self.client.post(
+            reverse("clone_bank_activity", args=[self.source_quiz.id]),
+            {"session_id": self.target_session.id},
+        )
+        clone = Activity.objects.get(cloned_from=self.source_quiz)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            SessionActivity.objects.filter(
+                session=self.target_session,
+                activity=clone,
+            ).exists()
+        )
+        self.target_sequence.refresh_from_db()
+        self.assertTrue(self.target_sequence.has_unreviewed_changes)
+
+    def test_a_detached_clone_can_be_attached_later(self):
+        self.client.post(
+            reverse("clone_bank_activity", args=[self.source_quiz.id]),
+            {},
+        )
+        clone = Activity.objects.get(cloned_from=self.source_quiz)
+
+        response = self.client.post(
+            reverse("attach_activity_to_session", args=[clone.id]),
+            {"session_id": self.target_session.id},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            SessionActivity.objects.filter(
+                session=self.target_session,
+                activity=clone,
+            ).exists()
+        )
+        self.target_sequence.refresh_from_db()
+        self.assertTrue(self.target_sequence.has_unreviewed_changes)
+
+    def test_the_owner_can_turn_the_clone_into_an_evaluation_or_challenge(self):
+        self.client.post(
+            reverse("clone_bank_activity", args=[self.source_quiz.id]),
+            {},
+        )
+        clone = Activity.objects.get(cloned_from=self.source_quiz)
+
+        response = self.client.post(
+            reverse("edit_activity", args=[clone.id]),
+            {
+                "title": clone.title,
+                "activity_type": "EVALUATION",
+                "is_challenge": "on",
+                "difficulty": "2",
+                "objective": "Évaluer la séquence.",
+                "content": "Consignes.",
+                "external_url": "",
+            },
+        )
+
+        clone.refresh_from_db()
+        self.source_quiz.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(clone.activity_type, "EVALUATION")
+        self.assertTrue(clone.is_challenge)
+        self.assertEqual(clone.difficulty, 2)
+        self.assertEqual(self.source_quiz.activity_type, "QUIZ")
+        self.assertFalse(self.source_quiz.is_challenge)
+
+    def test_the_owner_can_add_questions_to_a_detached_clone(self):
+        self.client.post(
+            reverse("clone_bank_activity", args=[self.source_quiz.id]),
+            {},
+        )
+        clone = Activity.objects.get(cloned_from=self.source_quiz)
+
+        response = self.client.post(
+            reverse("manage_quiz_questions", args=[clone.id]),
+            {
+                "text": "Nouvelle question",
+                "order": 2,
+                "choice_1": "Oui",
+                "choice_2": "Non",
+                "choice_3": "",
+                "choice_4": "",
+                "correct_choice": "1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(clone.questions.count(), 2)
+
+    def test_another_designer_cannot_edit_or_attach_the_clone(self):
+        self.client.post(
+            reverse("clone_bank_activity", args=[self.source_quiz.id]),
+            {},
+        )
+        clone = Activity.objects.get(cloned_from=self.source_quiz)
+        self.login(self.other_designer)
+
+        edit = self.client.get(reverse("edit_activity", args=[clone.id]))
+        attach = self.client.post(
+            reverse("attach_activity_to_session", args=[clone.id]),
+            {"session_id": self.target_session.id},
+        )
+
+        self.assertEqual(edit.status_code, 404)
+        self.assertEqual(attach.status_code, 404)
+
+    def test_a_draft_activity_cannot_be_cloned_from_the_bank(self):
+        draft = self.make_quiz(
+            self.make_session(self.make_sequence()),
+            title="Brouillon",
+        )
+
+        response = self.client.post(
+            reverse("clone_bank_activity", args=[draft.id]),
+            {},
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(Activity.objects.filter(cloned_from=draft).exists())

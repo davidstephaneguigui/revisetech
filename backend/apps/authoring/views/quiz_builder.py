@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.forms import inlineformset_factory
-from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -14,6 +14,7 @@ from apps.pedagogy.services import (
 )
 
 from ..forms import ActivityForm, ChoiceForm, QuestionForm
+from .proposals import _editable_sessions
 
 
 def _redirect_if_activity_read_only(request, activity):
@@ -43,23 +44,23 @@ def _redirect_if_activity_read_only(request, activity):
 @login_required
 @is_designer
 def edit_activity(request, activity_id):
-    """Display and save edits to an activity linked to the designer's sequence."""
-    activity = get_object_or_404(Activity, pk=activity_id)
+    """Display and save edits to an activity owned or linked to the designer."""
+    activity = get_object_or_404(
+        Activity.objects.filter(
+            Q(sessions__sequence__creator=request.user) | Q(creator=request.user)
+        ).distinct(),
+        pk=activity_id,
+    )
     session = (
         activity.sessions.filter(sequence__creator=request.user)
         .select_related("sequence__chapter")
         .order_by("pk")
         .first()
     )
-    if session is None:
-        raise Http404("Cette activité est introuvable.")
 
     blocked = _redirect_if_activity_read_only(request, activity)
     if blocked is not None:
         return blocked
-
-    sequence = session.sequence
-    chapter = sequence.chapter
 
     if request.method == "POST":
         form = ActivityForm(request.POST, request.FILES, instance=activity)
@@ -67,31 +68,54 @@ def edit_activity(request, activity_id):
             form.save()
             flag_activity_sequences_for_review(activity)
             messages.success(request, "L’activité a été modifiée avec succès.")
+            if session is None:
+                return redirect("edit_activity", activity_id=activity.pk)
             return redirect("manage_session", session_id=session.pk)
     else:
         form = ActivityForm(instance=activity)
 
     breadcrumbs = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
-        {
-            "label": chapter.name,
-            "url": reverse("designer_chapter_detail", args=[chapter.pk]),
-        },
-        {
-            "label": sequence.name,
-            "url": reverse("manage_sequence", args=[sequence.pk]),
-        },
-        {
-            "label": session.name,
-            "url": reverse("manage_session", args=[session.pk]),
-        },
-        {"label": activity.title, "url": None},
     ]
+    if session is not None:
+        sequence = session.sequence
+        chapter = sequence.chapter
+        breadcrumbs.extend(
+            [
+                {
+                    "label": chapter.name,
+                    "url": reverse("designer_chapter_detail", args=[chapter.pk]),
+                },
+                {
+                    "label": sequence.name,
+                    "url": reverse("manage_sequence", args=[sequence.pk]),
+                },
+                {
+                    "label": session.name,
+                    "url": reverse("manage_session", args=[session.pk]),
+                },
+            ]
+        )
+    else:
+        breadcrumbs.append(
+            {"label": "Banque des activités", "url": reverse("activity_bank")}
+        )
+    breadcrumbs.append({"label": activity.title, "url": None})
 
     return render(
         request,
         "authoring/edit_activity.html",
-        {"activity": activity, "form": form, "breadcrumbs": breadcrumbs},
+        {
+            "activity": activity,
+            "form": form,
+            "breadcrumbs": breadcrumbs,
+            "session": session,
+            "editable_sessions": (
+                _editable_sessions(request.user)
+                if activity.creator_id == request.user.pk
+                else None
+            ),
+        },
     )
 
 
@@ -102,7 +126,13 @@ def delete_question(request, question_id):
     """
     Delete a specific question and its choices.
     """
-    question = get_object_or_404(Question, id=question_id, activity__sessions__sequence__creator=request.user)
+    question = get_object_or_404(
+        Question.objects.filter(
+            Q(activity__sessions__sequence__creator=request.user)
+            | Q(activity__creator=request.user)
+        ).distinct(),
+        id=question_id,
+    )
     activity = question.activity
 
     blocked = _redirect_if_activity_read_only(request, activity)
@@ -122,7 +152,12 @@ def manage_quiz_questions(request, activity_id):
     """
     Display the questions of a quiz and handle adding a new one.
     """
-    activity = get_object_or_404(Activity, id=activity_id, sessions__sequence__creator=request.user)
+    activity = get_object_or_404(
+        Activity.objects.filter(
+            Q(sessions__sequence__creator=request.user) | Q(creator=request.user)
+        ).distinct(),
+        id=activity_id,
+    )
 
     blocked = _redirect_if_activity_read_only(request, activity)
     if blocked is not None:
@@ -130,7 +165,10 @@ def manage_quiz_questions(request, activity_id):
     
     if activity.activity_type not in {'QUIZ', 'EXERCISE', 'EVALUATION'}:
         messages.error(request, "Cette activité n'a pas de questions.")
-        return redirect('manage_session', session_id=activity.sessions.first().id)
+        session = activity.sessions.first()
+        if session is None:
+            return redirect('edit_activity', activity_id=activity.id)
+        return redirect('manage_session', session_id=session.id)
     
     # Calculate the next order number
     last_question = activity.questions.order_by('-order').first()
@@ -180,7 +218,13 @@ def manage_question_choices(request, question_id):
     """
     Display and handle the choices (answers) for a specific question.
     """
-    question = get_object_or_404(Question, id=question_id, activity__sessions__sequence__creator=request.user)
+    question = get_object_or_404(
+        Question.objects.filter(
+            Q(activity__sessions__sequence__creator=request.user)
+            | Q(activity__creator=request.user)
+        ).distinct(),
+        id=question_id,
+    )
 
     blocked = _redirect_if_activity_read_only(request, question.activity)
     if blocked is not None:

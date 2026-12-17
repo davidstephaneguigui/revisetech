@@ -12,13 +12,47 @@
             <header class="d-flex flex-wrap align-items-center gap-2 mb-4">
                 <h2 class="mb-0">Modifier l’activité</h2>
 
-                <a
-                    href="{% url 'manage_session' activity.sessions.first.id %}"
-                    class="btn btn-outline-secondary rounded-pill px-3 ms-auto"
-                >
-                    Retour à la séance
-                </a>
+                {% if session %}
+                    <a
+                        href="{% url 'manage_session' session.id %}"
+                        class="btn btn-outline-secondary rounded-pill px-3 ms-auto"
+                    >
+                        Retour à la séance
+                    </a>
+                {% else %}
+                    <a
+                        href="{% url 'activity_bank' %}"
+                        class="btn btn-outline-secondary rounded-pill px-3 ms-auto"
+                    >
+                        Retour à la banque
+                    </a>
+                {% endif %}
             </header>
+
+            {% if editable_sessions %}
+                <section class="card shadow-sm border-0 mb-4" style="border-radius: 12px;">
+                    <div class="card-body p-4">
+                        <h3 class="h6 fw-bold mb-3">Rattacher à une séance</h3>
+                        <form method="post" action="{% url 'attach_activity_to_session' activity.id %}" class="d-flex flex-wrap gap-2 align-items-end">
+                            {% csrf_token %}
+                            <div class="flex-grow-1">
+                                <label class="visually-hidden" for="attach-session">Séance</label>
+                                <select name="session_id" id="attach-session" class="form-select" required>
+                                    <option value="" disabled selected>Choisir une séance</option>
+                                    {% for candidate in editable_sessions %}
+                                        <option value="{{ candidate.id }}">
+                                            {{ candidate.sequence.name }} — Séance {{ candidate.order }} : {{ candidate.name }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-outline-primary rounded-pill px-3">
+                                Rattacher
+                            </button>
+                        </form>
+                    </div>
+                </section>
+            {% endif %}
 
             <div class="card shadow-sm border-0" style="border-radius: 12px;">
                 <div class="card-body p-4">
@@ -45,7 +79,11 @@
                         {% endfor %}
 
                         <div class="d-flex justify-content-end gap-2 mt-4">
-                            <a href="{% url 'manage_session' activity.sessions.first.id %}" class="btn btn-outline-secondary rounded-pill px-4">Annuler</a>
+                            {% if session %}
+                                <a href="{% url 'manage_session' session.id %}" class="btn btn-outline-secondary rounded-pill px-4">Annuler</a>
+                            {% else %}
+                                <a href="{% url 'activity_bank' %}" class="btn btn-outline-secondary rounded-pill px-4">Annuler</a>
+                            {% endif %}
                             <button type="submit" class="btn btn-primary rounded-pill px-4">Enregistrer les modifications</button>
                         </div>
                     </form>

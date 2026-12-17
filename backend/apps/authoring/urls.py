@@ -37,5 +37,15 @@ urlpatterns = [
     path('proposals/', views.designer_proposals, name='designer_proposals'),
     path('proposals/<int:proposal_id>/<str:action>/', views.handle_proposal, name='handle_proposal'),
     path('activity-bank/', views.activity_bank, name='activity_bank'),
+    path(
+        'activity-bank/<int:activity_id>/clone/',
+        views.clone_bank_activity,
+        name='clone_bank_activity',
+    ),
+    path(
+        'activity/<int:activity_id>/attach/',
+        views.attach_activity_to_session,
+        name='attach_activity_to_session',
+    ),
     path('chapter/<int:chapter_id>/', views.designer_chapter_detail, name='designer_chapter_detail'),
 ]

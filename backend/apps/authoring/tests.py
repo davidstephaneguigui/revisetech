@@ -628,6 +628,32 @@ class DesignerValidatedTests(RevisetechTestCase):
         response = self.client.get(reverse("designer_validated"))
         self.assertEqual(response.status_code, 403)
 
+    def test_a_validated_sequence_returns_to_the_validated_list(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        self.login(self.designer)
+
+        response = self.client.get(
+            reverse("manage_sequence", args=[sequence.id])
+        )
+
+        self.assertContains(
+            response,
+            f'href="{reverse("designer_validated")}"',
+        )
+
+    def test_a_draft_sequence_still_returns_to_the_atelier(self):
+        sequence = self.make_sequence(status="EN_COURS")
+        self.login(self.designer)
+
+        response = self.client.get(
+            reverse("manage_sequence", args=[sequence.id])
+        )
+
+        self.assertContains(
+            response,
+            f'href="{reverse("designer_dashboard")}"',
+        )
+
 
 class DesignerAtelierTests(RevisetechTestCase):
     def test_the_atelier_shows_each_session_inside_its_sequence(self):

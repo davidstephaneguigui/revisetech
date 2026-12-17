@@ -60,10 +60,17 @@
 
 
                     <!-- Bouton retour -->
-                    <a href="{% url 'designer_dashboard' %}{% if request.GET.from_status %}?status={{ request.GET.from_status|urlencode }}{% endif %}" class="btn btn-outline-secondary rounded-pill">
-                        <i class="bi bi-arrow-left" aria-hidden="true"></i>
-                        Retour
-                    </a>
+                    {% if sequence.status == 'VALIDEE' %}
+                        <a href="{% url 'designer_validated' %}" class="btn btn-outline-secondary rounded-pill">
+                            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                            Retour
+                        </a>
+                    {% else %}
+                        <a href="{% url 'designer_dashboard' %}{% if request.GET.from_status %}?status={{ request.GET.from_status|urlencode }}{% endif %}" class="btn btn-outline-secondary rounded-pill">
+                            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                            Retour
+                        </a>
+                    {% endif %}
                 </div>
             </div>
 

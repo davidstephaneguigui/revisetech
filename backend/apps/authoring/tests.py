@@ -1280,7 +1280,7 @@ class ActivityBankTests(RevisetechTestCase):
         tabs = {tab["key"]: tab["activities"] for tab in response.context["tabs"]}
         self.assertIn(challenge, tabs["defis"])
         self.assertNotIn(challenge, tabs["exercices"])
-        self.assertContains(response, "#6a1b9a")
+        self.assertContains(response, "bank-tab--defis")
         self.assertContains(response, "Défi binaire")
 
     def test_reuse_count_counts_direct_clones(self):
@@ -1299,6 +1299,31 @@ class ActivityBankTests(RevisetechTestCase):
         )
         self.assertEqual(listed.reuse_count, 2)
         self.assertContains(response, "2 réutilisations")
+
+    def test_a_card_click_leads_to_the_activity_detail(self):
+        activity = Activity.objects.create(
+            title="Activité détaillée",
+            activity_type="COURSE",
+            objective="Comprendre le binaire.",
+            content="Description complète.",
+            external_url="https://example.com/binaire",
+        )
+        ActivityProposal.objects.create(
+            activity=activity,
+            teacher=self.teacher,
+            status="ACCEPTED",
+        )
+        self.login(self.designer)
+
+        bank = self.client.get(reverse("activity_bank"))
+        detail = self.client.get(reverse("activity_detail", args=[activity.id]))
+
+        self.assertContains(bank, "stretched-link")
+        self.assertContains(bank, reverse("activity_detail", args=[activity.id]))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "Comprendre le binaire.")
+        self.assertContains(detail, "Description complète.")
+        self.assertContains(detail, "https://example.com/binaire")
 
     def test_teacher_bank_uses_the_same_grid_with_class_form(self):
         _, _, quiz = self.make_published_quiz()

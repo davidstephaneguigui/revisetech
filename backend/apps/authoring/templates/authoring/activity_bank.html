@@ -22,7 +22,7 @@
             {% for tab in tabs %}
                 <li class="nav-item" role="presentation">
                     <button
-                        class="nav-link {% if forloop.first %}active{% endif %}"
+                        class="nav-link bank-tab{% if tab.key == 'defis' %} bank-tab--defis{% endif %} {% if forloop.first %}active{% endif %}"
                         id="bank-tab-{{ tab.key }}"
                         type="button"
                         role="tab"
@@ -30,7 +30,6 @@
                         data-bs-target="#bank-pane-{{ tab.key }}"
                         aria-controls="bank-pane-{{ tab.key }}"
                         aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"
-                        {% if tab.key == 'defis' %}style="background-color: #6a1b9a; color: #ffffff;"{% endif %}
                     >
                         {{ tab.label }}
                         <span class="badge rounded-pill bg-light text-body border ms-1">
@@ -52,9 +51,13 @@
                         <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-2">
                             {% for activity in tab.activities %}
                                 <div class="col">
-                                    <article class="card h-100 border-0 shadow-sm rounded-4">
+                                    <article class="card h-100 border-0 shadow-sm rounded-4 position-relative">
                                         <div class="card-body p-3 d-flex flex-column">
-                                            <h4 class="h6 fw-bold text-dark mb-2">{{ activity.title }}</h4>
+                                            <h4 class="h6 fw-bold text-dark mb-2">
+                                                <a href="{% url 'activity_detail' activity.id %}" class="text-body text-decoration-none stretched-link">
+                                                    {{ activity.title }}
+                                                </a>
+                                            </h4>
                                             <div class="d-flex flex-wrap gap-1 mb-2">
                                                 <span class="badge bg-info text-dark">
                                                     {{ activity.get_activity_type_display }}
@@ -71,7 +74,7 @@
                                         </div>
 
                                         {% if bank_mode == 'teacher' %}
-                                            <div class="card-footer bg-white border-0 pt-0 px-3 pb-3">
+                                            <div class="card-footer bg-white border-0 pt-0 px-3 pb-3 position-relative" style="z-index: 2;">
                                                 <form method="post" action="{% url 'import_global_activity' activity.id %}" class="m-0">
                                                     {% csrf_token %}
                                                     {% if classes %}

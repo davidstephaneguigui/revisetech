@@ -102,11 +102,13 @@ class DashboardHomeTests(RevisetechTestCase):
         context = self.client.get(reverse("teacher_space_home")).context
         self.assertEqual((context["classes_count"], context["students_count"]), (0, 0))
 
-    def test_teacher_home_offers_classes_and_results(self):
+    def test_teacher_home_offers_classes_results_and_bank(self):
         self.login(self.teacher)
         response = self.client.get(reverse("teacher_space_home"))
         self.assertContains(response, f'href="{reverse("teacher_classes")}"')
         self.assertContains(response, f'href="{reverse("teacher:results")}"')
+        self.assertContains(response, "Banque des activités")
+        self.assertContains(response, f'href="{reverse("teacher:activity_bank")}"')
 
     def test_help_page_adapts_to_the_role(self):
         for user, role in ((self.student, "Élève"), (self.regulator2, "Régulateur")):

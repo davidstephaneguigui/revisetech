@@ -8,7 +8,7 @@
         <h4 class="text-muted mb-4">Espace {{ role }}</h4>
     </div>
 
-    <div class="space-grid{% if role == 'Enseignant' or role == 'Régulateur' %} space-grid--three{% endif %}">
+    <div class="space-grid{% if role == 'Régulateur' %} space-grid--three{% endif %}">
 
         {% if role == 'Élève' %}
             <!-- Mes cours (ou Mon Espace) -->
@@ -39,7 +39,6 @@
                     </div>
                 </a>
             </div>
-
             <!-- Préparation -->
             <div>
                 <a href="{% url 'teacher:preparation' %}" class="text-decoration-none">
@@ -51,7 +50,17 @@
                     </div>
                 </a>
             </div>
-
+            <!-- Banque des activités -->
+            <div>
+                <a href="{% url 'teacher:activity_bank' %}" class="text-decoration-none">
+                    <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
+                        <div class="fs-1 mb-2">{% icon "puzzle" %}</div>
+                        <h5 class="fw-bold text-dark">Banque des activités</h5>
+                        <h2 class="display-5 fw-bold text-primary mb-0 mt-3">{% icon "arrow-right" %}</h2>
+                        <p class="text-muted small mb-0">Activités partagées</p>
+                    </div>
+                </a>
+            </div>            
             <!-- Résultats -->
             <div>
                 <a href="{% url 'teacher:results' %}" class="text-decoration-none">

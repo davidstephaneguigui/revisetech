@@ -64,7 +64,7 @@ def import_global_activity(request, activity_id):
     class_id = request.POST.get("class_id")
     if not class_id:
         messages.error(request, "Choisissez une classe avant d'utiliser cette activité.")
-        return redirect("activity_bank")
+        return redirect("teacher:activity_bank")
 
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
     session = global_activity.sessions.filter(
@@ -76,7 +76,7 @@ def import_global_activity(request, activity_id):
             request,
             f"La séquence de cette activité n'est pas attribuée à la classe {classe.name}.",
         )
-        return redirect("activity_bank")
+        return redirect("teacher:activity_bank")
 
     local_activity = clone_activity(global_activity, creator=request.user, classe=classe)
     SessionActivity.objects.create(

@@ -26,6 +26,7 @@ from apps.authoring.prompts import PROMPTS, prompt_text
 from apps.classroom.models import ActivitySelection
 from apps.classroom.utils import can_student_access_activity
 from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
+from apps.pedagogy.services import clone_activity
 from apps.testing import RevisetechTestCase
 
 INTENTION = {
@@ -1231,3 +1232,88 @@ class ImportGuideTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], reverse("manage_session", args=[session.pk]))
         self.assertEqual(session.phases.count(), 2)
+
+
+class ActivityBankTests(RevisetechTestCase):
+    def test_designer_bank_lists_validated_and_accepted_activities_without_class_form(self):
+        _, _, quiz = self.make_published_quiz()
+        accepted = Activity.objects.create(
+            title="Activité acceptée",
+            activity_type="COURSE",
+        )
+        ActivityProposal.objects.create(
+            activity=accepted,
+            teacher=self.teacher,
+            status="ACCEPTED",
+        )
+        self.login(self.designer)
+
+        response = self.client.get(reverse("activity_bank"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["bank_mode"], "designer")
+        self.assertEqual(
+            [crumb["label"] for crumb in response.context["breadcrumbs"]],
+            ["Accueil", "Banque des activités"],
+        )
+        self.assertContains(response, quiz.title)
+        self.assertContains(response, accepted.title)
+        self.assertContains(response, "row-cols-lg-6")
+        self.assertNotContains(response, 'name="class_id"')
+
+    def test_challenges_live_in_the_purple_tab_and_not_in_type_tabs(self):
+        challenge = Activity.objects.create(
+            title="Défi binaire",
+            activity_type="EXERCISE",
+            is_challenge=True,
+            difficulty=1,
+        )
+        ActivityProposal.objects.create(
+            activity=challenge,
+            teacher=self.teacher,
+            status="ACCEPTED",
+        )
+        self.login(self.designer)
+
+        response = self.client.get(reverse("activity_bank"))
+
+        tabs = {tab["key"]: tab["activities"] for tab in response.context["tabs"]}
+        self.assertIn(challenge, tabs["defis"])
+        self.assertNotIn(challenge, tabs["exercices"])
+        self.assertContains(response, "#6a1b9a")
+        self.assertContains(response, "Défi binaire")
+
+    def test_reuse_count_counts_direct_clones(self):
+        _, _, quiz = self.make_published_quiz()
+        clone_activity(quiz, creator=self.other_designer)
+        first_clone = clone_activity(quiz, creator=self.teacher)
+        clone_activity(first_clone, creator=self.teacher)
+        self.login(self.designer)
+
+        response = self.client.get(reverse("activity_bank"))
+
+        listed = next(
+            item
+            for item in response.context["tabs"][0]["activities"]
+            if item.pk == quiz.pk
+        )
+        self.assertEqual(listed.reuse_count, 2)
+        self.assertContains(response, "2 réutilisations")
+
+    def test_teacher_bank_uses_the_same_grid_with_class_form(self):
+        _, _, quiz = self.make_published_quiz()
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("teacher:activity_bank"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["bank_mode"], "teacher")
+        self.assertContains(response, quiz.title)
+        self.assertContains(response, 'name="class_id"')
+
+    def test_teacher_cannot_open_the_designer_bank(self):
+        self.login(self.teacher)
+
+        response = self.client.get(reverse("activity_bank"))
+
+        self.assertEqual(response.status_code, 403)

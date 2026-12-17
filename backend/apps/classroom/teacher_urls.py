@@ -9,6 +9,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from apps.core.views import space_home
+from apps.authoring.views import teacher_activity_bank
 
 from . import views
 
@@ -18,6 +19,7 @@ urlpatterns = [
     path('', space_home, {'space': 'Enseignant'}, name='home'),
     path('classes/', views.teacher_dashboard, name='classes'),
     path('preparation/', views.teacher_preparation, name='preparation'),
+    path('activity-bank/', teacher_activity_bank, name='activity_bank'),
     path('sequences/', views.teacher_sequences, name='sequences'),
     path(
         'sequences/<int:sequence_id>/',

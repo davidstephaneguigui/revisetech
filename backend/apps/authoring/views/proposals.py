@@ -1,12 +1,14 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer, is_teacher
 from apps.classroom.models import ActivitySelection
+from apps.learning.catalogue import catalogue_all_activities
 from apps.pedagogy.models import Activity
 
 from ..models import ActivityProposal
@@ -73,26 +75,102 @@ def handle_proposal(request, proposal_id, action):
     return redirect('designer_proposals')
 
 
+def _activity_bank_context(request, bank_mode):
+    """Build the shared grid context for designers and teachers."""
+    validated_ids = catalogue_all_activities().values("pk")
+    accepted_ids = ActivityProposal.objects.filter(status="ACCEPTED").values(
+        "activity_id"
+    )
+    activities = list(
+        Activity.objects.filter(
+            Q(pk__in=validated_ids) | Q(pk__in=accepted_ids),
+            is_local=False,
+        )
+        .annotate(reuse_count=Count("clones", distinct=True))
+        .order_by("title", "pk")
+    )
+    regular = [activity for activity in activities if not activity.is_challenge]
+    challenges = [activity for activity in activities if activity.is_challenge]
+    tabs = [
+        {"key": "all", "label": "Toutes", "activities": activities},
+        {
+            "key": "course",
+            "label": "Cours",
+            "activities": [
+                activity for activity in regular
+                if activity.activity_type == "COURSE"
+            ],
+        },
+        {
+            "key": "tp",
+            "label": "TP",
+            "activities": [
+                activity for activity in regular
+                if activity.activity_type == "TP"
+            ],
+        },
+        {
+            "key": "exercices",
+            "label": "Exercices",
+            "activities": [
+                activity for activity in regular
+                if activity.activity_type == "EXERCISE"
+            ],
+        },
+        {
+            "key": "quiz",
+            "label": "Quiz",
+            "activities": [
+                activity for activity in regular
+                if activity.activity_type == "QUIZ"
+            ],
+        },
+        {
+            "key": "evaluations",
+            "label": "Évaluations",
+            "activities": [
+                activity for activity in regular
+                if activity.activity_type == "EVALUATION"
+            ],
+        },
+        {
+            "key": "defis",
+            "label": "Défis",
+            "activities": challenges,
+        },
+    ]
+
+    context = {
+        "bank_mode": bank_mode,
+        "tabs": tabs,
+        "activities_count": len(activities),
+        "breadcrumbs": [
+            {"label": "Accueil", "url": reverse("dashboard_home")},
+            {"label": "Banque des activités", "url": None},
+        ],
+    }
+    if bank_mode == "teacher":
+        context["classes"] = request.user.main_classes.order_by("name", "id")
+    return context
+
+
+@login_required
+@is_designer
+def activity_bank(request):
+    """Display the shared bank in designer mode."""
+    return render(
+        request,
+        "authoring/activity_bank.html",
+        _activity_bank_context(request, "designer"),
+    )
+
+
 @login_required
 @is_teacher
-def activity_bank(request):
-    # On récupère les activités globales qui ont été promues par un enseignant
-    # (c'est-à-dire qui ont une proposition avec le statut ACCEPTED)
-    promoted_activities = Activity.objects.filter(
-        is_local=False, 
-        authoring_proposals__status='ACCEPTED'
-    ).distinct().order_by('-id')
-    
-    breadcrumbs = [
-        {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Banque des activités', 'url': None}
-    ]
-    
-    context = {
-        'promoted_activities': promoted_activities,
-        'classes': request.user.main_classes.order_by('name', 'id'),
-        'breadcrumbs': breadcrumbs
-    }
-    return render(request, 'authoring/activity_bank.html', context)
-
-
+def teacher_activity_bank(request):
+    """Display the shared bank in teacher mode."""
+    return render(
+        request,
+        "authoring/activity_bank.html",
+        _activity_bank_context(request, "teacher"),
+    )

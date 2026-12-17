@@ -1652,7 +1652,7 @@ class ActivityBankImportTests(RevisetechTestCase):
         response = self.client.post(reverse("import_global_activity", args=[self.quiz.id]))
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response["Location"], reverse("activity_bank"))
+        self.assertEqual(response["Location"], reverse("teacher:activity_bank"))
         self.assertFalse(Activity.objects.filter(is_local=True).exists())
 
     def test_another_teachers_class_is_refused(self):
@@ -1680,7 +1680,7 @@ class ActivityBankImportTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response["Location"], reverse("activity_bank"))
+        self.assertEqual(response["Location"], reverse("teacher:activity_bank"))
         self.assertFalse(Activity.objects.filter(is_local=True).exists())
 
     def test_the_bank_lists_the_teachers_classes_in_the_form(self):
@@ -1691,7 +1691,7 @@ class ActivityBankImportTests(RevisetechTestCase):
             activity=shared, teacher=self.teacher, status="ACCEPTED"
         )
 
-        response = self.client.get(reverse("activity_bank"))
+        response = self.client.get(reverse("teacher:activity_bank"))
 
         self.assertEqual(
             list(response.context["classes"]), [self.classe, self.second_classe]

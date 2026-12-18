@@ -8,8 +8,8 @@ class pages. This module declares the first two only; the historical paths in
 from django.urls import path
 from django.views.generic import RedirectView
 
-from apps.core.views import space_home
 from apps.authoring.views import teacher_activity_bank
+from apps.core.views import space_home
 
 from . import views
 

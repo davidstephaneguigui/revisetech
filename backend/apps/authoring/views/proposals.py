@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer, is_teacher
 from apps.classroom.models import ActivitySelection
+from apps.classroom.utils import get_assignable_sequences
 from apps.learning.catalogue import catalogue_all_activities
 from apps.pedagogy.models import Activity, Session
 from apps.pedagogy.services import (
@@ -107,6 +108,23 @@ def _editable_sessions(user):
     )
 
 
+def _teacher_targets(user):
+    """Return the teacher's classes with their preparable sessions."""
+    assignable = get_assignable_sequences(user)
+    targets = []
+    for classe in user.main_classes.order_by("name", "id"):
+        sessions = (
+            Session.objects.filter(
+                sequence__in=assignable,
+                sequence__classes=classe,
+            )
+            .select_related("sequence")
+            .order_by("sequence__name", "sequence_id", "order", "pk")
+        )
+        targets.append({"classe": classe, "sessions": sessions})
+    return targets
+
+
 def _owned_clones(user):
     """Return the designer's cloned activities, most recent first."""
     return list(
@@ -186,6 +204,7 @@ def _activity_bank_context(request, bank_mode):
     }
     if bank_mode == "teacher":
         context["classes"] = request.user.main_classes.order_by("name", "id")
+        context["teacher_targets"] = _teacher_targets(request.user)
     else:
         context["editable_sessions"] = _editable_sessions(request.user)
         clones = _owned_clones(request.user)

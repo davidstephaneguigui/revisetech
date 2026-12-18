@@ -225,6 +225,19 @@
                                             <option value="{{ classe.id }}">{{ classe.name }}</option>
                                         {% endfor %}
                                     </select>
+                                    <label for="modal-teacher-session-{{ activity.id }}" class="form-label small fw-bold mt-2">Séance</label>
+                                    <select name="session_id" id="modal-teacher-session-{{ activity.id }}" class="form-select" required>
+                                        <option value="" disabled selected>Choisir une séance</option>
+                                        {% for target in teacher_targets %}
+                                            <optgroup label="{{ target.classe.name }}">
+                                                {% for session in target.sessions %}
+                                                    <option value="{{ session.id }}">
+                                                        {{ session.sequence.name }} — Séance {{ session.order }} : {{ session.name }}
+                                                    </option>
+                                                {% endfor %}
+                                            </optgroup>
+                                        {% endfor %}
+                                    </select>
                                 {% else %}
                                     <p class="text-muted small mb-0">Créez une classe pour utiliser cette activité.</p>
                                 {% endif %}

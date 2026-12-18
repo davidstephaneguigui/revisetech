@@ -1771,7 +1771,10 @@ class ActivityBankImportTests(RevisetechTestCase):
     def test_the_imported_activity_goes_to_the_chosen_class(self):
         response = self.client.post(
             reverse("import_global_activity", args=[self.quiz.id]),
-            {"class_id": self.second_classe.id},
+            {
+                "class_id": self.second_classe.id,
+                "session_id": self.session.id,
+            },
         )
 
         local = Activity.objects.get(is_local=True, title__startswith=self.quiz.title)
@@ -1788,6 +1791,89 @@ class ActivityBankImportTests(RevisetechTestCase):
             reverse("prepare_session", args=[self.second_classe.id, self.session.id]),
         )
 
+    def test_the_imported_activity_goes_to_the_chosen_session(self):
+        target_session = self.make_session(
+            self.sequence,
+            order=2,
+            name="Séance cible",
+            is_validated=True,
+        )
+
+        response = self.client.post(
+            reverse("import_global_activity", args=[self.quiz.id]),
+            {"class_id": self.classe.id, "session_id": target_session.id},
+        )
+
+        local = Activity.objects.get(is_local=True, title__startswith=self.quiz.title)
+        self.assertTrue(
+            SessionActivity.objects.filter(
+                session=target_session,
+                activity=local,
+                is_validated=True,
+            ).exists()
+        )
+        self.assertFalse(
+            SessionActivity.objects.filter(
+                session=self.session,
+                activity=local,
+            ).exists()
+        )
+        self.assertEqual(
+            response["Location"],
+            reverse("prepare_session", args=[self.classe.id, target_session.id]),
+        )
+
+    def test_an_evaluation_is_imported_into_the_chosen_session_and_prepared(self):
+        evaluation = Activity.objects.create(
+            title="Évaluation cible",
+            activity_type="EVALUATION",
+        )
+        evaluation.sessions.add(self.session)
+        SessionActivity.objects.filter(
+            session=self.session,
+            activity=evaluation,
+        ).update(is_validated=True)
+        target_session = self.make_session(
+            self.sequence,
+            order=2,
+            name="Séance évaluation",
+            is_validated=True,
+        )
+
+        response = self.client.post(
+            reverse("import_global_activity", args=[evaluation.id]),
+            {"class_id": self.classe.id, "session_id": target_session.id},
+        )
+
+        local = Activity.objects.get(
+            is_local=True,
+            title__startswith="Évaluation cible",
+        )
+        self.assertEqual(local.activity_type, "EVALUATION")
+        self.assertTrue(
+            SessionActivity.objects.filter(
+                session=target_session,
+                activity=local,
+                is_validated=True,
+            ).exists()
+        )
+        self.assertFalse(
+            SessionActivity.objects.filter(
+                session=self.session,
+                activity=local,
+            ).exists()
+        )
+        self.assertEqual(
+            response["Location"],
+            reverse("prepare_session", args=[self.classe.id, target_session.id]),
+        )
+
+        prepare = self.client.get(
+            reverse("prepare_session", args=[self.classe.id, target_session.id])
+        )
+        self.assertContains(prepare, "Évaluation cible")
+        self.assertIn(local, list(prepare.context["all_activities"]))
+
     def test_a_missing_class_is_refused(self):
         response = self.client.post(reverse("import_global_activity", args=[self.quiz.id]))
 
@@ -1803,7 +1889,7 @@ class ActivityBankImportTests(RevisetechTestCase):
 
         response = self.client.post(
             reverse("import_global_activity", args=[self.quiz.id]),
-            {"class_id": foreign.id},
+            {"class_id": foreign.id, "session_id": self.session.id},
         )
 
         self.assertEqual(response.status_code, 404)
@@ -1816,7 +1902,7 @@ class ActivityBankImportTests(RevisetechTestCase):
 
         response = self.client.post(
             reverse("import_global_activity", args=[self.quiz.id]),
-            {"class_id": third.id},
+            {"class_id": third.id, "session_id": self.session.id},
         )
 
         self.assertEqual(response.status_code, 302)
@@ -1838,3 +1924,13 @@ class ActivityBankImportTests(RevisetechTestCase):
         )
         self.assertContains(response, 'name="class_id"')
         self.assertContains(response, self.second_classe.name)
+
+    def test_a_missing_session_is_refused(self):
+        response = self.client.post(
+            reverse("import_global_activity", args=[self.quiz.id]),
+            {"class_id": self.classe.id},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("teacher:activity_bank"))
+        self.assertFalse(Activity.objects.filter(is_local=True).exists())

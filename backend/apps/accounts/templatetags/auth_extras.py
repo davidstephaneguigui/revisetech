@@ -16,11 +16,18 @@ def has_group(user, group_name):
 
 @register.simple_tag
 def get_unread_suggestions_count(user):
-    """
-    Returns the number of unread suggestions for a given user.
-    """
+    """Return unread suggestions and notifications for the menu badge."""
     if user.is_authenticated:
-        return suggestions_visible_to(user).exclude(reads__student=user).count()
+        from apps.core.models import Notification
+
+        suggestions = (
+            suggestions_visible_to(user).exclude(reads__student=user).count()
+        )
+        notifications = Notification.objects.filter(
+            recipient=user,
+            read_at__isnull=True,
+        ).count()
+        return suggestions + notifications
     return 0
 
 

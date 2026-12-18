@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from openpyxl import Workbook
 
+from apps.accounts.templatetags.auth_extras import get_unread_suggestions_count
 from apps.authoring.models import ActivityProposal
 from apps.classroom.forms import LocalActivityForm
 from apps.classroom.models import (
@@ -19,6 +20,7 @@ from apps.classroom.models import (
     SuggestionRead,
 )
 from apps.classroom.utils import compute_sequence_stats, get_student_global_score
+from apps.core.models import Notification
 from apps.learning.models import Badge, Result, StudentSequencePlan, StudentSessionPlan
 from apps.pedagogy.models import Activity, Choice, Question, SessionActivity
 from apps.testing import RevisetechTestCase, make_user
@@ -837,6 +839,51 @@ class StudentFollowUpTests(RevisetechTestCase):
                 suggestion=suggestion, student=self.student
             ).exists()
         )
+
+    def test_notification_page_displays_and_marks_notifications_read(self):
+        notification = Notification.objects.create(
+            recipient=self.student,
+            title="Archivage automatique dans 7 jours",
+            message="La séquence sera archivée.",
+            key="test-notification",
+        )
+        self.login(self.student)
+
+        response = self.client.get(reverse("suggestion_list"))
+
+        self.assertContains(response, "Archivage automatique dans 7 jours")
+        notification.refresh_from_db()
+        self.assertIsNotNone(notification.read_at)
+
+    def test_opening_notifications_does_not_read_another_users_notice(self):
+        other = Notification.objects.create(
+            recipient=self.outsider,
+            title="Pour un autre élève",
+            key="test-other",
+        )
+        self.login(self.student)
+
+        self.client.get(reverse("suggestion_list"))
+
+        other.refresh_from_db()
+        self.assertIsNone(other.read_at)
+
+    def test_menu_badge_adds_suggestions_and_notifications(self):
+        Suggestion.objects.create(
+            teacher=self.teacher, student=self.student, activity=self.quiz
+        )
+        Notification.objects.create(
+            recipient=self.student,
+            title="Information",
+            key="test-badge",
+        )
+
+        self.assertEqual(get_unread_suggestions_count(self.student), 2)
+
+        self.login(self.student)
+        self.client.get(reverse("suggestion_list"))
+
+        self.assertEqual(get_unread_suggestions_count(self.student), 0)
 
     def test_teacher_sends_a_session_suggestion_to_the_whole_class(self):
         sequence, _, _ = self.make_published_quiz()

@@ -17,6 +17,7 @@ from apps.classroom.models import (
     Suggestion,
     SuggestionRead,
 )
+from apps.core.models import Notification
 from apps.learning.models import Result
 from apps.pedagogy.models import (
     Activity,
@@ -182,6 +183,42 @@ class ArchiveDraftsCommandTests(RevisetechTestCase):
         call_command("archive_drafts", stdout=StringIO())
         sequence.refresh_from_db()
         self.assertEqual(sequence.status, "EN_COURS")
+
+    def test_warns_the_creator_seven_days_before_archiving(self):
+        sequence = self.make_sequence(
+            status="SOUMISE",
+            submitted_at=timezone.now() - timedelta(days=84, hours=1),
+        )
+        call_command("archive_drafts", stdout=StringIO())
+
+        notice = Notification.objects.get(recipient=self.designer)
+        self.assertEqual(notice.kind, Notification.Kind.ARCHIVE_7_DAYS)
+        self.assertEqual(notice.key, f"archive-{sequence.pk}-7d")
+        self.assertIn("7 jours", notice.title)
+        self.assertEqual(
+            notice.link, reverse("manage_sequence", args=[sequence.pk])
+        )
+
+    def test_warns_the_creator_twenty_four_hours_before_archiving(self):
+        sequence = self.make_sequence(
+            status="SOUMISE",
+            submitted_at=timezone.now() - timedelta(days=89, hours=12),
+        )
+        call_command("archive_drafts", stdout=StringIO())
+
+        notice = Notification.objects.get(recipient=self.designer)
+        self.assertEqual(notice.kind, Notification.Kind.ARCHIVE_24_HOURS)
+        self.assertEqual(notice.key, f"archive-{sequence.pk}-24h")
+
+    def test_archive_notices_are_not_duplicated(self):
+        self.make_sequence(
+            status="SOUMISE",
+            submitted_at=timezone.now() - timedelta(days=84, hours=1),
+        )
+        call_command("archive_drafts", stdout=StringIO())
+        call_command("archive_drafts", stdout=StringIO())
+
+        self.assertEqual(Notification.objects.count(), 1)
 
 
 class UnvalidatedActivityTests(RevisetechTestCase):

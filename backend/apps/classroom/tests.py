@@ -357,7 +357,7 @@ class ClassTests(RevisetechTestCase):
         response = self.client.get(reverse("class_results", args=[self.classe.id]))
         self.assertEqual(
             [action["label"] for action in response.context["tab_actions"]],
-            ["Résultats par élève", "Résultats globaux", "Suggérer une séance"],
+            ["Résultats par élève", "Résultats globaux", "Suggérer"],
         )
         self.assertTrue(response.context["hide_class_form"])
         self.assertContains(response, 'data-bs-target="#classSuggestionModal"')
@@ -799,6 +799,84 @@ class StudentFollowUpTests(RevisetechTestCase):
         suggestion = Suggestion.objects.get()
         self.assertEqual(suggestion.student, self.outsider)
         self.assertIsNone(suggestion.classe)
+
+    def test_teacher_suggests_an_activity_to_the_whole_class(self):
+        _, _, quiz = self.make_published_quiz()
+        second = make_user("eleve2")
+        self.classe.students.add(second)
+        self.login(self.teacher)
+
+        response = self.client.post(
+            reverse("class_results", args=[self.classe.id]),
+            {"activity": quiz.id, "audience": "all"},
+        )
+
+        suggestion = Suggestion.objects.get()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(suggestion.classe, self.classe)
+        self.assertIsNone(suggestion.student)
+        self.assertEqual(suggestion.activity, quiz)
+        self.assertIsNone(suggestion.session)
+
+    def test_teacher_suggests_an_activity_to_selected_students(self):
+        _, _, quiz = self.make_published_quiz()
+        self.classe.students.add(self.outsider)
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_results", args=[self.classe.id]),
+            {
+                "activity": quiz.id,
+                "audience": "selected",
+                "students": [self.outsider.id],
+            },
+        )
+
+        suggestion = Suggestion.objects.get()
+        self.assertEqual(suggestion.student, self.outsider)
+        self.assertIsNone(suggestion.classe)
+        self.assertEqual(suggestion.activity, quiz)
+
+    def test_the_class_suggestion_modal_is_collapsible_with_collective_choice(self):
+        self.make_published_quiz()
+        self.login(self.teacher)
+
+        response = self.client.get(
+            reverse("class_results", args=[self.classe.id])
+        )
+
+        self.assertContains(response, 'name="audience"')
+        self.assertContains(response, 'value="all"')
+        self.assertContains(response, "Tous les élèves de la classe")
+        self.assertContains(response, 'data-bs-target="#suggestStudentList"')
+        self.assertContains(response, 'id="suggestStudentList"')
+        self.assertNotContains(response, "accordion")
+
+    def test_a_class_suggestion_accepts_only_one_target(self):
+        sequence, _, quiz = self.make_published_quiz()
+        session = self.make_session(
+            sequence,
+            order=2,
+            name="Séance cible",
+            is_validated=True,
+        )
+        SessionCompletion.objects.create(
+            classe=self.classe,
+            session=session,
+            is_included=True,
+        )
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_results", args=[self.classe.id]),
+            {
+                "activity": quiz.id,
+                "session": session.id,
+                "audience": "all",
+            },
+        )
+
+        self.assertFalse(Suggestion.objects.exists())
 
     def test_the_sequences_page_ignores_a_suggestion_post(self):
         sequence, _, _ = self.make_published_quiz()

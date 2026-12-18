@@ -103,21 +103,40 @@ class SuggestionForm(forms.ModelForm):
 
 
 class ClassSuggestionForm(forms.ModelForm):
+    activity = forms.ModelChoiceField(
+        queryset=Activity.objects.none(),
+        required=False,
+        label="Activité à suggérer",
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
     session = SuggestionSessionChoiceField(
         queryset=Session.objects.none(),
+        required=False,
         label="Séance à suggérer",
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
 
     class Meta:
         model = Suggestion
-        fields = ['session', 'message']
+        fields = ['activity', 'session', 'message']
         widgets = {
-            'message': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Ex: Revois cette séance avant le contrôle.'}),
+            'message': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Ex: Revois cette activité avant le contrôle.'}),
         }
         labels = {
             'message': 'Message (optionnel)',
         }
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.errors:
+            return cleaned
+        activity = cleaned.get('activity')
+        session = cleaned.get('session')
+        if bool(activity) == bool(session):
+            raise forms.ValidationError(
+                "Choisissez une activité ou une séance, et une seule."
+            )
+        return cleaned
 
 
 class SequenceSuggestionForm(forms.Form):

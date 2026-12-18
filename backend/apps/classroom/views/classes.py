@@ -25,11 +25,12 @@ from ..utils import (
     class_color,
     class_tabs,
     get_class_sequence_scores,
+    get_class_suggestable_activities,
     get_class_suggestable_sessions,
     get_student_global_score,
     get_student_progress,
     score_color,
-    suggest_session_to_students,
+    suggest_to_students,
 )
 
 
@@ -442,6 +443,8 @@ def class_results(request, class_id):
         classe
     ).order_by("sequence__name", "order")
 
+    form.fields["activity"].queryset = get_class_suggestable_activities(classe)    
+
     class_scores = [data['score'] for data in student_data if data['score'] is not None]
     class_average = round(sum(class_scores) / len(class_scores), 1) if class_scores else None
     class_done = (
@@ -464,6 +467,7 @@ def class_results(request, class_id):
     }
 
     # Curation par défaut : les élèves sous la moyenne sont cochés.
+    audience = "selected"
     selected_student_ids = {
         data['student'].id
         for data in student_data
@@ -471,23 +475,30 @@ def class_results(request, class_id):
     }
 
     if request.method == "POST":
-        selected_student_ids = {
-            int(value)
-            for value in request.POST.getlist("students")
-            if value.isdigit()
-        }
+        audience = request.POST.get("audience", "selected")
+        if audience == "all":
+            selected_student_ids = {
+                data['student'].id for data in student_data
+            }
+        else:
+            selected_student_ids = {
+                int(value)
+                for value in request.POST.getlist("students")
+                if value.isdigit()
+            }
         selected_students = [
             data['student'] for data in student_data
             if data['student'].id in selected_student_ids
         ]
 
         if form.is_valid() and selected_students:
-            suggest_session_to_students(
+            suggest_to_students(
                 classe,
                 request.user,
-                form.cleaned_data["session"],
                 selected_students,
-                form.cleaned_data["message"] or "",
+                activity=form.cleaned_data["activity"],
+                session=form.cleaned_data["session"],
+                message=form.cleaned_data["message"] or "",
             )
             messages.success(
                 request,
@@ -495,7 +506,10 @@ def class_results(request, class_id):
             )
             return redirect('class_results', class_id=classe.id)
 
-        messages.error(request, "Choisissez une séance et au moins un élève.")
+        messages.error(
+            request,
+            "Choisissez une activité ou une séance et au moins un élève.",
+        )
 
     classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
 
@@ -512,6 +526,7 @@ def class_results(request, class_id):
         'student_data': student_data,
         'form': form,
         'selected_student_ids': selected_student_ids,
+        'audience' : audience,
         'stats': stats,
         'class_tabs': class_tabs(request.user, classe, 'results'),
         'tab_actions': [
@@ -529,7 +544,7 @@ def class_results(request, class_id):
                 'css': 'btn-outline-secondary',
             },
             {
-                'label': 'Suggérer une séance',
+                'label': 'Suggérer',
                 'modal': 'classSuggestionModal',
                 'css': 'btn-warning',
             },

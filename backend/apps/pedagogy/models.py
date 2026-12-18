@@ -77,6 +77,12 @@ class Sequence(models.Model):
     #  Fields for the "Intention" phase
     objectives = models.TextField(blank=True, null=True, verbose_name="Objectifs de la séquence")
     modalities = models.TextField(blank=True, null=True, verbose_name="Modalités et place dans la progression")
+    program_rank = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name="Rang au programme",
+        help_text="Ordre par défaut de la séquence dans le programme, défini par le régulateur.",
+    )   
     # Other fields concerning the Sequence
     status = models.CharField(
         max_length=20,

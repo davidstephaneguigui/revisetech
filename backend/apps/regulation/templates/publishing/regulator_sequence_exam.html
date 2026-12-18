@@ -27,35 +27,59 @@
                         <p class="mb-0">{{ sequence.objectives|linebreaksbr|default:"Non renseigné" }}</p>
                     </div>
 
+                    <div class="mb-4">
+                        <form method="post" action="{% url 'set_sequence_program_rank' sequence.id %}" class="d-flex flex-wrap align-items-end gap-2">
+                            {% csrf_token %}
+                            <div>
+                                <label for="program-rank" class="form-label small fw-bold text-primary">
+                                    Rang au programme
+                                </label>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    id="program-rank"
+                                    name="program_rank"
+                                    class="form-control form-control-sm"
+                                    value="{{ sequence.program_rank|default_if_none:'' }}"
+                                    placeholder="Non classée"
+                                    style="width: 9rem;"
+                                >
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill">
+                                Enregistrer le rang
+                            </button>
+                        </form>
+                    </div>
+
                     <h6 class="fw-bold text-primary mb-3">Contenu des séances</h6>
-                    {% if sessions %}
-                        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
-                            {% for session in sessions %}
-                                <div class="col">
-                                    <article class="card h-100 border-0 shadow-sm rounded-4">
-                                        <div class="card-body d-flex flex-column">
-                                            <h5 class="h6 fw-bold mb-1">
-                                                Séance {{ session.order }} : {{ session.name }}
-                                            </h5>
-                                            <p class="text-muted small mb-2">
-                                                {{ session.objective|default:"Aucun objectif renseigné."|truncatechars:140 }}
-                                            </p>
-                                            <p class="small mb-3">
-                                                <span class="badge bg-light text-body border">
-                                                    {{ session.activity_count }} activité{{ session.activity_count|pluralize }}
-                                                </span>
-                                            </p>
-                                            <a href="{% url 'regulator_session_exam' session.id %}{% if exam_type %}?type={{ exam_type|urlencode }}{% endif %}" class="btn btn-sm btn-outline-primary rounded-pill px-3 mt-auto align-self-start">
-                                                Ouvrir la séance
-                                            </a>
-                                        </div>
-                                    </article>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    {% else %}
-                        <p class="text-muted">Aucune séance générée pour le moment.</p>
-                    {% endif %}
+                        {% if sessions %}
+                            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+                                {% for session in sessions %}
+                                    <div class="col">
+                                        <article class="card h-100 border-0 shadow-sm rounded-4">
+                                            <div class="card-body d-flex flex-column">
+                                                <h5 class="h6 fw-bold mb-1">
+                                                    Séance {{ session.order }} : {{ session.name }}
+                                                </h5>
+                                                <p class="text-muted small mb-2">
+                                                    {{ session.objective|default:"Aucun objectif renseigné."|truncatechars:140 }}
+                                                </p>
+                                                <p class="small mb-3">
+                                                    <span class="badge bg-light text-body border">
+                                                        {{ session.activity_count }} activité{{ session.activity_count|pluralize }}
+                                                    </span>
+                                                </p>
+                                                <a href="{% url 'regulator_session_exam' session.id %}{% if exam_type %}?type={{ exam_type|urlencode }}{% endif %}" class="btn btn-sm btn-outline-primary rounded-pill px-3 mt-auto align-self-start">
+                                                    Ouvrir la séance
+                                                </a>
+                                            </div>
+                                        </article>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <p class="text-muted">Aucune séance générée pour le moment.</p>
+                        {% endif %}
                 </div>
             </div>
         </div>
@@ -66,6 +90,14 @@
                 <div class="card-header bg-white border-0 pt-4 pb-0">
                     <h5 class="fw-bold text-dark">Décision du Régulateur</h5>
                 </div>
+                    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
                 <div class="card-body">
                     
                     <!-- Commentaire du Régulateur -->

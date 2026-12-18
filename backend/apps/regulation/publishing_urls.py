@@ -8,6 +8,11 @@ urlpatterns = [
     path('sequence/<int:sequence_id>/stats/', views.sequence_stats, name='sequence_stats'),
     path('sequence/<int:sequence_id>/exam/', views.regulator_sequence_exam, name='regulator_sequence_exam'),
     path(
+        'sequence/<int:sequence_id>/rank/',
+        views.set_sequence_program_rank,
+        name='set_sequence_program_rank',
+    ),    
+    path(
         'sessions/<int:session_id>/exam/',
         views.regulator_session_exam,
         name='regulator_session_exam',

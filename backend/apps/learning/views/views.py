@@ -800,6 +800,11 @@ def program_state(subject):
         return (
             plan.is_postponed if plan else False,
             plan.position if plan and plan.position else 10**9,
+            (
+                sequence.program_rank
+                if sequence.program_rank is not None
+                else 10**9
+            ),
             sequence.chapter.name,
             sequence.name,
             sequence.pk,

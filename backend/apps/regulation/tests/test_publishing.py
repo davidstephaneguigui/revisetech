@@ -197,3 +197,48 @@ class RegulatorPagesTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+
+    def test_regulator_sets_and_clears_the_program_rank(self):
+        sequence = self.make_sequence(
+            status="VALIDEE",
+            name="Séquence classée",
+        )
+        self.login(self.regulator)
+        url = reverse("set_sequence_program_rank", args=[sequence.id])
+
+        response = self.client.post(url, {"program_rank": "3"})
+        sequence.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(sequence.program_rank, 3)
+
+        exam = self.client.get(
+            reverse("regulator_sequence_exam", args=[sequence.id])
+        )
+        self.assertContains(exam, 'value="3"')
+
+        self.client.post(url, {"program_rank": ""})
+        sequence.refresh_from_db()
+        self.assertIsNone(sequence.program_rank)
+
+    def test_invalid_program_rank_is_refused(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        self.login(self.regulator)
+
+        self.client.post(
+            reverse("set_sequence_program_rank", args=[sequence.id]),
+            {"program_rank": "0"},
+        )
+
+        sequence.refresh_from_db()
+        self.assertIsNone(sequence.program_rank)
+
+    def test_student_cannot_set_the_program_rank(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        self.login(self.student)
+
+        response = self.client.post(
+            reverse("set_sequence_program_rank", args=[sequence.id]),
+            {"program_rank": "1"},
+        )
+
+        self.assertEqual(response.status_code, 403)

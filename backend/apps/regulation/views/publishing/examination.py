@@ -1,8 +1,10 @@
+from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_regulator, is_teacher
 from apps.classroom.utils import compute_sequence_stats
@@ -105,3 +107,34 @@ def regulator_session_exam(request, session_id):
             "exam_type": request.GET.get("type", ""),
         },
     )
+
+
+@require_POST
+@login_required
+@is_regulator
+def set_sequence_program_rank(request, sequence_id):
+    """Save or clear the default programme rank of a sequence."""
+    sequence = get_object_or_404(Sequence, id=sequence_id)
+    raw_rank = (request.POST.get("program_rank") or "").strip()
+
+    if raw_rank:
+        try:
+            rank = int(raw_rank)
+        except ValueError:
+            rank = 0
+        if rank < 1:
+            messages.error(
+                request,
+                "Le rang doit être un nombre entier positif.",
+            )
+            return redirect(
+                "regulator_sequence_exam",
+                sequence_id=sequence.id,
+            )
+    else:
+        rank = None
+
+    sequence.program_rank = rank
+    sequence.save(update_fields=["program_rank"])
+    messages.success(request, "Le rang de programme a été enregistré.")
+    return redirect("regulator_sequence_exam", sequence_id=sequence.id)

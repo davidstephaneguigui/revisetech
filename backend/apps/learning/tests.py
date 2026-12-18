@@ -1373,6 +1373,22 @@ class StudentProgramTests(RevisetechTestCase):
         self.assertTrue(payload["Alpha"]["is_locked"])
         self.assertFalse(payload["Beta"]["is_locked"])
 
+    def test_the_programme_default_order_uses_the_regulator_rank(self):
+        alpha = self.publish("Alpha")
+        beta = self.publish("Beta")
+        alpha.program_rank = 2
+        alpha.save(update_fields=["program_rank"])
+        beta.program_rank = 1
+        beta.save(update_fields=["program_rank"])
+        self.login(self.student)
+
+        payload = self.program()
+
+        self.assertEqual(
+            [item["name"] for item in payload],
+            ["Beta", "Alpha"],
+        )
+
 
 class StudentSessionPlanTests(RevisetechTestCase):
     def publish(self, name, session_names=("Séance 1", "Séance 2")):

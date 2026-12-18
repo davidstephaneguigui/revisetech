@@ -1,4 +1,3 @@
-# backend/ai_services/services.py
 import json
 
 from django.conf import settings
@@ -7,9 +6,12 @@ from openai import OpenAI, OpenAIError
 MAX_WRITTEN_ANSWER_LENGTH = 2000
 WRITTEN_GRADING_COOLDOWN_SECONDS = 30
 DEEPSEEK_TIMEOUT_SECONDS = 10.0
+DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com"
+DEFAULT_DEEPSEEK_MODEL = "deepseek-chat"
+
 
 class WrittenAnswerError(Exception):
-    """Le modèle n'a pas rendu un score exploitable."""
+    """The model did not return a usable score."""
 
 
 GRADING_INSTRUCTIONS = (
@@ -25,7 +27,7 @@ GRADING_INSTRUCTIONS = (
 
 
 def written_answer_prompt(question, answer):
-    """Le message envoyé au modèle pour une question écrite."""
+    """Build the model message for one written question."""
     return (
         f"Question : {question.text}\n"
         f"Réponse attendue : {question.expected_answer}\n"
@@ -35,7 +37,7 @@ def written_answer_prompt(question, answer):
 
 
 def parse_score(raw):
-    """Lit le score et le commentaire rendus par le modèle."""
+    """Read the score and feedback returned by the model."""
     try:
         data = json.loads(raw)
         score = float(data["score"])
@@ -54,14 +56,19 @@ class DeepSeekService:
             raise WrittenAnswerError("Le service d'IA n'est pas configuré.")
         self.client = OpenAI(
             api_key=api_key,
-            base_url="https://api.deepseek.com",
+            base_url=getattr(
+                settings, "DEEPSEEK_BASE_URL", DEFAULT_DEEPSEEK_BASE_URL
+            ),
             timeout=DEEPSEEK_TIMEOUT_SECONDS,
             max_retries=0,
+        )
+        self.model = getattr(
+            settings, "DEEPSEEK_MODEL", DEFAULT_DEEPSEEK_MODEL
         )
 
     def complete(self, system, user, max_tokens=300):
         response = self.client.chat.completions.create(
-            model="deepseek-chat",
+            model=self.model,
             messages=[
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
@@ -71,21 +78,14 @@ class DeepSeekService:
         )
         return response.choices[0].message.content
 
-    def generate_explanation(self, concept: str, max_tokens: int = 300) -> str:
-        return self.complete(
-            "Tu es un professeur qui explique des concepts informatiques simplement.",
-            f"Explique le concept suivant à un élève de terminale : {concept}",
-            max_tokens=max_tokens,
-        )
-
 
 def score_written_answer(question, answer, service=None):
-    """Note une réponse écrite de 0 à 1 avec le modèle."""
+    """Grade one written answer from 0 to 1 with the model."""
     if not getattr(settings, "AI_WRITTEN_GRADING_ENABLED", False):
         raise WrittenAnswerError(
             "La correction écrite par le modèle est désactivée."
         )
-    
+
     if len(str(answer)) > MAX_WRITTEN_ANSWER_LENGTH:
         raise WrittenAnswerError("La réponse écrite est trop longue.")
     service = service or DeepSeekService()
@@ -97,4 +97,4 @@ def score_written_answer(question, answer, service=None):
         )
     except OpenAIError as error:
         raise WrittenAnswerError("La correction écrite n'a pas répondu.") from error
-    return parse_score(raw)    
+    return parse_score(raw)

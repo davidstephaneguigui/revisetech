@@ -59,6 +59,10 @@ CSRF_TRUSTED_ORIGINS = [
 
 # La clé du fournisseur d'IA ; vide, la correction écrite est indisponible.
 DEEPSEEK_API_KEY = os.getenv('DEEPSEEK_API_KEY', '')
+DEEPSEEK_BASE_URL = os.getenv(
+    'DEEPSEEK_BASE_URL', 'https://api.deepseek.com'
+)
+DEEPSEEK_MODEL = os.getenv('DEEPSEEK_MODEL', 'deepseek-chat')
 
 # La correction écrite envoie des réponses d'élèves à un fournisseur hors de
 # l'Union européenne : elle reste fermée tant que le traitement n'est pas

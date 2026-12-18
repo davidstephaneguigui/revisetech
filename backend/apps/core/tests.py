@@ -12,6 +12,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
+from openai import OpenAIError
 
 from apps.accounts.decorators import space_from_path
 from apps.authoring.models import ActivityProposal
@@ -423,6 +424,7 @@ class BreadcrumbHomeTests(RevisetechTestCase):
         self.assertIn(f'href="{reverse("teacher_space_home")}"', teacher)
         self.assertNotIn(f'href="{reverse("dashboard_home")}"', teacher)
 
+
 class IconTagTests(SimpleTestCase):
     def test_a_decorative_icon_is_hidden_from_assistive_technologies(self):
         markup = str(icon("bell"))
@@ -496,6 +498,7 @@ class MediaServingTests(SimpleTestCase):
 
             self.assertEqual(response.status_code, 404)
 
+
 class LocalAssetTests(RevisetechTestCase):
     def test_the_login_page_loads_no_asset_from_a_cdn(self):
         response = self.client.get(reverse("login"))
@@ -513,3 +516,39 @@ class LocalAssetTests(RevisetechTestCase):
             text = (templates / name).read_text(encoding="utf-8")
             for host in ("cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"):
                 self.assertNotIn(host, text)
+
+
+class AICheckCommandTests(SimpleTestCase):
+    @override_settings(DEEPSEEK_API_KEY="test-key")
+    def test_reports_the_provider_reply(self):
+        with patch(
+            "apps.core.management.commands.ai_check.DeepSeekService"
+        ) as service_class:
+            service_class.return_value.complete.return_value = "OK"
+            output = StringIO()
+
+            call_command("ai_check", stdout=output)
+
+        self.assertIn("AI provider answered: OK", output.getvalue())
+        service_class.return_value.complete.assert_called_once_with(
+            "Reply with OK.", "ping", max_tokens=5
+        )
+
+    @override_settings(DEEPSEEK_API_KEY="")
+    def test_fails_cleanly_without_a_key(self):
+        with self.assertRaisesMessage(CommandError, "AI provider check failed"):
+            call_command("ai_check", stdout=StringIO())
+
+    @override_settings(DEEPSEEK_API_KEY="test-key")
+    def test_fails_cleanly_when_the_provider_is_unreachable(self):
+        with patch(
+            "apps.core.management.commands.ai_check.DeepSeekService"
+        ) as service_class:
+            service_class.return_value.complete.side_effect = OpenAIError(
+                "offline"
+            )
+
+            with self.assertRaisesMessage(
+                CommandError, "AI provider check failed"
+            ):
+                call_command("ai_check", stdout=StringIO())

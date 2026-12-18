@@ -1,4 +1,5 @@
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
@@ -19,9 +20,29 @@ def regulator_dashboard(request):
         seqs = Sequence.objects.filter(chapter=chapter)
         
         # On prépare les listes
-        pending_contents = seqs.filter(status='SOUMISE').order_by('created_at') if open_section in ['', 'contents'] else []
-        second_reviews = seqs.filter(status='VALIDEE', needs_second_review=True).order_by('created_at') if open_section in ['', 'second_review'] else []
-        published = seqs.filter(status='VALIDEE').order_by('-id') if open_section in ['', 'published'] else []
+        pending_contents = (
+            seqs.filter(status='SOUMISE')
+            .annotate(
+                session_count=Count('sessions', distinct=True),
+                activity_count=Count('sessions__activities', distinct=True),
+            )
+            .order_by('created_at')
+            if open_section in ['', 'contents']
+            else []
+        )
+        second_reviews = (
+            seqs.filter(status='VALIDEE', needs_second_review=True)
+            .order_by('created_at')
+            if open_section in ['', 'second_review']
+            else []
+        )
+        published = (
+            seqs.filter(status='VALIDEE')
+            .annotate(prescription_count=Count('classes', distinct=True))
+            .order_by('-id')
+            if open_section in ['', 'published']
+            else []
+        )
         
         total_actions = len(pending_contents) + len(second_reviews)
         

@@ -2,6 +2,7 @@
 
 from django.urls import reverse
 
+from apps.classroom.models import Classe
 from apps.regulation.models import ReviewAction
 from apps.testing import RevisetechTestCase
 
@@ -209,14 +210,46 @@ class RegulatorPagesTests(RevisetechTestCase):
         response = self.client.get(reverse("regulator_chapter_detail", args=[self.chapter.id]))
         self.assertEqual(response.status_code, 200)
 
-    def test_regulator_dashboard_shows_unreviewed_changes(self):
-        self.make_sequence(
-            status="VALIDEE",
-            name="Séquence à vérifier",
-            has_unreviewed_changes=True,
+    def test_the_pending_sequences_are_shown_in_a_grid_with_counts(self):
+        sequence = self.make_sequence(
+            status="SOUMISE",
+            name="Séquence à valider",
         )
-        self.login(self.regulator)
+        first = self.make_session(sequence, order=1, name="Séance 1")
+        second = self.make_session(sequence, order=2, name="Séance 2")
+        self.make_quiz(first, title="Quiz 1")
+        self.make_quiz(first, title="Quiz 2")
+        self.make_quiz(second, title="Quiz 3")
+        self.login(self.regulator2)
+
         response = self.client.get(
-            reverse("regulator_dashboard") + "?section=published"
+            reverse("regulator_dashboard"),
+            {"section": "contents"},
         )
-        self.assertContains(response, "Modifications à vérifier")
+
+        self.assertContains(response, "row-cols-lg-4")
+        self.assertContains(response, "2 séances")
+        self.assertContains(response, "3 activités")
+
+    def test_the_published_sequences_show_the_number_of_prescribed_classes(self):
+        sequence = self.make_sequence(
+            status="VALIDEE",
+            name="Séquence publiée",
+        )
+        second = Classe.objects.create(
+            name="Terminale Z",
+            level="Terminale",
+            specialty="STI2D",
+            main_teacher=self.teacher,
+        )
+        self.classe.sequences.add(sequence)
+        second.sequences.add(sequence)
+        self.login(self.regulator2)
+
+        response = self.client.get(
+            reverse("regulator_dashboard"),
+            {"section": "published"},
+        )
+
+        self.assertContains(response, "row-cols-lg-4")
+        self.assertContains(response, "Prescrit à 2 classes")

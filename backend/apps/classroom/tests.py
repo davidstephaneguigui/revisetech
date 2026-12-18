@@ -109,7 +109,12 @@ class ClassTests(RevisetechTestCase):
         self.login(self.teacher)
         self.client.post(
             reverse("class_students", args=[self.classe.id]),
-            {"add_student": "1", "username": self.other_teacher.username},
+            {
+                "add_student": "1",
+                "username": self.other_teacher.username,
+                "first_name": "Prof",
+                "last_name": "Vo voisin",
+            },
         )
         self.assertNotIn(self.other_teacher, self.classe.students.all())
 
@@ -126,7 +131,12 @@ class ClassTests(RevisetechTestCase):
 
         response = self.client.post(
             reverse("class_students", args=[self.classe.id]),
-            {"add_student": "1", "username": self.outsider.username},
+            {
+                "add_student": "1",
+                "username": self.outsider.username,
+                "first_name": "Élève",
+                "last_name": "Voisin",
+            },
         )
 
         self.assertNotIn(self.outsider, self.classe.students.all())
@@ -141,10 +151,43 @@ class ClassTests(RevisetechTestCase):
 
         self.client.post(
             reverse("class_students", args=[self.classe.id]),
-            {"add_student": "1", "username": self.outsider.username},
+            {
+                "add_student": "1",
+                "username": self.outsider.username,
+                "first_name": "Élève",
+                "last_name": "Libre",
+            },
         )
 
         self.assertIn(self.outsider, self.classe.students.all())
+
+    def test_teacher_creates_a_student_with_first_and_last_name(self):
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_students", args=[self.classe.id]),
+            {
+                "add_student": "1",
+                "username": "camille.martin",
+                "first_name": "Camille",
+                "last_name": "Martin",
+            },
+        )
+
+        student = self.classe.students.get(username="camille.martin")
+        self.assertEqual((student.first_name, student.last_name), ("Camille", "Martin"))
+
+    def test_adding_a_student_requires_first_and_last_name(self):
+        self.login(self.teacher)
+
+        self.client.post(
+            reverse("class_students", args=[self.classe.id]),
+            {"add_student": "1", "username": "camille.martin"},
+        )
+
+        self.assertFalse(
+            self.classe.students.filter(username="camille.martin").exists()
+        )
 
     def test_the_enrollment_page_lists_the_class_students(self):
         self.login(self.teacher)
@@ -154,6 +197,8 @@ class ClassTests(RevisetechTestCase):
         )
         content = response.content.decode()
         self.assertContains(response, self.student.username)
+        self.assertContains(response, 'name="first_name"')
+        self.assertContains(response, 'name="last_name"')
         self.assertContains(response, "Élèves déjà dans la classe (1)")
         self.assertLess(
             content.index(self.student.username),

@@ -144,6 +144,27 @@ class SessionTests(RevisetechTestCase):
         self.second.refresh_from_db()
         self.assertEqual((self.second.order, self.first.order), (1, 2))
 
+    def test_session_edit_stores_movement_and_postponement_flags(self):
+        url = reverse("edit_session", args=[self.first.id])
+
+        self.client.post(url, {"name": self.first.name, "objective": ""})
+        self.first.refresh_from_db()
+        self.assertFalse(self.first.is_movable)
+        self.assertFalse(self.first.is_postponable)
+
+        self.client.post(
+            url,
+            {
+                "name": self.first.name,
+                "objective": "",
+                "is_movable": "on",
+                "is_postponable": "on",
+            },
+        )
+        self.first.refresh_from_db()
+        self.assertTrue(self.first.is_movable)
+        self.assertTrue(self.first.is_postponable)
+
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="revisetech-tests-"))
 class ActivityAndQuizTests(RevisetechTestCase):

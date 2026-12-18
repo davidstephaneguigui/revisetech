@@ -151,10 +151,12 @@ class PlannedSessionForm(forms.ModelForm):
 class SessionForm(forms.ModelForm):
     class Meta:
         model = Session
-        fields = ['name', 'objective']
+        fields = ['name', 'objective', 'is_movable', 'is_postponable']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: Binaire vs décimal'}),
             'objective': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Objectif pédagogique de la séance...'}),
+            'is_movable': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_postponable': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
 

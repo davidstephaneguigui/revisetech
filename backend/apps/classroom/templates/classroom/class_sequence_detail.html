@@ -14,8 +14,22 @@
         {% endfor %}
     {% endif %}
     
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <h3 class="mb-0 fw-bold text-muted">Préparation : {{ sequence.name }}</h3>
+        <form method="post" action="{% url 'set_sequence_progression_lock' classe.id sequence.id %}" class="form-check d-flex align-items-center gap-2 mb-0">
+            {% csrf_token %}
+            <input type="checkbox"
+                   class="form-check-input"
+                   id="lock-sequence-{{ sequence.id }}"
+                   name="is_locked"
+                   value="1"
+                   {% if is_sequence_locked %}checked{% endif %}
+                   onchange="this.form.requestSubmit()">
+            <label class="form-check-label small text-muted" for="lock-sequence-{{ sequence.id }}">
+                Verrouiller la progression de la séquence
+            </label>
+            <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Enregistrer</button></noscript>
+        </form>
     </div>
 
     <div class="row">
@@ -76,6 +90,23 @@
                                             onchange="this.form.requestSubmit()">
                                         <label class="form-check-label" for="include-session-{{ session.id }}">
                                             Inclure
+                                        </label>
+                                        <noscript><button type="submit" class="btn btn-sm btn-outline-primary">Enregistrer</button></noscript>
+                                    </form>
+
+                                    <form method="post"
+                                        action="{% url 'set_session_progression_lock' classe.id session.id %}"
+                                        class="form-check d-flex align-items-center gap-2 mb-0">
+                                        {% csrf_token %}
+                                        <input type="checkbox"
+                                            class="form-check-input"
+                                            id="lock-session-{{ session.id }}"
+                                            name="is_locked"
+                                            value="1"
+                                            {% if session.class_completion.is_locked %}checked{% endif %}
+                                            onchange="this.form.requestSubmit()">
+                                        <label class="form-check-label" for="lock-session-{{ session.id }}">
+                                            Verrouiller
                                         </label>
                                         <noscript><button type="submit" class="btn btn-sm btn-outline-primary">Enregistrer</button></noscript>
                                     </form>

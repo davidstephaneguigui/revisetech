@@ -395,6 +395,9 @@ def class_sequence_detail(request, class_id, sequence_id):
         'classe': classe,
         'sequence': sequence,
         'sessions': sessions,
+        'is_sequence_locked': classe.locked_sequences.filter(
+            pk=sequence.pk
+        ).exists(),
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/class_sequence_detail.html', context)

@@ -111,6 +111,46 @@ def set_session_inclusion(request, class_id, session_id):
         sequence_id=session.sequence_id,
     )
 
+@require_POST
+@login_required
+@is_teacher
+def set_sequence_progression_lock(request, class_id, sequence_id):
+    """Lock or unlock the sequence order for one class."""
+    classe = get_object_or_404(Classe, pk=class_id, main_teacher=request.user)
+    sequence = get_object_or_404(Sequence, pk=sequence_id, classes=classe)
+
+    if request.POST.get("is_locked") == "1":
+        classe.locked_sequences.add(sequence)
+    else:
+        classe.locked_sequences.remove(sequence)
+
+    return redirect(
+        "class_sequence_detail",
+        class_id=classe.pk,
+        sequence_id=sequence.pk,
+    )
+
+
+@require_POST
+@login_required
+@is_teacher
+def set_session_progression_lock(request, class_id, session_id):
+    """Lock or unlock one session for a class."""
+    classe = get_object_or_404(Classe, pk=class_id, main_teacher=request.user)
+    session = get_object_or_404(Session, pk=session_id, sequence__classes=classe)
+    completion, _ = SessionCompletion.objects.get_or_create(
+        classe=classe,
+        session=session,
+    )
+    completion.is_locked = request.POST.get("is_locked") == "1"
+    completion.save(update_fields=["is_locked"])
+
+    return redirect(
+        "class_sequence_detail",
+        class_id=classe.pk,
+        sequence_id=session.sequence_id,
+    )
+
 
 @require_POST
 @login_required

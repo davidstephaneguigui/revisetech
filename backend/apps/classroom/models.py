@@ -29,6 +29,12 @@ class Classe(models.Model):
         blank=True, 
         verbose_name="Séquences au programme"
     )
+    locked_sequences = models.ManyToManyField(
+        'pedagogy.Sequence',
+        related_name="progression_locked_classes",
+        blank=True,
+        verbose_name="Séquences à progression verrouillée",
+    )
     
     def save(self, *args, **kwargs):
         if not self.code_invitation:
@@ -48,6 +54,10 @@ class SessionCompletion(models.Model):
     classe = models.ForeignKey('Classe', on_delete=models.CASCADE, related_name='completed_sessions')
     session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='completions')
     is_included = models.BooleanField(default=True, verbose_name="Séance incluse")
+    is_locked = models.BooleanField(
+        default=False,
+        verbose_name="Progression verrouillée",
+    )
     is_completed = models.BooleanField(default=False, verbose_name="Séance réalisée")
     prepared_at = models.DateTimeField(
         null=True,

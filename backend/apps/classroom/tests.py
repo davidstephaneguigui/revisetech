@@ -694,6 +694,39 @@ class SessionPreparationTests(RevisetechTestCase):
         self.assertIn(self.quiz, response.context["all_global_activities"])
         self.assertNotIn(draft, response.context["all_global_activities"])
 
+    def test_teacher_can_lock_the_sequence_progression_for_a_class(self):
+        url = reverse(
+            "set_sequence_progression_lock",
+            args=[self.classe.id, self.sequence.id],
+        )
+
+        self.client.post(url, {"is_locked": "1"})
+        self.assertTrue(
+            self.classe.locked_sequences.filter(pk=self.sequence.pk).exists()
+        )
+
+        self.client.post(url, {})
+        self.assertFalse(
+            self.classe.locked_sequences.filter(pk=self.sequence.pk).exists()
+        )
+
+    def test_teacher_can_lock_a_session_progression_for_a_class(self):
+        url = reverse(
+            "set_session_progression_lock",
+            args=[self.classe.id, self.session.id],
+        )
+
+        self.client.post(url, {"is_locked": "1"})
+        completion = SessionCompletion.objects.get(
+            classe=self.classe,
+            session=self.session,
+        )
+        self.assertTrue(completion.is_locked)
+
+        self.client.post(url, {})
+        completion.refresh_from_db()
+        self.assertFalse(completion.is_locked)
+        
 
 class StudentFollowUpTests(RevisetechTestCase):
     def setUp(self):

@@ -162,6 +162,16 @@ class Session(models.Model):
     objective = models.TextField(verbose_name="Objectif de la séance", blank=True)
     session_type = models.CharField(max_length=20, choices=SESSION_TYPES, default='COURSE', verbose_name="Type de séance")
     is_essential = models.BooleanField(default=True, verbose_name="Séance essentielle", help_text="Si décoché, la séance est considérée comme facultative pour l'enseignant.")
+    is_movable = models.BooleanField(
+        default=True,
+        verbose_name="Séance déplaçable",
+        help_text="Si décoché, l'élève ne peut pas déplacer cette séance.",
+    )
+    is_postponable = models.BooleanField(
+        default=True,
+        verbose_name="Séance reportable",
+        help_text="Si décoché, l'élève ne peut pas mettre cette séance en attente.",
+    )
 
     # Validation sélective (lot 1)
     is_validated = models.BooleanField(default=False, verbose_name="Séance validée")

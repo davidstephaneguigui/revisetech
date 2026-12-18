@@ -24,7 +24,7 @@ from apps.accounts.decorators import can_enroll_as_student, is_student
 from apps.accounts.models import User
 from apps.classroom.enrollment import enroll_student
 from apps.classroom.forms import JoinClassForm
-from apps.classroom.models import Classe, Suggestion, SuggestionRead
+from apps.classroom.models import Classe, SessionCompletion, Suggestion, SuggestionRead
 from apps.classroom.utils import (
     can_student_access_activity,
     get_sequences_available_to_student,
@@ -204,10 +204,32 @@ def write_session_order(subject, sessions, postponed_ids):
         )
 
 
-def session_payload(sessions, plans):
-    """Render the session list with the student's place and waiting state."""
-    return [
-        {
+def sequence_progression_locked(subject, sequence):
+    """Return whether a class of the student has locked this sequence."""
+    if subject is None:
+        return False
+    return Classe.objects.filter(
+        students=subject,
+        locked_sequences=sequence,
+    ).exists()
+
+
+def session_payload(sessions, plans, subject=None, sequence_locked=False):
+    """Render the session list with locks and waiting state."""
+    locked_ids = set()
+    if subject is not None and sessions and not sequence_locked:
+        locked_ids = set(
+            SessionCompletion.objects.filter(
+                classe__students=subject,
+                session__in=sessions,
+                is_locked=True,
+            ).values_list("session_id", flat=True)
+        )
+
+    payload = []
+    for session in sessions:
+        locked = sequence_locked or session.pk in locked_ids
+        payload.append({
             "id": session.pk,
             "name": session.name,
             "order": session.order,
@@ -215,9 +237,11 @@ def session_payload(sessions, plans):
             "is_postponed": (
                 plans[session.pk].is_postponed if session.pk in plans else False
             ),
-        }
-        for session in sessions
-    ]
+            "is_movable": session.is_movable and not locked,
+            "is_postponable": session.is_postponable and not locked,
+            "is_locked": locked,
+        })
+    return payload
 
 
 @api_view(["GET"])
@@ -228,14 +252,24 @@ def api_student_sequence_sessions(request, sequence_id):
         sequence = get_object_or_404(catalogue_sequences(), pk=sequence_id)
         sessions = list(sequence.sessions.all())
         plans = {}
+        subject = None
+        sequence_locked = False
     else:
         subject = resolve_subject(request)
         sequence = get_object_or_404(
             get_sequences_available_to_student(subject), pk=sequence_id
         )
         sessions, plans = session_state(subject, sequence)
+        sequence_locked = sequence_progression_locked(subject, sequence)
 
-    return Response(session_payload(sessions, plans))
+    return Response(
+        session_payload(
+            sessions,
+            plans,
+            subject=subject,
+            sequence_locked=sequence_locked,
+        )
+    )
 
 
 @api_view(["POST"])
@@ -260,6 +294,34 @@ def api_reorder_sequence_sessions(request, sequence_id):
 
     ordered, plans = session_state(subject, sequence)
     by_id = {session.pk: session for session in ordered}
+
+    if sequence_progression_locked(subject, sequence):
+        return Response(
+            {"error": "La progression de cette séquence est verrouillée."},
+            status=403,
+        )
+    locked_session_ids = set(
+        SessionCompletion.objects.filter(
+            classe__students=subject,
+            session__in=ordered,
+            is_locked=True,
+        ).values_list("session_id", flat=True)
+    )
+    fixed_ids = {
+        session.pk for session in ordered if not session.is_movable
+    } | locked_session_ids
+    current_indexes = {
+        session.pk: index for index, session in enumerate(ordered)
+    }
+    for index, session_id in enumerate(session_ids):
+        if (
+            session_id in fixed_ids
+            and current_indexes[session_id] != index
+        ):
+            return Response(
+                {"error": "Une séance verrouillée ne peut pas être déplacée."},
+                status=403,
+            )
 
     if (
         not session_ids
@@ -303,6 +365,20 @@ def api_postpone_session(request, session_id):
         ).distinct(),
         pk=session_id,
     )
+
+    if (
+        sequence_progression_locked(subject, session.sequence)
+        or SessionCompletion.objects.filter(
+            classe__students=subject,
+            session=session,
+            is_locked=True,
+        ).exists()
+        or not session.is_postponable
+    ):
+        return Response(
+            {"error": "Cette séance ne peut pas être mise en attente."},
+            status=403,
+        )
 
     ordered, plans = session_state(subject, session.sequence)
     if session.pk not in {item.pk for item in ordered}:
@@ -762,8 +838,16 @@ def api_student_progression(request):
             .order_by("chapter__matiere__name", "chapter__name", "name", "pk")
         )
         plans = {}
+        locked_ids = set()
     else:
-        ordered, plans = program_state(resolve_subject(request))
+        subject = resolve_subject(request)
+        ordered, plans = program_state(subject)
+        locked_ids = set(
+            Classe.objects.filter(
+                students=subject,
+                locked_sequences__isnull=False,
+            ).values_list("locked_sequences__id", flat=True)
+        )
 
     return Response([
         {
@@ -775,6 +859,7 @@ def api_student_progression(request):
             "is_postponed": (
                 plans[sequence.pk].is_postponed if sequence.pk in plans else False
             ),
+            "is_locked": sequence.pk in locked_ids,
         }
         for sequence in ordered
     ])
@@ -813,6 +898,25 @@ def api_reorder_progression(request):
         if plan.is_postponed
     }
 
+    locked_ids = set(
+        Classe.objects.filter(
+            students=subject,
+            locked_sequences__isnull=False,
+        ).values_list("locked_sequences__id", flat=True)
+    )
+    current_indexes = {
+        sequence.pk: index for index, sequence in enumerate(ordered)
+    }
+    for index, sequence_id in enumerate(sequence_ids):
+        if (
+            sequence_id in locked_ids
+            and current_indexes[sequence_id] != index
+        ):
+            return Response(
+                {"error": "Une séquence verrouillée ne peut pas être déplacée."},
+                status=403,
+            )
+
     write_program_order(
         subject,
         [by_id[sequence_id] for sequence_id in sequence_ids],
@@ -841,6 +945,11 @@ def api_postpone_sequence(request, sequence_id):
         return Response({"error": "État invalide."}, status=400)
 
     ordered, plans = program_state(subject)
+    if sequence_progression_locked(subject, sequence):
+        return Response(
+            {"error": "Cette séquence est verrouillée par l'enseignant."},
+            status=403,
+        )
     ordered = [item for item in ordered if item.pk != sequence.pk]
 
     postponed_ids = {

@@ -305,6 +305,11 @@ export default function StudentProgression() {
                           Version en test
                         </span>
                       )}
+                      {sequence.is_locked && (
+                        <span className="badge bg-secondary ms-2">
+                          Verrouillée
+                        </span>
+                      )}
                     </div>
                     <div className="small text-uppercase text-muted">
                       {sequence.chapter_name}
@@ -326,7 +331,7 @@ export default function StudentProgression() {
                       type="button"
                       className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
                       onClick={() => moveSequence(index, -1)}
-                      disabled={isSaving || index === 0}
+                      disabled={isSaving || sequence.is_locked || index === 0}
                       aria-label={`Monter ${sequence.name}`}
                     >
                       ↑
@@ -335,7 +340,11 @@ export default function StudentProgression() {
                       type="button"
                       className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
                       onClick={() => moveSequence(index, 1)}
-                      disabled={isSaving || index === active.length - 1}
+                      disabled={
+                        isSaving
+                        || sequence.is_locked
+                        || index === active.length - 1
+                      }
                       aria-label={`Descendre ${sequence.name}`}
                     >
                       ↓
@@ -351,7 +360,7 @@ export default function StudentProgression() {
                     className="form-check-input mt-0"
                     style={{ accentColor: '#e65100' }}
                     checked={false}
-                    disabled={isSaving}
+                    disabled={isSaving || sequence.is_locked}
                     onChange={() => togglePostponed(sequence, true)}
                     aria-label={`Mettre ${sequence.name} en attente`}
                   />
@@ -424,7 +433,7 @@ export default function StudentProgression() {
                       className="form-check-input mt-0"
                       style={{ accentColor: '#1565c0' }}
                       checked={false}
-                      disabled={isSaving}
+                      disabled={isSaving || sequence.is_locked}
                       onChange={() => togglePostponed(sequence, false)}
                       aria-label={`Remettre ${sequence.name} dans la progression`}
                     />
@@ -462,7 +471,7 @@ function SessionList({ sequence, sessions, isSaving, onMove, onPostpone }) {
                 className="form-check-input mt-0"
                 style={{ accentColor: '#e65100' }}
                 checked={false}
-                disabled={isSaving}
+                disabled={isSaving || session.is_locked || !session.is_postponable}
                 onChange={() => onPostpone(session, true)}
                 aria-label={`Mettre ${session.name} en attente`}
               />
@@ -471,7 +480,12 @@ function SessionList({ sequence, sessions, isSaving, onMove, onPostpone }) {
                 type="button"
                 className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
                 onClick={() => onMove(sequence.id, index, -1)}
-                disabled={isSaving || index === 0}
+                disabled={
+                  isSaving
+                  || session.is_locked
+                  || !session.is_movable
+                  || index === 0
+                }
                 aria-label={`Monter ${session.name}`}
               >
                 ↑
@@ -480,7 +494,12 @@ function SessionList({ sequence, sessions, isSaving, onMove, onPostpone }) {
                 type="button"
                 className="btn btn-outline-secondary btn-sm rounded-pill px-2 py-0"
                 onClick={() => onMove(sequence.id, index, 1)}
-                disabled={isSaving || index === active.length - 1}
+                disabled={
+                  isSaving
+                  || session.is_locked
+                  || !session.is_movable
+                  || index === active.length - 1
+                }
                 aria-label={`Descendre ${session.name}`}
               >
                 ↓
@@ -506,7 +525,7 @@ function SessionList({ sequence, sessions, isSaving, onMove, onPostpone }) {
                   className="form-check-input mt-0"
                   style={{ accentColor: '#1565c0' }}
                   checked={false}
-                  disabled={isSaving}
+                  disabled={isSaving || session.is_locked || !session.is_postponable}
                   onChange={() => onPostpone(session, false)}
                   aria-label={`Remettre ${session.name} dans la progression`}
                 />

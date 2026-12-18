@@ -1358,6 +1358,21 @@ class StudentProgramTests(RevisetechTestCase):
 
         self.assertEqual([item["name"] for item in payload], ["Beta"])
 
+    def test_a_locked_sequence_cannot_be_reordered_or_postponed(self):
+        alpha = self.publish("Alpha")
+        beta = self.publish("Beta")
+        self.classe.locked_sequences.add(alpha)
+        self.login(self.student)
+
+        moved = self.reorder([beta.id, alpha.id])
+        postponed = self.postpone(alpha)
+        payload = {item["name"]: item for item in self.program()}
+
+        self.assertEqual(moved.status_code, 403)
+        self.assertEqual(postponed.status_code, 403)
+        self.assertTrue(payload["Alpha"]["is_locked"])
+        self.assertFalse(payload["Beta"]["is_locked"])
+
 
 class StudentSessionPlanTests(RevisetechTestCase):
     def publish(self, name, session_names=("Séance 1", "Séance 2")):
@@ -1483,6 +1498,62 @@ class StudentSessionPlanTests(RevisetechTestCase):
         payload = self.sessions(sequence)
 
         self.assertEqual([item["name"] for item in payload], ["Séance 1"])
+
+    def test_a_non_movable_session_keeps_its_position(self):
+        sequence, (first, second) = self.publish("Séquence")
+        first.is_movable = False
+        first.save(update_fields=["is_movable"])
+        self.login(self.student)
+
+        response = self.reorder(sequence, [second.id, first.id])
+        payload = self.sessions(sequence)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            [item["name"] for item in payload], ["Séance 1", "Séance 2"]
+        )
+        self.assertFalse(payload[0]["is_movable"])
+
+    def test_a_non_postponable_session_cannot_be_postponed(self):
+        sequence, (first, _) = self.publish("Séquence")
+        first.is_postponable = False
+        first.save(update_fields=["is_postponable"])
+        self.login(self.student)
+
+        response = self.postpone(first)
+        payload = self.sessions(sequence)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(any(item["is_postponed"] for item in payload))
+        self.assertFalse(payload[0]["is_postponable"])
+
+    def test_a_teacher_locked_session_cannot_be_moved_or_postponed(self):
+        sequence, (first, second) = self.publish("Séquence")
+        SessionCompletion.objects.filter(
+            classe=self.classe, session=first
+        ).update(is_locked=True)
+        self.login(self.student)
+
+        moved = self.reorder(sequence, [second.id, first.id])
+        postponed = self.postpone(first)
+        payload = self.sessions(sequence)
+
+        self.assertEqual(moved.status_code, 403)
+        self.assertEqual(postponed.status_code, 403)
+        self.assertTrue(payload[0]["is_locked"])
+
+    def test_a_locked_sequence_locks_its_sessions(self):
+        sequence, (first, second) = self.publish("Séquence")
+        self.classe.locked_sequences.add(sequence)
+        self.login(self.student)
+
+        moved = self.reorder(sequence, [second.id, first.id])
+        postponed = self.postpone(first)
+        payload = self.sessions(sequence)
+
+        self.assertEqual(moved.status_code, 403)
+        self.assertEqual(postponed.status_code, 403)
+        self.assertTrue(all(item["is_locked"] for item in payload))
 
 
 class SuggestionApiTests(RevisetechTestCase):

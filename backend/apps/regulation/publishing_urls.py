@@ -7,4 +7,9 @@ urlpatterns = [
     path('sequence/<int:sequence_id>/request_review/', views.request_second_review, name='request_second_review'),
     path('sequence/<int:sequence_id>/stats/', views.sequence_stats, name='sequence_stats'),
     path('sequence/<int:sequence_id>/exam/', views.regulator_sequence_exam, name='regulator_sequence_exam'),
+    path(
+        'sessions/<int:session_id>/exam/',
+        views.regulator_session_exam,
+        name='regulator_session_exam',
+    ),
 ]

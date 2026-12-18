@@ -1,11 +1,12 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from apps.accounts.decorators import is_regulator, is_teacher
 from apps.classroom.utils import compute_sequence_stats
-from apps.pedagogy.models import Sequence
+from apps.pedagogy.models import Sequence, Session
 
 
 @login_required
@@ -76,7 +77,31 @@ def regulator_sequence_exam(request, sequence_id):
         'sequence': sequence,
         'exam_type': exam_type,
         'breadcrumbs': breadcrumbs,
-        'sessions': sequence.sessions.all().order_by('order'),
+        'sessions': sequence.sessions.annotate(
+            activity_count=Count('activities', distinct=True)
+        ).order_by('order'),
         'available_regulators': available_regulators,
     }
     return render(request, 'publishing/regulator_sequence_exam.html', context)
+
+
+@login_required
+@is_regulator
+def regulator_session_exam(request, session_id):
+    """Display one session and its activities as collapsed panels."""
+    session = get_object_or_404(
+        Session.objects.select_related("sequence"),
+        id=session_id,
+    )
+    sessions = session.activities.prefetch_related("questions__choices")
+
+    return render(
+        request,
+        "publishing/regulator_session_exam.html",
+        {
+            "session": session,
+            "sequence": session.sequence,
+            "activities": sessions,
+            "exam_type": request.GET.get("type", ""),
+        },
+    )

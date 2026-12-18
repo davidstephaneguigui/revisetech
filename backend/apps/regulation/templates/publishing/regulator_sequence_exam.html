@@ -28,48 +28,34 @@
                     </div>
 
                     <h6 class="fw-bold text-primary mb-3">Contenu des séances</h6>
-                    {% for session in sessions %}
-                        <div class="card mb-3 border-0 shadow-sm" style="border-radius: 8px; background-color: #f8f9fa;">
-                            <div class="card-body">
-                                <h5 class="fw-bold mb-2">Séance {{ session.order }} : {{ session.name }}</h5>
-                                <p class="text-muted small mb-3"><strong>Objectif :</strong> {{ session.objective }}</p>
-                                
-                                {% for activity in session.activities.all %}
-                                    <div class="card mb-2 border-0 shadow-sm" style="border-left: 3px solid #6a1b9a;">
-                                        <div class="card-body">
-                                            <div class="fw-bold mb-2">{{ activity.title }} <span class="badge bg-info text-dark">{{ activity.get_activity_type_display }}</span></div>
-                                            
-                                            {% if activity.content %}
-                                                <div class="text-muted small mb-3">{{ activity.content|linebreaksbr }}</div>
-                                            {% endif %}
-
-                                            {% if activity.questions.exists %}
-                                                <div class="bg-white p-3 rounded border mt-2">
-                                                    <h6 class="fw-bold text-secondary mb-3">Questions du quiz :</h6>
-                                                    {% for question in activity.questions.all %}
-                                                        <div class="mb-3">
-                                                            <div class="fw-bold">Q{{ forloop.counter }}. {{ question.text }}</div>
-                                                            <ul class="list-unstyled ms-3 mb-0 mt-1">
-                                                                {% for choice in question.choices.all %}
-                                                                    <li class="{% if choice.is_correct %}text-success fw-bold{% else %}text-muted{% endif %}">
-                                                                        {% if choice.is_correct %}{% icon "check" %}{% else %}{% icon "square" %}{% endif %} {{ choice.text }}
-                                                                    </li>
-                                                                {% endfor %}
-                                                            </ul>
-                                                        </div>
-                                                    {% endfor %}
-                                                </div>
-                                            {% endif %}
+                    {% if sessions %}
+                        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+                            {% for session in sessions %}
+                                <div class="col">
+                                    <article class="card h-100 border-0 shadow-sm rounded-4">
+                                        <div class="card-body d-flex flex-column">
+                                            <h5 class="h6 fw-bold mb-1">
+                                                Séance {{ session.order }} : {{ session.name }}
+                                            </h5>
+                                            <p class="text-muted small mb-2">
+                                                {{ session.objective|default:"Aucun objectif renseigné."|truncatechars:140 }}
+                                            </p>
+                                            <p class="small mb-3">
+                                                <span class="badge bg-light text-body border">
+                                                    {{ session.activity_count }} activité{{ session.activity_count|pluralize }}
+                                                </span>
+                                            </p>
+                                            <a href="{% url 'regulator_session_exam' session.id %}{% if exam_type %}?type={{ exam_type|urlencode }}{% endif %}" class="btn btn-sm btn-outline-primary rounded-pill px-3 mt-auto align-self-start">
+                                                Ouvrir la séance
+                                            </a>
                                         </div>
-                                    </div>
-                                {% empty %}
-                                    <p class="text-muted small">Aucune activité dans cette séance.</p>
-                                {% endfor %}
-                            </div>
+                                    </article>
+                                </div>
+                            {% endfor %}
                         </div>
-                    {% empty %}
+                    {% else %}
                         <p class="text-muted">Aucune séance générée pour le moment.</p>
-                    {% endfor %}
+                    {% endif %}
                 </div>
             </div>
         </div>

@@ -108,3 +108,58 @@ class RegulatorPagesTests(RevisetechTestCase):
         self.login(self.teacher)
         response = self.client.get(reverse("sequence_stats", args=[self.draft.id]))
         self.assertEqual(response.status_code, 200)
+
+    def test_the_exam_page_shows_sessions_as_a_grid_with_links(self):
+        sequence = self.make_sequence(
+            status="SOUMISE",
+            name="Séquence à examiner",
+        )
+        session = self.make_session(
+            sequence,
+            order=1,
+            name="Séance à ouvrir",
+        )
+        self.make_quiz(session, title="Quiz de séance")
+        self.login(self.regulator)
+
+        response = self.client.get(
+            reverse("regulator_sequence_exam", args=[sequence.id])
+        )
+
+        self.assertContains(response, "row-cols-lg-3")
+        self.assertContains(
+            response,
+            reverse("regulator_session_exam", args=[session.id]),
+        )
+        self.assertContains(response, "1 activité")
+
+    def test_the_session_exam_page_shows_activities_as_collapsed_accordions(self):
+        sequence = self.make_sequence(status="SOUMISE", name="Séquence")
+        session = self.make_session(
+            sequence,
+            order=1,
+            name="Séance détaillée",
+        )
+        quiz = self.make_quiz(session, title="Quiz détaillé")
+        self.login(self.regulator)
+
+        response = self.client.get(
+            reverse("regulator_session_exam", args=[session.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "accordion-button collapsed")
+        self.assertContains(response, f'id="activity-{quiz.id}"')
+        self.assertContains(response, "Question 1")
+        self.assertContains(response, "Bonne réponse")
+
+    def test_student_cannot_open_a_session_exam(self):
+        sequence = self.make_sequence(status="SOUMISE", name="Séquence")
+        session = self.make_session(sequence, order=1, name="Séance")
+        self.login(self.student)
+
+        response = self.client.get(
+            reverse("regulator_session_exam", args=[session.id])
+        )
+
+        self.assertEqual(response.status_code, 403)

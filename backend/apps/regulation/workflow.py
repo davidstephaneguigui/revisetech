@@ -2,7 +2,7 @@ from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from apps.pedagogy.models import ArchiveReason, SequenceStatus
+from apps.pedagogy.models import ArchiveReason, SequenceStatus, SessionActivity
 from apps.regulation.models import ReviewAction
 
 # Dictionnaire des transitions autorisées
@@ -100,6 +100,30 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
             sequence.archive_reason = ARCHIVE_REASONS[action]
 
     sequence.save()
+
+    if action == "validate_content":
+        now = timezone.now()
+        sequence.sessions.update(
+            is_validated=True,
+            validated_by=user,
+            validated_at=now,
+        )
+        SessionActivity.objects.filter(session__sequence=sequence).update(
+            is_validated=True,
+            validated_by=user,
+            validated_at=now,
+        )
+    elif action == "invalidate_content":
+        sequence.sessions.update(
+            is_validated=False,
+            validated_by=None,
+            validated_at=None,
+        )
+        SessionActivity.objects.filter(session__sequence=sequence).update(
+            is_validated=False,
+            validated_by=None,
+            validated_at=None,
+        )
 
     # 4. Enregistrement de l'historique
     ReviewAction.objects.create(

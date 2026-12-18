@@ -1,7 +1,7 @@
 """Cycle de vie côté régulateur : visibilité du chapitre, second avis, dévalidation."""
-
 from django.urls import reverse
 
+from apps.classroom.models import ActivitySelection, SessionCompletion
 from apps.regulation.models import ReviewAction
 from apps.testing import RevisetechTestCase
 
@@ -15,6 +15,40 @@ class SequenceVisibilityTests(RevisetechTestCase):
         self.login(self.student)
         response = self.client.get(reverse("api_student_sequences"))
         self.assertEqual([item["id"] for item in response.json()], [sequence.id])
+
+    def test_validating_a_sequence_makes_its_activities_visible(self):
+        sequence = self.make_sequence(
+            status="SOUMISE",
+            name="Séquence validée",
+        )
+        session = self.make_session(sequence, order=1, name="Séance")
+        quiz = self.make_quiz(session, title="Quiz visible")
+        self.classe.sequences.add(sequence)
+        SessionCompletion.objects.create(
+            classe=self.classe,
+            session=session,
+            is_included=True,
+        )
+        ActivitySelection.objects.create(
+            classe=self.classe,
+            activity=quiz,
+            is_used=True,
+        )
+        self.login(self.regulator2)
+
+        self.client.post(
+            reverse("validate_content", args=[sequence.id]),
+            {"regulator_comment": "Validé."},
+        )
+        self.login(self.student)
+        response = self.client.get(
+            reverse("api_student_sequence_activities", args=[sequence.id])
+        )
+
+        self.assertEqual(
+            [item["id"] for item in response.json()],
+            [quiz.id],
+        )
 
 
 class SecondReviewTests(RevisetechTestCase):

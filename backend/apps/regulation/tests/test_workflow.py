@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from apps.pedagogy.models import SessionActivity
 from apps.regulation import workflow
 from apps.testing import RevisetechTestCase
 
@@ -63,4 +64,48 @@ class TimestampTests(RevisetechTestCase):
         sequence = self.make_sequence(status="SOUMISE", submitted_at=submitted)
         workflow.apply(sequence, "request_second_review", self.regulator)
         sequence.refresh_from_db()
-        self.assertEqual(sequence.submitted_at, submitted)    
+        self.assertEqual(sequence.submitted_at, submitted)
+
+
+class ValidationFlagsTests(RevisetechTestCase):
+    def test_validating_a_sequence_validates_sessions_and_links(self):
+        sequence = self.make_sequence(status="SOUMISE")
+        session = self.make_session(sequence)
+        quiz = self.make_quiz(session)
+        link = SessionActivity.objects.get(session=session, activity=quiz)
+
+        workflow.apply(sequence, "validate_content", self.regulator)
+
+        session.refresh_from_db()
+        link.refresh_from_db()
+        self.assertTrue(session.is_validated)
+        self.assertEqual(session.validated_by, self.regulator)
+        self.assertIsNotNone(session.validated_at)
+        self.assertTrue(link.is_validated)
+        self.assertEqual(link.validated_by, self.regulator)
+        self.assertIsNotNone(link.validated_at)
+
+    def test_invalidating_a_sequence_clears_sessions_and_links(self):
+        sequence = self.make_sequence(
+            status="VALIDEE",
+            validated_at=timezone.now(),
+        )
+        session = self.make_session(sequence, is_validated=True)
+        quiz = self.make_quiz(session)
+        link = SessionActivity.objects.get(session=session, activity=quiz)
+        SessionActivity.objects.filter(pk=link.pk).update(
+            is_validated=True,
+            validated_by=self.regulator,
+            validated_at=timezone.now(),
+        )
+
+        workflow.apply(sequence, "invalidate_content", self.regulator)
+
+        session.refresh_from_db()
+        link.refresh_from_db()
+        self.assertFalse(session.is_validated)
+        self.assertIsNone(session.validated_by)
+        self.assertIsNone(session.validated_at)
+        self.assertFalse(link.is_validated)
+        self.assertIsNone(link.validated_by)
+        self.assertIsNone(link.validated_at)

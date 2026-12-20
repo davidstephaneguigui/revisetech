@@ -70,13 +70,18 @@ Quand on demande un journal, le contenu fourni commence à
 
 - `.env` est lu depuis le répertoire courant du processus : `manage.py` doit
   tourner depuis `backend/`. Il fournit `SECRET_KEY` (obligatoire, `settings.py`
-  lève une erreur s'il manque), `DEBUG` (faux par défaut) et les `DB_*` de la
-  base PostgreSQL.
-- `ALLOWED_HOSTS` vaut `127.0.0.1` et `localhost` en dur : un accès par le nom
-  de la machine ou depuis le réseau répond `DisallowedHost`.
-- `ai_services/services.py` lit `settings.DEEPSEEK_API_KEY`, que `settings.py`
-  ne définit jamais. Les points d'entrée d'IA échouent tant que ce réglage n'est
-  pas branché.
+  lève une erreur s'il manque), `DEBUG` (faux par défaut), les `DB_*` de la
+  base PostgreSQL, les réglages IA (`DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`,
+  `DEEPSEEK_MODEL`, `AI_WRITTEN_GRADING_ENABLED`) et les options de
+  déploiement (`DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`).
+- `ALLOWED_HOSTS` autorise `127.0.0.1` et `localhost` par défaut. Pour un accès
+  par un autre nom ou depuis le réseau, renseigner `DJANGO_ALLOWED_HOSTS`
+  (liste séparée par des virgules) ; les origines CSRF se règlent de la même
+  façon avec `DJANGO_CSRF_TRUSTED_ORIGINS`.
+- `ai_services/services.py` lit `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL` et
+  `DEEPSEEK_MODEL`, définis dans `settings.py`. La correction écrite reste
+  fermée par défaut (`AI_WRITTEN_GRADING_ENABLED=False`) ; la commande
+  `manage.py ai_check` vérifie le fournisseur sans exposer la clé.
 - `DJANGO_VITE` utilise `dev_mode = DEBUG` : en développement, les pages Django
   chargent leurs assets depuis le serveur Vite. Lancer `npm run dev` même pour
   les pages Django.

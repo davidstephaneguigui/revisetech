@@ -138,6 +138,7 @@ class SessionTests(RevisetechTestCase):
         )
 
         self.assertContains(response, "session-grid")
+        self.assertContains(response, "stretched-link")       
         self.assertNotContains(response, "<table")
         self.assertContains(response, "Séance 1")
         self.assertContains(response, 'name="session_ids"')
@@ -194,6 +195,25 @@ class ActivityAndQuizTests(RevisetechTestCase):
         activity = Activity.objects.get(title="Cours sur le binaire")
         self.assertEqual(list(activity.sessions.all()), [self.session])
         self.assertEqual(activity.creator, self.designer)
+
+    def test_the_session_page_shows_activities_as_clickable_cards(self):
+        quiz = self.make_quiz(self.session, title="Quiz de la séance")
+        course = Activity.objects.create(
+            title="Cours sur le binaire", activity_type="COURSE"
+        )
+        course.sessions.add(self.session)
+
+        response = self.client.get(
+            reverse("manage_session", args=[self.sequence.id, self.session.id])
+        )
+
+        self.assertContains(response, "activity-grid")
+        self.assertContains(response, "stretched-link")
+        self.assertContains(response, reverse("edit_activity", args=[course.id]))
+        self.assertContains(response, reverse("edit_activity", args=[quiz.id]))
+        self.assertContains(
+            response, reverse("manage_quiz_questions", args=[quiz.id])
+        )
 
     def test_designer_adds_a_question_with_its_choices(self):
         quiz = self.make_quiz(self.session, questions=0)
@@ -638,6 +658,7 @@ class DesignerValidatedTests(RevisetechTestCase):
         self.assertContains(response, "Autre séquence validée")
         self.assertNotContains(response, "Brouillon")
         self.assertContains(response, self.chapter.name)
+        self.assertContains(response, "stretched-link", count=2)        
 
     def test_only_other_designers_cards_show_the_author_in_a_pill(self):
         self.designer.first_name = "Ada"
@@ -714,6 +735,7 @@ class DesignerAtelierTests(RevisetechTestCase):
 
         self.assertContains(response, "Ma séquence")
         self.assertContains(response, "Séance dans la carte")
+        self.assertContains(response, "stretched-link")
 
     def test_the_atelier_shows_the_work_progress_of_a_sequence(self):
         sequence = self.make_sequence(name="Séquence en cours")

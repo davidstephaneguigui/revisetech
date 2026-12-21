@@ -76,12 +76,12 @@
                                                     <h4 class="h6 mb-0">
                                                         {% if is_regulator %}
                                                             <a
-                                                                class="text-body text-decoration-none"
+                                                                class="text-body text-decoration-none stretched-link"
                                                                 href="{% url 'regulator_sequence_exam' seq.pk %}?type=content"
                                                             >{{ seq.name }}</a>
                                                         {% elif section.key == "mine" %}
                                                             <a
-                                                                class="text-body text-decoration-none"
+                                                                class="text-body text-decoration-none stretched-link"
                                                                 href="{% url 'manage_sequence' seq.pk %}{% if open_status %}?from_status={{ open_status|urlencode }}{% endif %}"
                                                             >{{ seq.name }}</a>
                                                         {% else %}

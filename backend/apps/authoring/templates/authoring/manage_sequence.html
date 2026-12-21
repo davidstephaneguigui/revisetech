@@ -182,12 +182,12 @@
                                                         <h4 class="h6 mb-2">
                                                             {% if sequence.status == 'EN_COURS' %}
                                                                 <a
-                                                                    class="text-body text-decoration-none"
+                                                                    class="text-body text-decoration-none stretched-link"
                                                                     href="{% url 'edit_session' session.pk %}"
                                                                 >{{ session.name }}</a>
                                                             {% else %}
                                                                 <a
-                                                                    class="text-body text-decoration-none"
+                                                                    class="text-body text-decoration-none stretched-link"
                                                                     href="{% url 'manage_session' session.pk %}"
                                                                 >{{ session.name }}</a>
                                                             {% endif %}
@@ -196,7 +196,7 @@
                                                         <p class="small text-muted mb-2">{{ session.get_session_type_display }}</p>
                                                         <p class="small mb-3">{{ session.objective|default:"—"|linebreaksbr }}</p>
 
-                                                        <div class="d-flex flex-wrap align-items-center gap-2 mt-auto">
+                                                        <div class="d-flex flex-wrap align-items-center gap-2 mt-auto position-relative" style="z-index: 2;">
                                                             <a
                                                                 href="{% url 'manage_session' session.pk %}"
                                                                 class="btn btn-sm btn-outline-primary rounded-pill"
@@ -239,7 +239,7 @@
                                                         </div>
 
                                                         {% if sequence.status == 'EN_COURS' %}
-                                                            <div class="form-check mt-3">
+                                                            <div class="form-check mt-3 position-relative" style="z-index: 2;">
                                                                 <input
                                                                     type="checkbox"
                                                                     class="form-check-input session-delete-checkbox"

@@ -132,6 +132,18 @@ class SessionTests(RevisetechTestCase):
         self.client.post(reverse("delete_session", args=[self.first.id]))
         self.assertTrue(Session.objects.filter(id=self.first.id).exists())
 
+    def test_the_sequence_page_shows_sessions_as_editable_cards(self):
+        response = self.client.get(
+            reverse("manage_sequence", args=[self.sequence.id])
+        )
+
+        self.assertContains(response, "session-grid")
+        self.assertNotContains(response, "<table")
+        self.assertContains(response, "Séance 1")
+        self.assertContains(response, 'name="session_ids"')
+        self.assertContains(response, reverse("edit_session", args=[self.first.id]))
+        self.assertContains(response, reverse("manage_session", args=[self.first.id]))
+
     def test_other_designer_cannot_delete_a_session(self):
         self.login(self.other_designer)
         response = self.client.post(reverse("delete_session", args=[self.first.id]))

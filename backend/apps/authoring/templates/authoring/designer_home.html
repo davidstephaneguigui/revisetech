@@ -172,14 +172,16 @@
                         </div>
                         <div class="mt-4 rounded border bg-light p-3">
                             <p class="mb-2">
-                                Tu peux aussi créer une séquence à partir d’un support de cours
-                                en utilisant un prompt et le schéma JSON fourni.
+                                Tu peux aussi générer une séquence complète à partir d’un
+                                document modifiable avec l’IA. Le document est envoyé à
+                                DeepSeek, hors de l’Union européenne ; n’y mettez aucune
+                                donnée personnelle d’élève.
                             </p>
                             <a
-                                href="{% url 'construction_guide' %}"
+                                href="{% url 'sequence_generation' %}"
                                 class="btn btn-outline-primary rounded-pill"
                             >
-                                Schéma et prompt
+                                Générer avec l’IA
                             </a>
                         </div>
                     </div>

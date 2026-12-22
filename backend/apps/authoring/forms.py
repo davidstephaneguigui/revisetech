@@ -1,5 +1,6 @@
 from django import forms
 
+from apps.authoring.documents import read_editable_document
 from apps.authoring.importing import validate_plan
 from apps.pedagogy.models import (
     Activity,
@@ -59,6 +60,33 @@ class ImportJSONField(forms.JSONField):
         return super().prepare_value(value)
 
 
+class EditableDocumentField(forms.FileField):
+    """Upload an editable document and return its decoded text."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("label", "Document modifiable")
+        kwargs.setdefault(
+            "help_text",
+            "Fichier texte source (.docx, .pptx, .tex ou .xml). Les fichiers PDF ne sont pas acceptés.",
+        )
+        kwargs.setdefault(
+            "widget",
+            forms.ClearableFileInput(
+                attrs={
+                    "class": "form-control",
+                    "accept": ".docx,.pptx,.tex,.xml",
+                }
+            ),
+        )
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        upload = super().clean(data, initial)
+        if not upload:
+            return ""
+        return read_editable_document(upload)
+
+
 class SequenceImportForm(forms.Form):
     """Validate pasted sequence JSON and its destination chapter."""
 
@@ -84,6 +112,17 @@ class SequenceImportForm(forms.Form):
     def clean_sequence_json(self):
         """Check the parsed JSON against the published sequence schema."""
         return validate_plan("sequence", self.cleaned_data["sequence_json"])
+
+
+class SequenceGenerationForm(forms.Form):
+    """Generate a draft sequence from one editable document."""
+
+    document = EditableDocumentField()
+    chapter = forms.ModelChoiceField(
+        label="Chapitre de destination",
+        queryset=Chapter.objects.order_by("name", "pk"),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
 
 
 class SessionImportForm(forms.Form):

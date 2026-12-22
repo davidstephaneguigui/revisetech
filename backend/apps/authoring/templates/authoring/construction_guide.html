@@ -21,6 +21,20 @@
             </a>
         </header>
 
+        <div class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" role="note">
+            <div class="flex-grow-1">
+                <strong>Méthode avancée.</strong> Copier le prompt, joindre le
+                schéma et coller le JSON produit s’adresse aux utilisateurs à l’aise
+                avec les textes structurés ; c’est plus long qu’une génération
+                directe.
+            </div>
+            {% if simple_url %}
+                <a href="{{ simple_url }}" class="btn btn-sm btn-primary rounded-pill">
+                    {{ simple_label }}
+                </a>
+            {% endif %}
+        </div>
+
         <div class="row g-3 mb-3">
             <div class="col-12 col-lg-8">
                 <section class="card border-0 shadow-sm h-100">

@@ -20,6 +20,7 @@ urlpatterns = [
     path('schemas-et-prompts/', views.construction_guide, name="construction_guide"),
     path('sequence/<int:sequence_id>/', views.manage_sequence, name='manage_sequence'),
     path("sequence/<int:sequence_id>/schemas-et-prompts/", session_construction_guide, name="session_construction_guide"),
+    path('generer/sequence/', views.sequence_generation, name="sequence_generation"),
     path("sequence/<int:sequence_id>/session/<int:session_id>/",views.manage_session, name="manage_session"),
     path("session/<int:session_id>/", views.manage_session, name="manage_session"),
     path("session/<int:session_id>/schemas-et-prompts/", session_detail_construction_guide, name="session_detail_construction_guide"),

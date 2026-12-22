@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from ai_services.services import GenerationError
 from apps.accounts.decorators import is_designer
 from apps.pedagogy.models import Chapter, PlannedSession, Sequence
 from apps.pedagogy.services import fork_sequence, is_sequence_read_only
@@ -17,11 +18,13 @@ from apps.regulation import workflow
 
 from ..forms import (
     PlannedSessionForm,
+    SequenceGenerationForm,
     SequenceImportForm,
     SequenceIntentionForm,
     SessionCreationForm,
     SessionImportForm,
 )
+from ..generation import generate_document
 from ..importing import append_sessions, import_sequence_plan
 from ..models import ActivityProposal
 from ..prompts import prompt_text
@@ -116,6 +119,63 @@ def construction_guide(request):
             "import_button": "Créer le brouillon",
             "schema_filename": "sequence.schema.json",
             "import_prompt": prompt_text("sequence"),
+            "simple_url": reverse("sequence_generation"),
+            "simple_label": "Génération directe",
+        },
+    )
+
+
+@login_required
+@is_designer
+def sequence_generation(request):
+    """Generate a draft sequence from one editable document."""
+    if request.method == "POST":
+        form = SequenceGenerationForm(request.POST, request.FILES)
+        if form.is_valid():
+            try:
+                data = generate_document(
+                    "sequence",
+                    form.cleaned_data["document"],
+                )
+            except GenerationError as error:
+                form.add_error(None, str(error))
+            else:
+                sequence = import_sequence_plan(
+                    request.user,
+                    form.cleaned_data["chapter"],
+                    data,
+                )
+                messages.success(
+                    request,
+                    "La séquence a été générée en brouillon. "
+                    "Relisez-la avant de la soumettre.",
+                )
+                return redirect("manage_sequence", sequence_id=sequence.pk)
+    else:
+        form = SequenceGenerationForm()
+
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Atelier de conception", "url": reverse("designer_dashboard")},
+        {"label": "Générer une séquence", "url": None},
+    ]
+
+    return render(
+        request,
+        "authoring/generation_form.html",
+        {
+            "page_title": "Générer une séquence",
+            "page_lead": (
+                "Déposez un document modifiable : l’IA propose une séquence "
+                "complète, avec ses séances, dans le chapitre choisi."
+            ),
+            "form": form,
+            "submit_label": "Générer le brouillon",
+            "back_url": reverse("designer_dashboard"),
+            "back_label": "Retour à l’atelier",
+            "advanced_url": reverse("construction_guide"),
+            "advanced_label": "Méthode avancée : prompt et schéma",
+            "breadcrumbs": breadcrumbs,
         },
     )
 

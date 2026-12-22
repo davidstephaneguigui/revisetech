@@ -5,7 +5,8 @@ import json
 import os
 import sys
 import tempfile
-from io import StringIO
+import zipfile
+from io import BytesIO, StringIO
 from unittest.mock import patch
 
 from django.conf import settings
@@ -1715,6 +1716,14 @@ class ClonedActivitiesAccordionTests(RevisetechTestCase):
         self.assertNotIn("clones_count", response.context)
         self.assertNotContains(response, "Activités clonées et modifiées")
 
+def _office_zip(members):
+        """Build a minimal Office archive for document reader tests."""
+        buffer = BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            for name, content in members.items():
+                archive.writestr(name, content)
+        return buffer.getvalue()
+
 
 class EditableDocumentTests(SimpleTestCase):
     def test_a_tex_document_is_read_as_text(self):
@@ -1763,6 +1772,51 @@ class EditableDocumentTests(SimpleTestCase):
     def test_an_empty_document_is_refused(self):
         upload = SimpleUploadedFile("cours.tex", b"   \n")
         with self.assertRaisesMessage(ValidationError, "vide"):
+            read_editable_document(upload)
+
+    def test_a_docx_document_is_read_as_text(self):
+        document = _office_zip({
+            "word/document.xml": (
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/'
+                'wordprocessingml/2006/main"><w:body>'
+                "<w:p><w:r><w:t>Binaire</w:t></w:r></w:p>"
+                "<w:p><w:r><w:t>0 et 1</w:t></w:r></w:p>"
+                "</w:body></w:document>"
+            )
+        })
+        upload = SimpleUploadedFile("cours.docx", document)
+        self.assertEqual(read_editable_document(upload), "Binaire\n0 et 1")
+
+    def test_a_pptx_document_is_read_as_text_by_slide(self):
+        document = _office_zip({
+            "ppt/slides/slide1.xml": (
+                '<p:sld xmlns:p="http://schemas.openxmlformats.org/'
+                'presentationml/2006/main" '
+                'xmlns:a="http://schemas.openxmlformats.org/'
+                'drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody>'
+                "<a:p><a:r><a:t>Le binaire</a:t></a:r></a:p>"
+                "<a:p><a:r><a:t>0 et 1</a:t></a:r></a:p>"
+                "</p:txBody></p:sp></p:spTree></p:cSld></p:sld>"
+            ),
+            "ppt/slides/slide2.xml": (
+                '<p:sld xmlns:p="http://schemas.openxmlformats.org/'
+                'presentationml/2006/main" '
+                'xmlns:a="http://schemas.openxmlformats.org/'
+                'drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody>'
+                "<a:p><a:r><a:t>Exercices</a:t></a:r></a:p>"
+                "</p:txBody></p:sp></p:spTree></p:cSld></p:sld>"
+            ),
+        })
+        upload = SimpleUploadedFile("cours.pptx", document)
+        self.assertEqual(
+            read_editable_document(upload),
+            "Diapositive 1\nLe binaire\n0 et 1"
+            "\n\nDiapositive 2\nExercices",
+        )
+
+    def test_a_broken_office_document_is_refused(self):
+        upload = SimpleUploadedFile("cours.docx", b"pas une archive")
+        with self.assertRaisesMessage(ValidationError, "Word"):
             read_editable_document(upload)
 
 
@@ -1828,3 +1882,119 @@ class GenerationTests(SimpleTestCase):
     def test_a_missing_key_is_reported(self):
         with self.assertRaisesMessage(GenerationError, "pas configuré"):
             generate_document("activity", "support")
+
+
+class SequenceGenerationTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.login(self.designer)
+
+    def test_the_generation_page_offers_the_common_form(self):
+        response = self.client.get(reverse("sequence_generation"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Générer une séquence")
+        self.assertContains(response, 'id="id_document"')
+        self.assertContains(response, 'id="id_chapter"')
+        self.assertContains(response, "DeepSeek")
+        self.assertContains(response, reverse("construction_guide"))
+        self.assertNotContains(response, "sequence_json")
+
+    def test_the_advanced_guide_links_to_the_direct_generation(self):
+        response = self.client.get(reverse("construction_guide"))
+
+        self.assertContains(response, "Méthode avancée")
+        self.assertContains(response, reverse("sequence_generation"))
+
+    def test_the_prompt_library_documents_the_advanced_method(self):
+        response = self.client.get(reverse("prompt_library"))
+
+        self.assertContains(response, "Méthode avancée")
+
+    @override_settings(AI_GENERATION_ENABLED=True)
+    def test_a_document_generates_a_draft_sequence(self):
+        upload = SimpleUploadedFile(
+            "cours.tex", "Cours sur le binaire.".encode("utf-8")
+        )
+        with patch(
+            "apps.authoring.views.sequences.generate_document",
+            return_value=SEQUENCE_PLAN,
+        ) as generate:
+            response = self.client.post(
+                reverse("sequence_generation"),
+                {"chapter": self.chapter.pk, "document": upload},
+            )
+
+        sequence = Sequence.objects.get(creator=self.designer)
+        self.assertRedirects(
+            response,
+            reverse("manage_sequence", args=[sequence.pk]),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(sequence.status, "EN_COURS")
+        self.assertEqual(sequence.sessions.count(), 2)
+        generate.assert_called_once_with("sequence", "Cours sur le binaire.")
+
+    def test_a_pdf_is_refused_before_calling_the_model(self):
+        upload = SimpleUploadedFile(
+            "cours.pdf", b"%PDF-1.4", content_type="application/pdf"
+        )
+        with patch(
+            "apps.authoring.views.sequences.generate_document"
+        ) as generate:
+            response = self.client.post(
+                reverse("sequence_generation"),
+                {"chapter": self.chapter.pk, "document": upload},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("document", response.context["form"].errors)
+        generate.assert_not_called()
+        self.assertFalse(
+            Sequence.objects.filter(creator=self.designer).exists()
+        )
+
+    @override_settings(AI_GENERATION_ENABLED=True)
+    def test_a_generation_error_is_shown_on_the_form(self):
+        upload = SimpleUploadedFile(
+            "cours.tex", "Cours sur le binaire.".encode("utf-8")
+        )
+        with patch(
+            "apps.authoring.views.sequences.generate_document",
+            side_effect=GenerationError("Le service d'IA n'a pas répondu."),
+        ):
+            response = self.client.post(
+                reverse("sequence_generation"),
+                {"chapter": self.chapter.pk, "document": upload},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "Le service d'IA n'a pas répondu.",
+            response.context["form"].non_field_errors(),
+        )
+        self.assertFalse(
+            Sequence.objects.filter(creator=self.designer).exists()
+        )
+
+    @override_settings(AI_GENERATION_ENABLED=False)
+    def test_the_closed_flag_reports_without_creating_a_sequence(self):
+        upload = SimpleUploadedFile(
+            "cours.tex", "Cours sur le binaire.".encode("utf-8")
+        )
+        response = self.client.post(
+            reverse("sequence_generation"),
+            {"chapter": self.chapter.pk, "document": upload},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "La génération par IA est désactivée.")
+        self.assertFalse(
+            Sequence.objects.filter(creator=self.designer).exists()
+        )
+
+    def test_teachers_cannot_open_the_sequence_generation(self):
+        self.login(self.teacher)
+        response = self.client.get(reverse("sequence_generation"))
+
+        self.assertEqual(response.status_code, 403)

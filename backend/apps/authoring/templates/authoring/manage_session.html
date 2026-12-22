@@ -25,10 +25,10 @@
                 <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 ms-auto">
                     {% if session.sequence.status == 'EN_COURS' %}
                         <a
-                            href="{% url 'session_detail_construction_guide' session.pk %}"
+                            href="{% url 'session_generation' session.pk %}"
                             class="btn btn-outline-primary rounded-pill px-3"
                         >
-                            Schéma et prompt du rendu
+                            Générer avec l’IA
                         </a>
                     {% endif %}
 

@@ -166,8 +166,11 @@ def sequence_generation(request):
         {
             "page_title": "Générer une séquence",
             "page_lead": (
-                "Déposez un document modifiable : l’IA propose une séquence "
-                "complète, avec ses séances, dans le chapitre choisi."
+                "Un support de cours à transformer en séquence ? Déposez un "
+                "document modifiable (Word, PowerPoint ou texte source, pas de "
+                "PDF) : l’IA propose un titre, des objectifs et les séances qui "
+                "s’enchaînent. Le brouillon est créé dans le chapitre choisi ; "
+                "à vous de le relire et de l’ajuster avant toute soumission."
             ),
             "form": form,
             "submit_label": "Générer le brouillon",

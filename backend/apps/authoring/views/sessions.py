@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from ai_services.services import GenerationError
 from apps.accounts.decorators import is_designer
 from apps.pedagogy.models import Sequence, Session
 from apps.pedagogy.services import (
@@ -14,7 +15,13 @@ from apps.pedagogy.services import (
     is_sequence_read_only,
 )
 
-from ..forms import ActivityForm, SessionDetailImportForm, SessionForm
+from ..forms import (
+    ActivityForm,
+    SessionDetailGenerationForm,
+    SessionDetailImportForm,
+    SessionForm,
+)
+from ..generation import generate_document
 from ..importing import import_session_detail
 from ..prompts import prompt_text
 
@@ -74,6 +81,108 @@ def session_detail_construction_guide(request, session_id):
                 name=session.name,
                 objective=session.objective or "à déduire du support",
             ),
+            "simple_url": reverse("session_generation", args=[session.pk]),
+            "simple_label": "Génération directe",            
+        },
+    )
+
+
+@login_required
+@is_designer
+def session_generation(request, session_id):
+    """Generate a session outline from one editable document."""
+    editable_sessions = Session.objects.filter(
+        sequence__creator=request.user,
+        sequence__status="EN_COURS",
+    ).select_related("sequence__chapter")
+    session = get_object_or_404(editable_sessions, pk=session_id)
+
+    if request.method == "POST":
+        form = SessionDetailGenerationForm(request.POST, request.FILES)
+        if form.is_valid():
+            sequence = session.sequence
+            context = (
+                f"Séquence : {sequence.name}\n"
+                f"Objectifs de la séquence : "
+                f"{sequence.objectives or 'non renseignés'}\n"
+                f"Séance : {session.name}\n"
+                f"Objectif de la séance : "
+                f"{session.objective or 'à déduire du support'}"
+            )
+            try:
+                data = generate_document(
+                    "session_detail",
+                    form.cleaned_data["document"],
+                    context=context,
+                    name=session.name,
+                    objective=session.objective or "à déduire du support",
+                )
+            except GenerationError as error:
+                form.add_error(None, str(error))
+            else:
+                import_session_detail(request.user, session, data)
+                messages.success(
+                    request,
+                    "Le déroulé a été généré en brouillon. "
+                    "Relisez-le avant de le soumettre.",
+                )
+                return redirect(
+                    "manage_session",
+                    sequence_id=sequence.pk,
+                    session_id=session.pk,
+                )
+    else:
+        form = SessionDetailGenerationForm()
+
+    sequence = session.sequence
+    chapter = sequence.chapter
+
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Atelier de conception", "url": reverse("designer_dashboard")},
+        {
+            "label": chapter.name,
+            "url": reverse("designer_chapter_detail", args=[chapter.pk]),
+        },
+        {
+            "label": sequence.name,
+            "url": reverse("manage_sequence", args=[sequence.pk]),
+        },
+        {
+            "label": session.name,
+            "url": reverse(
+                "manage_session",
+                args=[session.sequence_id, session.pk],
+            ),
+        },
+        {"label": "Générer une séance", "url": None},
+    ]
+
+    return render(
+        request,
+        "authoring/generation_form.html",
+        {
+            "page_title": "Générer une séance",
+            "page_lead": (
+                "Une séance à préparer ? Déposez le document qui la décrit : "
+                "l’IA propose son déroulé — les temps de travail, les consignes "
+                "et les activités — en s’appuyant sur la séquence et la séance "
+                "ouvertes. Tout arrive en brouillon : relisez, corrigez et "
+                "complétez à votre rythme."
+            ),
+            "form": form,
+            "submit_label": "Générer le déroulé",
+            "back_url": reverse(
+                "manage_session",
+                args=[session.sequence_id, session.pk],
+            ),
+            "back_label": "Retour à la séance",
+            "advanced_url": reverse(
+                "session_detail_construction_guide",
+                args=[session.pk],
+            ),
+            "advanced_label": "Méthode avancée : prompt et schéma",
+            "breadcrumbs": breadcrumbs,
         },
     )
 

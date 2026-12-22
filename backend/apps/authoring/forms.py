@@ -169,6 +169,12 @@ class SessionDetailImportForm(forms.Form):
         return validate_plan("session_detail", self.cleaned_data["session_detail_json"])
 
 
+class SessionDetailGenerationForm(forms.Form):
+    """Generate a session outline from one editable document."""
+
+    document = EditableDocumentField()
+
+
 class PlannedSessionForm(forms.ModelForm):
     class Meta:
         model = PlannedSession

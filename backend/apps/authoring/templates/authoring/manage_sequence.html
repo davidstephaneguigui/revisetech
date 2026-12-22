@@ -269,10 +269,10 @@
                                             {% if sequence.status == 'EN_COURS' %}
                                                 <button class="btn btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addSessionModal">+ Nouvelle séance</button>
                                                 <a
-                                                    href="{% url 'sessions_generation' sequence.pk %}"
-                                                    class="btn btn-outline-primary rounded-pill px-3"
+                                                    href="{% url 'session_construction_guide' sequence.id %}"
+                                                    class="btn btn-link text-muted small ms-auto"
                                                 >
-                                                    Générer avec l’IA
+                                                    Schéma et prompt
                                                 </a>
                                             {% endif %}
                                             {% if sessions %}
@@ -329,10 +329,12 @@
                         <div class="modal-body">
                             {% if sequence.status == 'EN_COURS' %}
                                 <div class="alert alert-light border">
-                                    Pour ajouter plusieurs séances d’un coup, utilisez
-                                    <a href="{% url 'sessions_generation' sequence.id %}">Générer avec l’IA</a>
-                                    ou passez par le
-                                    <a href="{% url 'session_construction_guide' sequence.id %}">schéma et le prompt</a>.
+                                    Pour ajouter plusieurs séances d’un coup, vous pouvez
+                                    aussi les générer à partir d’un document modifiable
+                                    avec l’IA :
+                                    <a href="{% url 'sessions_generation' sequence.id %}">Générer avec l’IA</a>.
+                                    Le document est envoyé à DeepSeek, hors de l’Union
+                                    européenne ; n’y mettez aucune donnée personnelle d’élève.
                                 </div>
                             {% endif %}
                             {% for field in session_form %}

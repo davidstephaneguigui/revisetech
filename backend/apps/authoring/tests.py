@@ -2529,3 +2529,60 @@ class ActivityGenerationTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+
+
+class AiModalAccessTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence = self.make_sequence(status="EN_COURS")
+        self.session = self.make_session(self.sequence, order=1)
+        self.login(self.designer)
+
+    def test_the_new_sequence_modal_has_one_ai_access_and_the_warning(self):
+        response = self.client.get(reverse("designer_dashboard"))
+        content = response.content.decode()
+
+        self.assertEqual(
+            content.count(f'href="{reverse("sequence_generation")}"'),
+            1,
+        )
+        self.assertContains(response, "Le document est envoyé à DeepSeek")
+        self.assertContains(
+            response,
+            "n’y mettez aucune donnée personnelle d’élève",
+        )
+
+    def test_the_new_session_modal_has_one_ai_access_and_the_warning(self):
+        response = self.client.get(
+            reverse("manage_sequence", args=[self.sequence.pk])
+        )
+        content = response.content.decode()
+
+        self.assertEqual(
+            content.count(
+                f'href="{reverse("sessions_generation", args=[self.sequence.pk])}"'
+            ),
+            1,
+        )
+        self.assertContains(response, "Le document est envoyé à DeepSeek")
+        self.assertContains(
+            response,
+            reverse("session_construction_guide", args=[self.sequence.pk]),
+        )
+
+    def test_the_new_activity_modal_has_one_ai_access_and_the_warning(self):
+        response = self.client.get(
+            reverse(
+                "manage_session",
+                args=[self.sequence.pk, self.session.pk],
+            )
+        )
+        content = response.content.decode()
+
+        self.assertEqual(
+            content.count(
+                f'href="{reverse("activity_generation", args=[self.session.pk])}"'
+            ),
+            1,
+        )
+        self.assertContains(response, "Le document est envoyé à DeepSeek")

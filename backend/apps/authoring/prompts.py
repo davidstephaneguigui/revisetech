@@ -76,6 +76,31 @@ PROMPTS = [
             "avec schema_version égal à 1."
         ),
     },
+
+    {
+        "key": "activity",
+        "title": "Activité",
+        "target": "Une activité seule",
+        "objectives": (
+            "Rédiger une activité — cours, exercice, TP, quiz ou évaluation — "
+            "à partir d’un document modifiable."
+        ),
+        "text": (
+            "Rédige une activité Revisetech à partir du document pédagogique joint.\n\n"
+            "Respecte le type, le défi et la difficulté demandés lorsqu’ils sont "
+            "précisés dans la demande ; sinon, choisis le type et le titre les plus "
+            "adaptés au document. Rédige le contenu directement utilisable par les "
+            "élèves : leçon, énoncé, consignes ou protocole. Pour un quiz ou une "
+            "évaluation, rédige les questions et leurs choix, avec une seule bonne "
+            "réponse par question.\n\n"
+            "Si l’activité est un défi, attribue-lui une difficulté de 1 à 3 étoiles "
+            "(1 : découverte, 2 : dans le périmètre du cours, 3 : défi transversal de "
+            "clôture) et formule l’objectif du défi ; sinon, ne renseigne pas de "
+            "difficulté.\n\n"
+            "Utilise schema_version avec la valeur 1. Renvoie uniquement l’objet "
+            "JSON conforme au schéma joint, sans balises Markdown."
+        ),
+    },
 ]
 
 

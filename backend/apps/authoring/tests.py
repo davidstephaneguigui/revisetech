@@ -9,6 +9,7 @@ from io import StringIO
 from unittest.mock import patch
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -19,8 +20,11 @@ from mcp import Client, StdioServerParameters
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
+from ai_services.services import GENERATION_MAX_TOKENS, GenerationError
 from apps.authoring import mcp_server
+from apps.authoring.documents import read_editable_document
 from apps.authoring.forms import ActivityForm
+from apps.authoring.generation import generate_document
 from apps.authoring.models import ActivityProposal
 from apps.authoring.prompts import PROMPTS, prompt_text
 from apps.classroom.models import ActivitySelection
@@ -914,7 +918,7 @@ class ChallengeActivityTests(RevisetechTestCase):
 
 class McpToolTests(RevisetechTestCase):
     def test_schema_tools_return_the_published_files(self):
-        for kind in ("sequence", "sessions", "session_detail"):
+        for kind in ("sequence", "sessions", "session_detail", "activity"):
             with self.subTest(kind=kind):
                 expected = (mcp_server.SCHEMA_DIR / mcp_server.SCHEMAS[kind]).read_text(
                     encoding="utf-8"
@@ -932,6 +936,9 @@ class McpToolTests(RevisetechTestCase):
             mcp_server.get_prompt(self.designer, "sequence"), prompt_text("sequence")
         )
         self.assertEqual(mcp_server.get_prompt(self.designer, "sessions"), prompt_text("sessions"))
+        self.assertEqual(
+            mcp_server.get_prompt(self.designer, "activity"), prompt_text("activity")
+        )
 
     def test_the_session_detail_prompt_is_filled_from_a_draft_session(self):
         sequence = self.make_sequence()
@@ -1707,3 +1714,117 @@ class ClonedActivitiesAccordionTests(RevisetechTestCase):
 
         self.assertNotIn("clones_count", response.context)
         self.assertNotContains(response, "Activités clonées et modifiées")
+
+
+class EditableDocumentTests(SimpleTestCase):
+    def test_a_tex_document_is_read_as_text(self):
+        upload = SimpleUploadedFile(
+            "cours.tex", "\\section{Binaire}\n0 et 1".encode("utf-8")
+        )
+        self.assertEqual(
+            read_editable_document(upload), "\\section{Binaire}\n0 et 1"
+        )
+
+    def test_an_xml_document_is_read_as_text(self):
+        upload = SimpleUploadedFile(
+            "cours.xml", "<cours>Binaire</cours>".encode("utf-8")
+        )
+        self.assertEqual(read_editable_document(upload), "<cours>Binaire</cours>")
+
+    def test_a_windows_encoded_document_is_read_without_refusal(self):
+        upload = SimpleUploadedFile(
+            "cours.tex", "L’été en binaire".encode("cp1252")
+        )
+        self.assertEqual(read_editable_document(upload), "L’été en binaire")
+
+    def test_a_utf16_document_with_bom_is_read_as_text(self):
+        upload = SimpleUploadedFile("cours.tex", "Binaire".encode("utf-16"))
+        self.assertEqual(read_editable_document(upload), "Binaire")
+
+    def test_a_pdf_document_is_refused(self):
+        upload = SimpleUploadedFile(
+            "cours.pdf", b"%PDF-1.4", content_type="application/pdf"
+        )
+        with self.assertRaisesMessage(
+            ValidationError, "Les PDF ne sont pas acceptés"
+        ):
+            read_editable_document(upload)
+
+    def test_an_oversized_document_is_refused(self):
+        upload = SimpleUploadedFile("cours.tex", b"a" * (512 * 1024 + 1))
+        with self.assertRaisesMessage(ValidationError, "taille maximale"):
+            read_editable_document(upload)
+
+    def test_a_binary_document_is_refused(self):
+        upload = SimpleUploadedFile("cours.tex", b"\x00\x01\x02")
+        with self.assertRaisesMessage(ValidationError, "fichier texte"):
+            read_editable_document(upload)
+
+    def test_an_empty_document_is_refused(self):
+        upload = SimpleUploadedFile("cours.tex", b"   \n")
+        with self.assertRaisesMessage(ValidationError, "vide"):
+            read_editable_document(upload)
+
+
+class StubDeepSeekService:
+    def __init__(self, response):
+        self.response = response
+        self.calls = []
+
+    def complete(self, system, user, max_tokens=300):
+        self.calls.append((system, user, max_tokens))
+        return self.response
+
+
+class GenerationTests(SimpleTestCase):
+    ACTIVITY = {
+        "schema_version": 1,
+        "title": "Exercice de conversion",
+        "type": "EXERCISE",
+        "is_challenge": False,
+        "content": "Convertis 101 en décimal.",
+    }
+
+    def test_generation_is_disabled_by_default(self):
+        service = StubDeepSeekService("{}")
+        with override_settings(AI_GENERATION_ENABLED=False):
+            with self.assertRaisesMessage(GenerationError, "désactivée"):
+                generate_document("activity", "support", service=service)
+        self.assertEqual(service.calls, [])
+
+    @override_settings(AI_GENERATION_ENABLED=True)
+    def test_an_activity_is_generated_and_validated(self):
+        service = StubDeepSeekService(json.dumps(self.ACTIVITY))
+        data = generate_document(
+            "activity",
+            "Support de cours sur le binaire.",
+            context="Type demandé : EXERCISE.",
+            service=service,
+        )
+
+        self.assertEqual(data, self.ACTIVITY)
+        system, user, max_tokens = service.calls[0]
+        self.assertIn(prompt_text("activity"), system)
+        self.assertIn('"schema_version"', system)
+        self.assertIn("UTF-8", system)
+        self.assertIn("Type demandé : EXERCISE.", user)
+        self.assertIn("Support de cours sur le binaire.", user)
+        self.assertEqual(max_tokens, GENERATION_MAX_TOKENS)
+
+    @override_settings(AI_GENERATION_ENABLED=True)
+    def test_a_malformed_response_is_refused(self):
+        service = StubDeepSeekService("pas du json")
+        with self.assertRaisesMessage(GenerationError, "JSON lisible"):
+            generate_document("activity", "support", service=service)
+
+    @override_settings(AI_GENERATION_ENABLED=True)
+    def test_a_response_outside_the_schema_is_refused(self):
+        broken = dict(self.ACTIVITY, is_challenge=True)
+        service = StubDeepSeekService(json.dumps(broken))
+        with self.assertRaises(GenerationError):
+            generate_document("activity", "support", service=service)
+
+    @override_settings(AI_GENERATION_ENABLED=True, DEEPSEEK_API_KEY="")
+    def test_a_missing_key_is_reported(self):
+        with self.assertRaisesMessage(GenerationError, "pas configuré"):
+            generate_document("activity", "support")

@@ -21,12 +21,14 @@ SCHEMAS = importing.SCHEMAS
 
 INSTRUCTIONS = (
     "Revisetech authoring workspace. Read the JSON schema and the prompt of an "
-    "authoring document (sequence, sessions or session_detail), read the "
-    "designer's chapters and sequences, and import a validated plan as a draft "
-    "owned by the designer. Never submit or publish. Answer in French."
+    "authoring document (sequence, sessions, session_detail or activity), read "
+    "the designer's chapters and sequences, and import a validated plan as a "
+    "draft owned by the designer. Never submit or publish. Answer in French."
 )
 
-UNKNOWN_KIND = "Unknown kind. Expected: sequence, sessions or session_detail."
+UNKNOWN_KIND = (
+    "Unknown kind. Expected: sequence, sessions, session_detail or activity."
+)
 
 
 def require_designer(user):
@@ -61,7 +63,7 @@ def get_prompt(user, kind, session_id=None):
             name=session.name,
             objective=session.objective or "à déduire du support",
         )
-    if kind in ("sequence", "sessions"):
+    if kind in ("sequence", "sessions", "activity"):
         return prompt_text(kind)
     raise ToolError(UNKNOWN_KIND)
 

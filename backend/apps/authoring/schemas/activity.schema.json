@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Revisetech — Activité",
+  "description": "Une activité seule : cours, exercice, TP, quiz ou évaluation, avec ou sans défi. Le document source est fourni séparément.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "title", "type", "is_challenge"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "title": {"$ref": "#/$defs/text", "maxLength": 200},
+    "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ", "EVALUATION"]},
+    "is_challenge": {"type": "boolean"},
+    "difficulty": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3,
+      "description": "1 = découverte, 2 = dans le périmètre du cours, 3 = défi transversal de clôture."
+    },
+    "objective": {"type": "string"},
+    "content": {"$ref": "#/$defs/text"},
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/question"}
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"is_challenge": {"const": true}}},
+      "then": {
+        "required": ["difficulty", "objective"],
+        "properties": {"objective": {"$ref": "#/$defs/text"}}
+      },
+      "else": {"properties": {"difficulty": false}}
+    },
+    {
+      "if": {"properties": {"type": {"enum": ["QUIZ", "EVALUATION"]}}},
+      "then": {"required": ["questions"]},
+      "else": {
+        "required": ["content"],
+        "properties": {"questions": false}
+      }
+    }
+  ],
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "choices"],
+      "properties": {
+        "text": {"$ref": "#/$defs/text"},
+        "choices": {
+          "type": "array",
+          "minItems": 2,
+          "items": {"$ref": "#/$defs/choice"},
+          "contains": {"properties": {"is_correct": {"const": true}}},
+          "minContains": 1,
+          "maxContains": 1
+        }
+      }
+    },
+    "choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "is_correct"],
+      "properties": {
+        "text": {"$ref": "#/$defs/text", "maxLength": 255},
+        "is_correct": {"type": "boolean"}
+      }
+    }
+  }
+}

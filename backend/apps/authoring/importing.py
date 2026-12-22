@@ -14,6 +14,7 @@ SCHEMAS = {
     "sequence": "sequence.schema.json",
     "sessions": "session.schema.json",
     "session_detail": "session-detail.schema.json",
+    "activity": "activity.schema.json",
 }
 
 

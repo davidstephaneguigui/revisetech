@@ -8,10 +8,16 @@ WRITTEN_GRADING_COOLDOWN_SECONDS = 30
 DEEPSEEK_TIMEOUT_SECONDS = 10.0
 DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com"
 DEFAULT_DEEPSEEK_MODEL = "deepseek-chat"
+GENERATION_TIMEOUT_SECONDS = 60.0
+GENERATION_MAX_TOKENS = 4000
 
 
 class WrittenAnswerError(Exception):
     """The model did not return a usable score."""
+
+
+class GenerationError(Exception):
+    """The model did not return a usable document."""
 
 
 GRADING_INSTRUCTIONS = (
@@ -50,7 +56,7 @@ def parse_score(raw):
 
 
 class DeepSeekService:
-    def __init__(self):
+    def __init__(self, timeout=None):
         api_key = getattr(settings, "DEEPSEEK_API_KEY", "")
         if not api_key:
             raise WrittenAnswerError("Le service d'IA n'est pas configuré.")
@@ -59,11 +65,10 @@ class DeepSeekService:
             base_url=getattr(
                 settings, "DEEPSEEK_BASE_URL", DEFAULT_DEEPSEEK_BASE_URL
             ),
-            timeout=DEEPSEEK_TIMEOUT_SECONDS,
+            timeout=(
+                DEEPSEEK_TIMEOUT_SECONDS if timeout is None else timeout
+            ),
             max_retries=0,
-        )
-        self.model = getattr(
-            settings, "DEEPSEEK_MODEL", DEFAULT_DEEPSEEK_MODEL
         )
 
     def complete(self, system, user, max_tokens=300):
@@ -98,3 +103,27 @@ def score_written_answer(question, answer, service=None):
     except OpenAIError as error:
         raise WrittenAnswerError("La correction écrite n'a pas répondu.") from error
     return parse_score(raw)
+
+
+def generate_json(system, user, service=None, max_tokens=GENERATION_MAX_TOKENS):
+    """Ask the model for one JSON object and return it parsed."""
+    if not getattr(settings, "AI_GENERATION_ENABLED", False):
+        raise GenerationError("La génération par IA est désactivée.")
+    if service is None:
+        try:
+            service = DeepSeekService(timeout=GENERATION_TIMEOUT_SECONDS)
+        except WrittenAnswerError as error:
+            raise GenerationError(str(error)) from error
+    try:
+        raw = service.complete(system, user, max_tokens=max_tokens)
+    except OpenAIError as error:
+        raise GenerationError("Le service d'IA n'a pas répondu.") from error
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError) as error:
+        raise GenerationError(
+            "Le modèle n'a pas rendu un JSON lisible."
+        ) from error
+    if not isinstance(data, dict):
+        raise GenerationError("Le modèle n'a pas rendu un objet JSON.")
+    return data

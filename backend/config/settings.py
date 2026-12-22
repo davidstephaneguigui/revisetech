@@ -69,6 +69,10 @@ DEEPSEEK_MODEL = os.getenv('DEEPSEEK_MODEL', 'deepseek-chat')
 # autorisé (délégué à la protection des données, information des familles).
 AI_WRITTEN_GRADING_ENABLED = env_flag('AI_WRITTEN_GRADING_ENABLED')
 
+# Content generation sends the uploaded document to a provider outside the
+# European Union: it stays closed until that processing is allowed.
+AI_GENERATION_ENABLED = env_flag('AI_GENERATION_ENABLED')
+
 
 if env_flag('DJANGO_BEHIND_PROXY'):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

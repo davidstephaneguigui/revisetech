@@ -2152,3 +2152,173 @@ class SessionGenerationTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+
+
+class SessionsGenerationTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence = self.make_sequence(
+            status="EN_COURS",
+            objectives="Compter en binaire.",
+        )
+        self.existing_session = self.make_session(
+            self.sequence,
+            order=1,
+            name="Portes logiques",
+        )
+        self.login(self.designer)
+
+    def test_the_generation_page_offers_the_common_form(self):
+        response = self.client.get(
+            reverse("sessions_generation", args=[self.sequence.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Générer les séances")
+        self.assertContains(response, 'id="id_document"')
+        self.assertContains(response, "DeepSeek")
+        self.assertContains(
+            response,
+            reverse("session_construction_guide", args=[self.sequence.pk]),
+        )
+        self.assertNotContains(response, "sessions_json")
+
+    def test_the_advanced_guide_links_to_the_direct_generation(self):
+        response = self.client.get(
+            reverse("session_construction_guide", args=[self.sequence.pk])
+        )
+
+        self.assertContains(response, "Méthode avancée")
+        self.assertContains(
+            response,
+            reverse("sessions_generation", args=[self.sequence.pk]),
+        )
+
+    def test_the_sequence_page_links_to_the_ai_generation(self):
+        response = self.client.get(
+            reverse("manage_sequence", args=[self.sequence.pk])
+        )
+
+        self.assertContains(
+            response,
+            reverse("sessions_generation", args=[self.sequence.pk]),
+        )
+        self.assertContains(response, "Générer avec l’IA")
+
+    @override_settings(AI_GENERATION_ENABLED=True)
+    def test_a_document_generates_sessions_after_the_existing_ones(self):
+        upload = SimpleUploadedFile(
+            "cours.tex",
+            "Cours sur le binaire.".encode("utf-8"),
+        )
+        with patch(
+            "apps.authoring.views.sequences.generate_document",
+            return_value=SESSION_PLAN,
+        ) as generate:
+            response = self.client.post(
+                reverse("sessions_generation", args=[self.sequence.pk]),
+                {"document": upload},
+            )
+
+        self.assertRedirects(
+            response,
+            reverse("manage_sequence", args=[self.sequence.pk]),
+            fetch_redirect_response=False,
+        )
+        self.sequence.refresh_from_db()
+        self.assertTrue(self.sequence.has_unreviewed_changes)
+        sessions = list(self.sequence.sessions.order_by("order"))
+        self.assertEqual(
+            [session.name for session in sessions],
+            ["Portes logiques", "Séance ajoutée"],
+        )
+        self.assertEqual([session.order for session in sessions], [1, 2])
+        args, kwargs = generate.call_args
+        self.assertEqual(args[0], "sessions")
+        self.assertEqual(args[1], "Cours sur le binaire.")
+        self.assertIn("Séquence : Séquence de test", kwargs["context"])
+        self.assertIn(
+            "Objectifs de la séquence : Compter en binaire.",
+            kwargs["context"],
+        )
+        self.assertIn("1. Portes logiques", kwargs["context"])
+
+    def test_a_pdf_is_refused_before_calling_the_model(self):
+        upload = SimpleUploadedFile(
+            "cours.pdf",
+            b"%PDF-1.4",
+            content_type="application/pdf",
+        )
+        with patch(
+            "apps.authoring.views.sequences.generate_document"
+        ) as generate:
+            response = self.client.post(
+                reverse("sessions_generation", args=[self.sequence.pk]),
+                {"document": upload},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("document", response.context["form"].errors)
+        generate.assert_not_called()
+        self.assertEqual(self.sequence.sessions.count(), 1)
+
+    @override_settings(AI_GENERATION_ENABLED=True)
+    def test_a_generation_error_is_shown_on_the_form(self):
+        upload = SimpleUploadedFile(
+            "cours.tex",
+            "Cours sur le binaire.".encode("utf-8"),
+        )
+        with patch(
+            "apps.authoring.views.sequences.generate_document",
+            side_effect=GenerationError("Le service d'IA n'a pas répondu."),
+        ):
+            response = self.client.post(
+                reverse("sessions_generation", args=[self.sequence.pk]),
+                {"document": upload},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "Le service d'IA n'a pas répondu.",
+            response.context["form"].non_field_errors(),
+        )
+        self.assertEqual(self.sequence.sessions.count(), 1)
+
+    @override_settings(AI_GENERATION_ENABLED=False)
+    def test_the_closed_flag_reports_without_creating_sessions(self):
+        upload = SimpleUploadedFile(
+            "cours.tex",
+            "Cours sur le binaire.".encode("utf-8"),
+        )
+        response = self.client.post(
+            reverse("sessions_generation", args=[self.sequence.pk]),
+            {"document": upload},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "La génération par IA est désactivée.")
+        self.assertEqual(self.sequence.sessions.count(), 1)
+
+    def test_a_validated_sequence_is_not_reachable(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        response = self.client.get(
+            reverse("sessions_generation", args=[sequence.pk])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_another_designers_sequence_is_not_reachable(self):
+        sequence = self.make_sequence(creator=self.other_designer)
+        response = self.client.get(
+            reverse("sessions_generation", args=[sequence.pk])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_teachers_cannot_open_the_sequence_generation(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("sessions_generation", args=[self.sequence.pk])
+        )
+
+        self.assertEqual(response.status_code, 403)

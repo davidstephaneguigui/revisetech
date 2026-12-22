@@ -23,6 +23,7 @@ from ..forms import (
     SequenceIntentionForm,
     SessionCreationForm,
     SessionImportForm,
+    SessionsGenerationForm,
 )
 from ..generation import generate_document
 from ..importing import append_sessions, import_sequence_plan
@@ -221,6 +222,92 @@ def session_construction_guide(request, sequence_id):
             "import_back_url": reverse("manage_sequence", args=[sequence.pk]),
             "import_back_label": "Retour à la séquence",
             "import_prompt": prompt_text("sessions"),
+            "simple_url": reverse("sessions_generation", args=[sequence.pk]),
+            "simple_label": "Génération directe",
+        },
+    )
+
+
+@login_required
+@is_designer
+def sessions_generation(request, sequence_id):
+    """Generate sessions to append to one draft sequence."""
+    sequence = get_object_or_404(
+        Sequence,
+        pk=sequence_id,
+        creator=request.user,
+        status="EN_COURS",
+    )
+
+    if request.method == "POST":
+        form = SessionsGenerationForm(request.POST, request.FILES)
+        if form.is_valid():
+            existing = sequence.sessions.order_by("order")
+            existing_lines = "\n".join(
+                f"{session.order}. {session.name}" for session in existing
+            )
+            context = (
+                f"Séquence : {sequence.name}\n"
+                f"Objectifs de la séquence : "
+                f"{sequence.objectives or 'non renseignés'}\n"
+                f"Séances déjà présentes :\n"
+                f"{existing_lines or 'aucune'}"
+            )
+            try:
+                data = generate_document(
+                    "sessions",
+                    form.cleaned_data["document"],
+                    context=context,
+                )
+            except GenerationError as error:
+                form.add_error(None, str(error))
+            else:
+                append_sessions(request.user, sequence, data)
+                messages.success(
+                    request,
+                    "Les séances ont été générées en brouillon. "
+                    "Relisez-les avant de les soumettre.",
+                )
+                return redirect("manage_sequence", sequence_id=sequence.pk)
+    else:
+        form = SessionsGenerationForm()
+
+    chapter = sequence.chapter
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Atelier de conception", "url": reverse("designer_dashboard")},
+        {
+            "label": chapter.name,
+            "url": reverse("designer_chapter_detail", args=[chapter.pk]),
+        },
+        {
+            "label": sequence.name,
+            "url": reverse("manage_sequence", args=[sequence.pk]),
+        },
+        {"label": "Générer les séances", "url": None},
+    ]
+
+    return render(
+        request,
+        "authoring/generation_form.html",
+        {
+            "page_title": "Générer les séances",
+            "page_lead": (
+                "Plusieurs séances à ajouter à cette séquence ? Déposez le "
+                "document qui les décrit : l’IA propose un découpage en "
+                "séances qui complète celles déjà présentes. Tout arrive en "
+                "brouillon : relisez, corrigez et complétez à votre rythme."
+            ),
+            "form": form,
+            "submit_label": "Générer les séances",
+            "back_url": reverse("manage_sequence", args=[sequence.pk]),
+            "back_label": "Retour à la séquence",
+            "advanced_url": reverse(
+                "session_construction_guide",
+                args=[sequence.pk],
+            ),
+            "advanced_label": "Méthode avancée : prompt et schéma",
+            "breadcrumbs": breadcrumbs,
         },
     )
 

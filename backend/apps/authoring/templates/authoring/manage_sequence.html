@@ -268,6 +268,12 @@
                                         <div class="d-flex flex-wrap gap-2 mt-3">
                                             {% if sequence.status == 'EN_COURS' %}
                                                 <button class="btn btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addSessionModal">+ Nouvelle séance</button>
+                                                <a
+                                                    href="{% url 'sessions_generation' sequence.pk %}"
+                                                    class="btn btn-outline-primary rounded-pill px-3"
+                                                >
+                                                    Générer avec l’IA
+                                                </a>
                                             {% endif %}
                                             {% if sessions %}
                                                 <button type="submit" name="delete_selected_sessions" value="1" formnovalidate class="btn btn-outline-danger rounded-pill" onclick="return confirm('Supprimer les séances cochées ?');">
@@ -323,7 +329,9 @@
                         <div class="modal-body">
                             {% if sequence.status == 'EN_COURS' %}
                                 <div class="alert alert-light border">
-                                    Pour ajouter plusieurs séances d'un coup, passez par le
+                                    Pour ajouter plusieurs séances d’un coup, utilisez
+                                    <a href="{% url 'sessions_generation' sequence.id %}">Générer avec l’IA</a>
+                                    ou passez par le
                                     <a href="{% url 'session_construction_guide' sequence.id %}">schéma et le prompt</a>.
                                 </div>
                             {% endif %}

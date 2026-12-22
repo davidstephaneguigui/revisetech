@@ -175,6 +175,12 @@ class SessionDetailGenerationForm(forms.Form):
     document = EditableDocumentField()
 
 
+class SessionsGenerationForm(forms.Form):
+    """Generate several sessions from one editable document."""
+
+    document = EditableDocumentField()
+
+
 class PlannedSessionForm(forms.ModelForm):
     class Meta:
         model = PlannedSession

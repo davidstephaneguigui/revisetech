@@ -23,6 +23,11 @@ urlpatterns = [
          session_construction_guide,
          name="session_construction_guide",
     ),
+    path(
+        "sequence/<int:sequence_id>/seances/generer/",
+        views.sessions_generation,
+        name="sessions_generation",
+    ),    
     path('generer/sequence/', views.sequence_generation, name="sequence_generation"),
     path("sequence/<int:sequence_id>/session/<int:session_id>/",views.manage_session, name="manage_session"),
     path("session/<int:session_id>/", views.manage_session, name="manage_session"),

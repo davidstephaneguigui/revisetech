@@ -2322,3 +2322,210 @@ class SessionsGenerationTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+
+
+class ActivityGenerationTests(RevisetechTestCase):
+    QUIZ_PLAN = {
+        "schema_version": 1,
+        "title": "Quiz binaire",
+        "type": "QUIZ",
+        "is_challenge": False,
+        "questions": [
+            {
+                "text": "Combien vaut 101 en décimal ?",
+                "choices": [
+                    {"text": "5", "is_correct": True},
+                    {"text": "7", "is_correct": False},
+                ],
+            }
+        ],
+    }
+
+    CHALLENGE_PLAN = {
+        "schema_version": 1,
+        "title": "Défi de conversion",
+        "type": "EXERCISE",
+        "is_challenge": True,
+        "difficulty": 2,
+        "objective": "Mobiliser la conversion.",
+        "content": "Convertir 101 en décimal.",
+    }
+
+    def setUp(self):
+        super().setUp()
+        self.sequence = self.make_sequence(
+            status="EN_COURS",
+            objectives="Compter en binaire.",
+        )
+        self.session = self.make_session(
+            self.sequence,
+            order=1,
+            name="Portes logiques",
+        )
+        self.login(self.designer)
+
+    def test_the_generation_page_offers_the_common_form(self):
+        response = self.client.get(
+            reverse("activity_generation", args=[self.session.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Générer une activité")
+        self.assertContains(response, 'id="id_document"')
+        self.assertContains(response, "DeepSeek")
+        self.assertNotContains(response, "activity_json")
+
+    def test_the_session_modal_links_to_the_ai_generation(self):
+        response = self.client.get(
+            reverse(
+                "manage_session",
+                args=[self.sequence.pk, self.session.pk],
+            )
+        )
+
+        self.assertContains(
+            response,
+            reverse("activity_generation", args=[self.session.pk]),
+        )
+
+    @override_settings(AI_GENERATION_ENABLED=True)
+    def test_a_document_generates_a_quiz_with_its_questions(self):
+        upload = SimpleUploadedFile(
+            "cours.tex",
+            "Cours sur le binaire.".encode("utf-8"),
+        )
+        with patch(
+            "apps.authoring.views.sessions.generate_document",
+            return_value=self.QUIZ_PLAN,
+        ) as generate:
+            response = self.client.post(
+                reverse("activity_generation", args=[self.session.pk]),
+                {"document": upload},
+            )
+
+        activity = Activity.objects.get(title="Quiz binaire")
+        self.assertRedirects(
+            response,
+            reverse("edit_activity", args=[activity.pk]),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(activity.creator, self.designer)
+        self.assertEqual(activity.activity_type, "QUIZ")
+        self.assertEqual(list(activity.sessions.all()), [self.session])
+        question = activity.questions.get()
+        self.assertEqual(question.text, "Combien vaut 101 en décimal ?")
+        self.assertEqual(
+            list(question.choices.values_list("text", "is_correct")),
+            [("5", True), ("7", False)],
+        )
+        self.sequence.refresh_from_db()
+        self.assertTrue(self.sequence.has_unreviewed_changes)
+        args, kwargs = generate.call_args
+        self.assertEqual(args[0], "activity")
+        self.assertEqual(args[1], "Cours sur le binaire.")
+        self.assertIn("Séquence : Séquence de test", kwargs["context"])
+        self.assertIn("Séance : Portes logiques", kwargs["context"])
+
+    @override_settings(AI_GENERATION_ENABLED=True)
+    def test_a_generated_challenge_keeps_its_difficulty_and_objective(self):
+        upload = SimpleUploadedFile(
+            "cours.tex",
+            "Cours sur le binaire.".encode("utf-8"),
+        )
+        with patch(
+            "apps.authoring.views.sessions.generate_document",
+            return_value=self.CHALLENGE_PLAN,
+        ):
+            self.client.post(
+                reverse("activity_generation", args=[self.session.pk]),
+                {"document": upload},
+            )
+
+        activity = Activity.objects.get(title="Défi de conversion")
+        self.assertTrue(activity.is_challenge)
+        self.assertEqual(activity.difficulty, 2)
+        self.assertEqual(activity.objective, "Mobiliser la conversion.")
+        self.assertEqual(activity.content, "Convertir 101 en décimal.")
+        self.assertFalse(activity.questions.exists())
+
+    def test_a_pdf_is_refused_before_calling_the_model(self):
+        upload = SimpleUploadedFile(
+            "cours.pdf",
+            b"%PDF-1.4",
+            content_type="application/pdf",
+        )
+        with patch(
+            "apps.authoring.views.sessions.generate_document"
+        ) as generate:
+            response = self.client.post(
+                reverse("activity_generation", args=[self.session.pk]),
+                {"document": upload},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("document", response.context["form"].errors)
+        generate.assert_not_called()
+        self.assertFalse(Activity.objects.exists())
+
+    @override_settings(AI_GENERATION_ENABLED=True)
+    def test_a_generation_error_is_shown_on_the_form(self):
+        upload = SimpleUploadedFile(
+            "cours.tex",
+            "Cours sur le binaire.".encode("utf-8"),
+        )
+        with patch(
+            "apps.authoring.views.sessions.generate_document",
+            side_effect=GenerationError("Le service d'IA n'a pas répondu."),
+        ):
+            response = self.client.post(
+                reverse("activity_generation", args=[self.session.pk]),
+                {"document": upload},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "Le service d'IA n'a pas répondu.",
+            response.context["form"].non_field_errors(),
+        )
+        self.assertFalse(Activity.objects.exists())
+
+    @override_settings(AI_GENERATION_ENABLED=False)
+    def test_the_closed_flag_reports_without_creating_an_activity(self):
+        upload = SimpleUploadedFile(
+            "cours.tex",
+            "Cours sur le binaire.".encode("utf-8"),
+        )
+        response = self.client.post(
+            reverse("activity_generation", args=[self.session.pk]),
+            {"document": upload},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "La génération par IA est désactivée.")
+        self.assertFalse(Activity.objects.exists())
+
+    def test_a_session_in_a_validated_sequence_is_not_reachable(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        session = self.make_session(sequence, order=1)
+        response = self.client.get(
+            reverse("activity_generation", args=[session.pk])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_another_designers_session_is_not_reachable(self):
+        sequence = self.make_sequence(creator=self.other_designer)
+        session = self.make_session(sequence, order=1)
+        response = self.client.get(
+            reverse("activity_generation", args=[session.pk])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_teachers_cannot_open_the_activity_generation(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("activity_generation", args=[self.session.pk])
+        )
+
+        self.assertEqual(response.status_code, 403)

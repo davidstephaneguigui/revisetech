@@ -75,6 +75,7 @@ urlpatterns = [
         name='set_session_progression_lock',
     ),
     path('teacher/classes/<int:class_id>/sessions/<int:session_id>/activities/add-local/', views.create_local_activity, name='create_local_activity'),
+    path('teacher/classes/<int:class_id>/sessions/<int:session_id>/activities/generate/', views.local_activity_generation, name='local_activity_generation'),
     path('teacher/classes/<int:class_id>/sessions/<int:session_id>/activities/<int:activity_id>/edit/', views.edit_local_activity, name='edit_local_activity'),    
     path('teacher/classes/<int:class_id>/sessions/<int:session_id>/activities/add-existing/', views.add_existing_activity, name='add_existing_activity'),
     path('teacher/classes/<int:class_id>/activities/<int:activity_id>/toggle-usage/', views.toggle_activity_usage, name='toggle_activity_usage'),

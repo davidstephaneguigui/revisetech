@@ -2,6 +2,7 @@ from pathlib import Path
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -9,14 +10,16 @@ from django.views.decorators.http import require_POST
 
 from ai_services.services import GenerationError
 from apps.accounts.decorators import is_designer
-from apps.pedagogy.models import Sequence, Session
+from apps.pedagogy.models import Activity, Sequence, Session
 from apps.pedagogy.services import (
+    create_activity_questions,
     flag_activity_sequences_for_review,
     is_sequence_read_only,
 )
 
 from ..forms import (
     ActivityForm,
+    ActivityGenerationForm,
     SessionDetailGenerationForm,
     SessionDetailImportForm,
     SessionForm,
@@ -182,6 +185,113 @@ def session_generation(request, session_id):
                 args=[session.pk],
             ),
             "advanced_label": "Méthode avancée : prompt et schéma",
+            "breadcrumbs": breadcrumbs,
+        },
+    )
+
+
+@login_required
+@is_designer
+def activity_generation(request, session_id):
+    """Generate a draft activity for one session from an editable document."""
+    session = get_object_or_404(
+        Session.objects.select_related("sequence__chapter"),
+        pk=session_id,
+        sequence__creator=request.user,
+        sequence__status="EN_COURS",
+    )
+    sequence = session.sequence
+
+    if request.method == "POST":
+        form = ActivityGenerationForm(request.POST, request.FILES)
+        if form.is_valid():
+            context = (
+                f"Séquence : {sequence.name}\n"
+                f"Objectifs de la séquence : "
+                f"{sequence.objectives or 'non renseignés'}\n"
+                f"Séance : {session.name}\n"
+                f"Objectif de la séance : "
+                f"{session.objective or 'non renseigné'}"
+            )
+            try:
+                data = generate_document(
+                    "activity",
+                    form.cleaned_data["document"],
+                    context=context,
+                )
+            except GenerationError as error:
+                form.add_error(None, str(error))
+            else:
+                with transaction.atomic():
+                    activity = Activity.objects.create(
+                        title=data["title"].strip(),
+                        activity_type=data["type"],
+                        is_challenge=data["is_challenge"],
+                        difficulty=(
+                            data.get("difficulty")
+                            if data["is_challenge"]
+                            else None
+                        ),
+                        objective=data.get("objective", ""),
+                        content=data.get("content", ""),
+                        creator=request.user,
+                    )
+                    create_activity_questions(
+                        activity,
+                        data.get("questions", []),
+                    )
+                    activity.sessions.add(session)
+                    flag_activity_sequences_for_review(activity)
+                messages.success(
+                    request,
+                    "L’activité a été générée en brouillon. "
+                    "Relisez-la avant de la soumettre.",
+                )
+                return redirect("edit_activity", activity_id=activity.pk)
+    else:
+        form = ActivityGenerationForm()
+
+    chapter = sequence.chapter
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Atelier de conception", "url": reverse("designer_dashboard")},
+        {
+            "label": chapter.name,
+            "url": reverse("designer_chapter_detail", args=[chapter.pk]),
+        },
+        {
+            "label": sequence.name,
+            "url": reverse("manage_sequence", args=[sequence.pk]),
+        },
+        {
+            "label": session.name,
+            "url": reverse(
+                "manage_session",
+                args=[sequence.pk, session.pk],
+            ),
+        },
+        {"label": "Générer une activité", "url": None},
+    ]
+
+    return render(
+        request,
+        "authoring/generation_form.html",
+        {
+            "page_title": "Générer une activité",
+            "page_lead": (
+                "Une activité à préparer pour cette séance ? Déposez le "
+                "document qui la décrit : l’IA propose un titre, un type, "
+                "le contenu ou les questions. L’activité est ajoutée en "
+                "brouillon à la séance : relisez-la et corrigez-la à votre "
+                "rythme."
+            ),
+            "form": form,
+            "submit_label": "Générer l’activité",
+            "back_url": reverse(
+                "manage_session",
+                args=[sequence.pk, session.pk],
+            ),
+            "back_label": "Retour à la séance",
             "breadcrumbs": breadcrumbs,
         },
     )

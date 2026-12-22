@@ -1,13 +1,20 @@
+import json
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from ai_services.services import GenerationError
 from apps.accounts.decorators import is_teacher
+from apps.authoring.forms import ActivityGenerationForm
+from apps.authoring.generation import generate_document
 from apps.learning.catalogue import can_catalogue_access_activity
 from apps.pedagogy.models import Activity, Session, SessionActivity
+from apps.pedagogy.services import create_activity_questions
 
 from ..cloning import clone_activity
 from ..forms import LocalActivityForm
@@ -32,6 +39,18 @@ def create_local_activity(request, class_id, session_id):
             # 1. On sauvegarde d'abord l'activité en base de données
             activity.save()
 
+            generated_questions = request.POST.get("generated_questions")
+            if generated_questions:
+                try:
+                    questions = json.loads(generated_questions)
+                except (TypeError, ValueError):
+                    questions = []
+                if isinstance(questions, list):
+                    try:
+                        create_activity_questions(activity, questions)
+                    except (KeyError, TypeError, AttributeError):
+                        pass
+
             # 2. L'enseignant l'ajoute à son programme : le lien est validé
             SessionActivity.objects.create(
                 session=session,
@@ -53,6 +72,87 @@ def create_local_activity(request, class_id, session_id):
         'session': session,
         'origin_query': f'?depuis={origin}' if origin == 'preparation' else '',
     })
+
+
+@login_required
+@is_teacher
+def local_activity_generation(request, class_id, session_id):
+    """Generate an activity that prefills the local activity form."""
+    classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
+    session = get_object_or_404(
+        Session,
+        pk=session_id,
+        sequence__classes=classe,
+        sequence__in=get_assignable_sequences(request.user),
+    )
+    origin = request.GET.get("depuis", "")
+    origin_query = f"?depuis={origin}" if origin == "preparation" else ""
+
+    if request.method == "POST":
+        form = ActivityGenerationForm(request.POST, request.FILES)
+        if form.is_valid():
+            sequence = session.sequence
+            context = (
+                f"Classe : {classe.name}\n"
+                f"Séquence : {sequence.name}\n"
+                f"Objectifs de la séquence : "
+                f"{sequence.objectives or 'non renseignés'}\n"
+                f"Séance : {session.name}\n"
+                f"Objectif de la séance : "
+                f"{session.objective or 'non renseigné'}\n"
+                "Activité locale d’enseignant : is_challenge doit valoir false."
+            )
+            try:
+                data = generate_document(
+                    "activity",
+                    form.cleaned_data["document"],
+                    context=context,
+                )
+            except GenerationError as error:
+                form.add_error(None, str(error))
+            else:
+                questions = data.get("questions", [])
+                return render(
+                    request,
+                    "classroom/create_local_activity.html",
+                    {
+                        "form": LocalActivityForm(
+                            initial={
+                                "title": data["title"].strip(),
+                                "activity_type": data["type"],
+                                "content": data.get("content", "") or "",
+                            }
+                        ),
+                        "classe": classe,
+                        "session": session,
+                        "origin_query": origin_query,
+                        "generated_questions": questions,
+                        "generated_questions_json": json.dumps(questions),
+                    },
+                )
+    else:
+        form = ActivityGenerationForm()
+
+    return render(
+        request,
+        "authoring/generation_form.html",
+        {
+            "page_title": "Générer une activité locale",
+            "page_lead": (
+                "Une activité à préparer pour cette séance ? Déposez le "
+                "document qui la décrit : l’IA propose un titre, un type, "
+                "le contenu ou les questions. Rien n’est enregistré avant "
+                "votre relecture dans le formulaire de l’activité locale."
+            ),
+            "form": form,
+            "submit_label": "Générer l’activité",
+            "back_url": (
+                reverse("create_local_activity", args=[classe.pk, session.pk])
+                + origin_query
+            ),
+            "back_label": "Retour à l’activité locale",
+        },
+    )
 
 
 @login_required

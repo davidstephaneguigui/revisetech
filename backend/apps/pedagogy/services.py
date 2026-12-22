@@ -87,6 +87,26 @@ def flag_activity_sequences_for_review(activity):
     ).update(has_unreviewed_changes=True)
 
 
+def create_activity_questions(activity, questions):
+    """Create questions and choices from a validated activity schema."""
+    for question_order, question_data in enumerate(questions, start=1):
+        question = activity.questions.create(
+            text=question_data["text"],
+            order=question_order,
+            question_type="CHOICE",
+        )
+        Choice.objects.bulk_create(
+            [
+                Choice(
+                    question=question,
+                    text=choice["text"],
+                    is_correct=choice["is_correct"],
+                )
+                for choice in question_data.get("choices", [])
+            ]
+        )
+
+
 READ_ONLY_SEQUENCE_STATUSES = (
     SequenceStatus.VALIDEE,
     SequenceStatus.ARCHIVEE,

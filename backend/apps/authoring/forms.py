@@ -181,6 +181,12 @@ class SessionsGenerationForm(forms.Form):
     document = EditableDocumentField()
 
 
+class ActivityGenerationForm(forms.Form):
+    """Generate one activity from one editable document."""
+
+    document = EditableDocumentField()
+
+
 class PlannedSessionForm(forms.ModelForm):
     class Meta:
         model = PlannedSession

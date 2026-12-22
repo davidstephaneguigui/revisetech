@@ -12,8 +12,25 @@
                     <p class="text-muted">Pour la classe : <strong>{{ classe.name }}</strong> (Séance : {{ session.name }})</p>
                 </div>
                 <div class="card-body">
-                    <form method="post" enctype="multipart/form-data">
+                    {% if generated_questions %}
+                        <div class="alert alert-info">
+                            L’IA a généré cette activité : relisez-la puis enregistrez-la.
+                            Les questions ci-dessous seront ajoutées à l’activité.
+                        </div>
+                    {% else %}
+                        <div class="alert alert-light border">
+                            Vous pouvez aussi générer cette activité à partir d’un
+                            document modifiable :
+                            <a href="{% url 'local_activity_generation' classe.id session.id %}{{ origin_query }}">Générer avec l’IA</a>.
+                            Le document est envoyé à DeepSeek, hors de l’Union
+                            européenne ; n’y mettez aucune donnée personnelle d’élève.
+                        </div>
+                    {% endif %}
+                    <form method="post" action="{% url 'create_local_activity' classe.id session.id %}{{ origin_query }}" enctype="multipart/form-data">
                         {% csrf_token %}
+                        {% if generated_questions_json %}
+                            <input type="hidden" name="generated_questions" value="{{ generated_questions_json }}">
+                        {% endif %}
                         <div class="mb-3">
                             <label class="form-label fw-bold" for="{{ form.title.id_for_label }}">Titre</label>
                             {{ form.title }}
@@ -40,6 +57,26 @@
                                 <div class="text-danger small">{{ form.file_upload.errors.0 }}</div>
                             {% endif %}
                         </div>
+                        {% if generated_questions %}
+                            <div class="mb-4">
+                                <h4 class="h6 fw-bold">Questions générées</h4>
+                                <ol class="mb-0">
+                                    {% for question in generated_questions %}
+                                        <li class="mb-2">
+                                            {{ question.text }}
+                                            <ul class="small text-muted">
+                                                {% for choice in question.choices %}
+                                                    <li>
+                                                        {{ choice.text }}
+                                                        {% if choice.is_correct %}<strong>(bonne réponse)</strong>{% endif %}
+                                                    </li>
+                                                {% endfor %}
+                                            </ul>
+                                        </li>
+                                    {% endfor %}
+                                </ol>
+                            </div>
+                        {% endif %}
                         <div class="d-flex justify-content-end gap-2 border-top pt-3">
                             <a href="{% url 'prepare_session' classe.id session.id %}{{ origin_query }}" class="btn btn-outline-secondary rounded-pill px-4">Annuler</a>
                             <button type="submit" class="btn btn-primary rounded-pill px-4">Créer l'activité</button>

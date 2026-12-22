@@ -5,7 +5,10 @@ from apps.core.views import space_home
 
 from . import views
 from .views.sequences import session_construction_guide
-from .views.sessions import session_detail_construction_guide
+from .views.sessions import (
+    activity_construction_guide,
+    session_detail_construction_guide,
+)
 
 urlpatterns = [
     path('', space_home, {'space': 'Concepteur'}, name='designer_space_home'),
@@ -32,6 +35,11 @@ urlpatterns = [
         "session/<int:session_id>/activite/generer/",
         views.activity_generation,
         name="activity_generation",
+    ),
+    path(
+        "session/<int:session_id>/activite/schemas-et-prompts/",
+        activity_construction_guide,
+        name="activity_construction_guide",
     ),        
     path('generer/sequence/', views.sequence_generation, name="sequence_generation"),
     path("sequence/<int:sequence_id>/session/<int:session_id>/",views.manage_session, name="manage_session"),

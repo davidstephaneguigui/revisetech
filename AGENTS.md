@@ -72,7 +72,7 @@ Quand on demande un journal, le contenu fourni commence à
   tourner depuis `backend/`. Il fournit `SECRET_KEY` (obligatoire, `settings.py`
   lève une erreur s'il manque), `DEBUG` (faux par défaut), les `DB_*` de la
   base PostgreSQL, les réglages IA (`DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`,
-  `DEEPSEEK_MODEL`, `AI_WRITTEN_GRADING_ENABLED`) et les options de
+  `DEEPSEEK_MODEL`, `AI_WRITTEN_GRADING_ENABLED`, `AI_GENERATION_ENABLED`) et les options de
   déploiement (`DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`).
 - `ALLOWED_HOSTS` autorise `127.0.0.1` et `localhost` par défaut. Pour un accès
   par un autre nom ou depuis le réseau, renseigner `DJANGO_ALLOWED_HOSTS`
@@ -80,8 +80,11 @@ Quand on demande un journal, le contenu fourni commence à
   façon avec `DJANGO_CSRF_TRUSTED_ORIGINS`.
 - `ai_services/services.py` lit `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL` et
   `DEEPSEEK_MODEL`, définis dans `settings.py`. La correction écrite reste
-  fermée par défaut (`AI_WRITTEN_GRADING_ENABLED=False`) ; la commande
-  `manage.py ai_check` vérifie le fournisseur sans exposer la clé.
+  fermée par défaut (`AI_WRITTEN_GRADING_ENABLED=False`) et la génération
+  directe aussi (`AI_GENERATION_ENABLED=False`) ; la méthode avancée
+  (prompt, schéma, import JSON) reste disponible dans les pages « Schéma et
+  prompt ». La commande `manage.py ai_check` vérifie le fournisseur sans
+  exposer la clé.
 - `DJANGO_VITE` utilise `dev_mode = DEBUG` : en développement, les pages Django
   chargent leurs assets depuis le serveur Vite. Lancer `npm run dev` même pour
   les pages Django.

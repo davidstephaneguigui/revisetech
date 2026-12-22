@@ -187,6 +187,28 @@ class ActivityGenerationForm(forms.Form):
     document = EditableDocumentField()
 
 
+class ActivityImportForm(forms.Form):
+    """Validate pasted activity JSON for the open session."""
+
+    activity_json = ImportJSONField(
+        label="JSON de l’activité",
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control font-monospace",
+                "rows": 10,
+                "placeholder": "Collez ici le code généré par votre IA.",
+            }
+        ),
+        error_messages={
+            "invalid": "Collez un JSON valide, sans les balises Markdown ```."
+        },
+    )
+
+    def clean_activity_json(self):
+        """Check the parsed JSON against the published activity schema."""
+        return validate_plan("activity", self.cleaned_data["activity_json"])
+
+
 class PlannedSessionForm(forms.ModelForm):
     class Meta:
         model = PlannedSession

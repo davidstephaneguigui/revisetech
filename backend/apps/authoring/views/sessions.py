@@ -2,7 +2,6 @@ from pathlib import Path
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -10,9 +9,8 @@ from django.views.decorators.http import require_POST
 
 from ai_services.services import GenerationError
 from apps.accounts.decorators import is_designer
-from apps.pedagogy.models import Activity, Sequence, Session
+from apps.pedagogy.models import Sequence, Session
 from apps.pedagogy.services import (
-    create_activity_questions,
     flag_activity_sequences_for_review,
     is_sequence_read_only,
 )
@@ -20,12 +18,13 @@ from apps.pedagogy.services import (
 from ..forms import (
     ActivityForm,
     ActivityGenerationForm,
+    ActivityImportForm,
     SessionDetailGenerationForm,
     SessionDetailImportForm,
     SessionForm,
 )
 from ..generation import generate_document
-from ..importing import import_session_detail
+from ..importing import import_activity_plan, import_session_detail
 from ..prompts import prompt_text
 
 
@@ -222,26 +221,7 @@ def activity_generation(request, session_id):
             except GenerationError as error:
                 form.add_error(None, str(error))
             else:
-                with transaction.atomic():
-                    activity = Activity.objects.create(
-                        title=data["title"].strip(),
-                        activity_type=data["type"],
-                        is_challenge=data["is_challenge"],
-                        difficulty=(
-                            data.get("difficulty")
-                            if data["is_challenge"]
-                            else None
-                        ),
-                        objective=data.get("objective", ""),
-                        content=data.get("content", ""),
-                        creator=request.user,
-                    )
-                    create_activity_questions(
-                        activity,
-                        data.get("questions", []),
-                    )
-                    activity.sessions.add(session)
-                    flag_activity_sequences_for_review(activity)
+                activity = import_activity_plan(request.user, session, data)
                 messages.success(
                     request,
                     "L’activité a été générée en brouillon. "
@@ -292,7 +272,71 @@ def activity_generation(request, session_id):
                 args=[sequence.pk, session.pk],
             ),
             "back_label": "Retour à la séance",
+            "advanced_url": reverse(
+                "activity_construction_guide",
+                args=[session.pk],
+            ),
+            "advanced_label": "Méthode avancée : prompt et schéma",
             "breadcrumbs": breadcrumbs,
+        },
+    )
+
+
+@login_required
+@is_designer
+def activity_construction_guide(request, session_id):
+    """Import a validated activity JSON into a draft session."""
+    editable_sessions = Session.objects.filter(
+        sequence__creator=request.user,
+        sequence__status="EN_COURS",
+    ).select_related("sequence__chapter")
+    session = get_object_or_404(editable_sessions, pk=session_id)
+    sequence = session.sequence
+
+    schema_path = (
+        Path(__file__).resolve().parents[1]
+        / "schemas"
+        / "activity.schema.json"
+    )
+
+    if request.method == "GET" and request.GET.get("download") == "schema":
+        return FileResponse(
+            schema_path.open("rb"),
+            as_attachment=True,
+            filename=schema_path.name,
+            content_type="application/json",
+        )
+
+    form = ActivityImportForm(request.POST if request.method == "POST" else None)
+
+    if request.method == "POST" and form.is_valid():
+        activity = import_activity_plan(
+            request.user,
+            session,
+            form.cleaned_data["activity_json"],
+        )
+        messages.success(request, "L’activité a été ajoutée à la séance.")
+        return redirect("edit_activity", activity_id=activity.pk)
+
+    return render(
+        request,
+        "authoring/construction_guide.html",
+        {
+            "page_title": "Schéma et prompt de l’activité",
+            "import_form": form,
+            "import_button": "Ajouter l’activité",
+            "schema_filename": schema_path.name,
+            "import_back_url": reverse(
+                "manage_session",
+                args=[sequence.pk, session.pk],
+            ),
+            "import_back_label": "Retour à la séance",
+            "import_prompt": prompt_text("activity"),
+            "simple_url": reverse(
+                "activity_generation",
+                args=[session.pk],
+            ),
+            "simple_label": "Génération directe",
         },
     )
 

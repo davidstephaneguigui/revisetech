@@ -6,7 +6,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from jsonschema import Draft202012Validator
 
-from apps.pedagogy.models import Activity, Choice, Sequence, Session, SessionPhase
+from apps.pedagogy.models import Activity, Sequence, Session, SessionPhase
+from apps.pedagogy.services import create_activity_questions
 
 SCHEMA_DIR = Path(__file__).resolve().parent / "schemas"
 
@@ -88,6 +89,29 @@ def append_sessions(user, sequence, data):
     return created
 
 
+def import_activity_plan(user, session, data):
+    """Create a draft activity and its questions, attached to one session."""
+    with transaction.atomic():
+        sequence = Sequence.objects.select_for_update().get(
+            pk=session.sequence_id
+        )
+        locked_session = Session.objects.select_for_update().get(pk=session.pk)
+        activity = Activity.objects.create(
+            title=data["title"].strip(),
+            activity_type=data["type"],
+            is_challenge=data["is_challenge"],
+            difficulty=data.get("difficulty") if data["is_challenge"] else None,
+            objective=data.get("objective", ""),
+            content=data.get("content", ""),
+            creator=user,
+        )
+        create_activity_questions(activity, data.get("questions", []))
+        activity.sessions.add(locked_session)
+        sequence.has_unreviewed_changes = True
+        sequence.save(update_fields=["has_unreviewed_changes"])
+    return activity
+
+
 def import_session_detail(user, session, data):
     """Append validated phases and draft activities to a draft session."""
     with transaction.atomic():
@@ -108,26 +132,10 @@ def import_session_detail(user, session, data):
                     creator=user,
                 )
                 activity.sessions.add(locked)
-                for question_order, question_data in enumerate(
-                    activity_data.get("questions", []), start=1
-                ):
-                    question = activity.questions.create(
-                        text=question_data["text"],
-                        order=question_order,
-                        question_type=question_data.get("question_type", "CHOICE"),
-                        expected_answer=question_data.get("expected_answer", ""),
-                        keywords=question_data.get("keywords", ""),
-                    )
-                    Choice.objects.bulk_create(
-                        [
-                            Choice(
-                                question=question,
-                                text=choice["text"],
-                                is_correct=choice["is_correct"],
-                            )
-                            for choice in question_data.get("choices", [])
-                        ]
-                    )
+                create_activity_questions(
+                    activity,
+                    activity_data.get("questions", []),
+                )
             created.append(
                 SessionPhase.objects.create(
                     session=locked,

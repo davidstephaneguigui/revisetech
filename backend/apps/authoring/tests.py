@@ -2586,3 +2586,98 @@ class AiModalAccessTests(RevisetechTestCase):
             1,
         )
         self.assertContains(response, "Le document est envoyé à DeepSeek")
+
+
+class ActivityGuideTests(RevisetechTestCase):
+    ACTIVITY_PLAN = {
+        "schema_version": 1,
+        "title": "Quiz guide",
+        "type": "QUIZ",
+        "is_challenge": False,
+        "questions": [
+            {
+                "text": "Combien vaut 101 en décimal ?",
+                "choices": [
+                    {"text": "5", "is_correct": True},
+                    {"text": "7", "is_correct": False},
+                ],
+            }
+        ],
+    }
+
+    def setUp(self):
+        super().setUp()
+        self.sequence = self.make_sequence(status="EN_COURS")
+        self.session = self.make_session(
+            self.sequence,
+            order=1,
+            name="Portes logiques",
+        )
+        self.login(self.designer)
+
+    def test_the_activity_guide_downloads_the_schema(self):
+        response = self.client.get(
+            reverse("activity_construction_guide", args=[self.session.pk]),
+            {"download": "schema"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "activity.schema.json",
+            response["Content-Disposition"],
+        )
+
+    def test_the_activity_guide_imports_the_activity_and_its_questions(self):
+        response = self.client.post(
+            reverse("activity_construction_guide", args=[self.session.pk]),
+            {"activity_json": json.dumps(self.ACTIVITY_PLAN)},
+        )
+
+        activity = Activity.objects.get(title="Quiz guide")
+        self.assertRedirects(
+            response,
+            reverse("edit_activity", args=[activity.pk]),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(activity.creator, self.designer)
+        self.assertEqual(activity.activity_type, "QUIZ")
+        self.assertEqual(list(activity.sessions.all()), [self.session])
+        self.assertEqual(activity.questions.count(), 1)
+        self.assertEqual(
+            list(
+                activity.questions.get().choices.values_list(
+                    "text", "is_correct"
+                )
+            ),
+            [("5", True), ("7", False)],
+        )
+        self.sequence.refresh_from_db()
+        self.assertTrue(self.sequence.has_unreviewed_changes)
+
+    def test_the_activity_generation_page_links_to_the_guide(self):
+        response = self.client.get(
+            reverse("activity_generation", args=[self.session.pk])
+        )
+
+        self.assertContains(
+            response,
+            reverse("activity_construction_guide", args=[self.session.pk]),
+        )
+        self.assertContains(response, "Méthode avancée")
+
+    def test_a_validated_sequence_is_not_reachable(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        session = self.make_session(sequence, order=1)
+        response = self.client.get(
+            reverse("activity_construction_guide", args=[session.pk])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_teachers_cannot_open_the_activity_guide(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("activity_construction_guide", args=[self.session.pk])
+        )
+
+        self.assertEqual(response.status_code, 403)

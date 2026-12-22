@@ -143,6 +143,21 @@ and write it as a draft owned by the connected designer. `append_sessions`
 needs a draft sequence and `import_session_detail` a session of a draft
 sequence; nothing is ever submitted, validated or deleted.
 
+
+## AI generation
+
+Designers and teachers can generate a sequence, a batch of sessions, a session
+outline or an activity from an editable document (`.docx`, `.pptx`, `.tex` or
+`.xml`). Generation is disabled by default: set `AI_GENERATION_ENABLED=True` and
+`DEEPSEEK_API_KEY` in `backend/.env`. The document is sent to DeepSeek, outside
+the European Union; it must not contain any student's personal data.
+
+The advanced method remains available: copy a prompt from the prompt library,
+join its JSON schema and paste the model's answer into the matching "Schéma et
+prompt" page. Designer generation creates draft content; teacher generation
+prefills the local activity form before saving.
+
+
 ## Tests and checks
 
 ```bash
@@ -152,7 +167,9 @@ cd frontend && npm run lint
 cd frontend && npm run build
 ```
 
-Always pass `--settings=config.settings_test` and scope discovery to `apps`. The test settings replace PostgreSQL with in-memory SQLite and PBKDF2 with MD5, so the full suite (276 tests) runs in seconds. While iterating, run only the app or module you changed:
+Always pass `--settings=config.settings_test` and scope discovery to `apps`. 
+The test settings replace PostgreSQL with in-memory SQLite and PBKDF2 with MD5, 
+so the full suite runs in seconds. While iterating, run only the app or module you changed:
 
 ```bash
 cd backend && ./.venv/bin/python manage.py test apps.learning --settings=config.settings_test

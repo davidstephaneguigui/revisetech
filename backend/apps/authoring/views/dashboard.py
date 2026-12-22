@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -7,6 +8,7 @@ from apps.accounts.decorators import get_user_roles, is_designer
 from apps.pedagogy.models import Chapter, Sequence
 
 from ..forms import SequenceForm
+from ..importing import SCHEMAS, schema_path
 from ..models import ActivityProposal
 from ..prompts import PROMPTS
 
@@ -195,4 +197,19 @@ def prompt_library(request):
         request,
         "authoring/prompt_library.html",
         {"prompts": PROMPTS, "breadcrumbs": breadcrumbs},
+    )
+
+
+@login_required
+@is_designer
+def prompt_schema(request, kind):
+    """Download the JSON schema attached to one prompt."""
+    if kind not in SCHEMAS:
+        raise Http404
+    path = schema_path(kind)
+    return FileResponse(
+        path.open("rb"),
+        as_attachment=True,
+        filename=path.name,
+        content_type="application/json",
     )

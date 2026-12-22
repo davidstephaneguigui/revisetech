@@ -7,8 +7,8 @@
         <header class="mb-4">
             <h1 class="h3 mb-1">Bibliothèque de prompts</h1>
             <p class="text-muted mb-0">
-                Chaque prompt se copie dans un assistant, avec le schéma de la
-                page « Schéma et prompt ».
+                Chaque prompt se copie dans un assistant, avec son schéma JSON
+                téléchargeable.
             </p>
         </header>
 
@@ -56,6 +56,12 @@
                                 >
                                     Copier le prompt
                                 </button>
+                                <a
+                                    href="{% url 'prompt_schema' prompt.key %}"
+                                    class="btn btn-outline-primary"
+                                >
+                                    Télécharger le schéma
+                                </a>
                                 <span class="small" role="status"></span>
                             </div>
                         </div>

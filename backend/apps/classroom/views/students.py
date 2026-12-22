@@ -213,21 +213,27 @@ def student_results(request, student_id):
             'color': score_color(round(percent / 5, 1)),
         })
 
+    results_list_url = (
+        f"{reverse('teacher:student_results_index')}?classe={classe.id}"
+    )
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Élèves', 'url': reverse('student_directory')},
-        {'label': classe.name, 'url': reverse('class_results', args=[classe.id])},
-        {'label': f'Résultats : {student.username}', 'url': None}
+        {'label': 'Résultats', 'url': reverse('teacher:results')},
+        {'label': 'Par élève', 'url': reverse('teacher:student_results_index')},
+        {'label': classe.name, 'url': results_list_url},
+        {'label': f'Résultats : {student.username}', 'url': None},
     ]
-    
+
     context = {
         'student': student,
+        'classe': classe,
         'results': results,
         'stats': stats,
         'chart': chart,
         'form': form,
         'session_form': session_form,
-        'breadcrumbs': breadcrumbs
+        'results_list_url': results_list_url,
+        'breadcrumbs': breadcrumbs,
     }
     
     return render(request, 'classroom/student_results.html', context)

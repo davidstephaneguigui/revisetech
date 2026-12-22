@@ -183,6 +183,17 @@ class SessionTests(RevisetechTestCase):
         self.assertTrue(self.first.is_movable)
         self.assertTrue(self.first.is_postponable)
 
+    def test_the_new_session_modal_puts_the_two_switches_on_one_row(self):
+        response = self.client.get(
+            reverse("manage_sequence", args=[self.sequence.id])
+        )
+
+        self.assertContains(response, 'class="row g-2 mb-3"')
+        self.assertContains(response, 'id="id_is_movable"')
+        self.assertContains(response, 'id="id_is_postponable"')
+        self.assertContains(response, "Séance déplaçable")
+        self.assertContains(response, "Séance reportable")
+
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="revisetech-tests-"))
 class ActivityAndQuizTests(RevisetechTestCase):
@@ -803,6 +814,51 @@ class PromptLibraryTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         for item in PROMPTS:
             self.assertContains(response, item["title"])
+
+    def test_the_library_offers_each_prompt_schema(self):
+        self.login(self.designer)
+        response = self.client.get(reverse("prompt_library"))
+
+        for item in PROMPTS:
+            with self.subTest(kind=item["key"]):
+                url = reverse("prompt_schema", args=[item["key"]])
+                self.assertContains(response, f'href="{url}"')
+
+    def test_each_prompt_schema_can_be_downloaded(self):
+        self.login(self.designer)
+        expected = {
+            "sequence": "sequence.schema.json",
+            "sessions": "session.schema.json",
+            "session_detail": "session-detail.schema.json",
+            "activity": "activity.schema.json",
+        }
+
+        for kind, filename in expected.items():
+            with self.subTest(kind=kind):
+                response = self.client.get(
+                    reverse("prompt_schema", args=[kind])
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(
+                    filename,
+                    response["Content-Disposition"],
+                )
+
+    def test_an_unknown_schema_is_not_found(self):
+        self.login(self.designer)
+        response = self.client.get(
+            reverse("prompt_schema", args=["unknown"])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_teachers_cannot_download_a_prompt_schema(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("prompt_schema", args=["sequence"])
+        )
+
+        self.assertEqual(response.status_code, 403)
 
     def test_the_library_is_closed_to_teachers(self):
         self.login(self.teacher)

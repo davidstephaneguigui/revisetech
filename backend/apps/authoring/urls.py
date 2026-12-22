@@ -19,7 +19,12 @@ urlpatterns = [
     ),
     path('sequences/', views.designer_dashboard, name='designer_dashboard'),
     path('validees/', views.designer_validated, name='designer_validated'),
-    path('prompts/', views.prompt_library, name='prompt_library'),    
+    path('prompts/', views.prompt_library, name='prompt_library'),
+    path(
+        'prompts/schema/<str:kind>/',
+        views.prompt_schema,
+        name='prompt_schema',
+    ),
     path('schemas-et-prompts/', views.construction_guide, name="construction_guide"),    
     path('sequence/<int:sequence_id>/', views.manage_sequence, name='manage_sequence'),
     path("sequence/<int:sequence_id>/schemas-et-prompts/",

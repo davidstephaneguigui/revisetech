@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import Icon from '../../shared/Icon';
 
 export default function StudentNotebook() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -30,10 +31,10 @@ export default function StudentNotebook() {
   }, []);
 
   const sections = [
-    { key: 'cours', label: 'Cours et TP', color: '#6a1b9a', tab: '' },
+    { key: 'cours', label: 'Apprendre', color: '#6a1b9a', tab: '' },
     {
       key: 'exercices',
-      label: 'Exercices et Quiz',
+      label: 'Pratiquer',
       color: '#1565c0',
       tab: '?tab=exercices',
     },
@@ -109,6 +110,29 @@ export default function StudentNotebook() {
           })}
         </div>
       </div>
+
+      {currentSection.key === 'exercices' && (
+        <Link
+          to="/defis"
+          className="card border-0 shadow-sm rounded-3 text-decoration-none text-reset mb-3"
+          style={{ borderLeft: '4px solid #d32f2f' }}
+        >
+          <div className="card-body py-2 d-flex align-items-center gap-3">
+            <span className="fs-4 text-danger" aria-hidden="true">
+              <Icon name="target" />
+            </span>
+            <div className="flex-grow-1">
+              <div className="fw-semibold">Défis</div>
+              <div className="small text-muted">
+                Des exercices transversaux pour tester tes connaissances.
+              </div>
+            </div>
+            <span className="text-danger" aria-hidden="true">→</span>
+          </div>
+        </Link>
+      )}
+
+
 
       {error ? (
         <div role="alert" className="text-danger">{error}</div>

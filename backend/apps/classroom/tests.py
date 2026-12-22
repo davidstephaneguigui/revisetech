@@ -1197,6 +1197,24 @@ class StudentFollowUpTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Suggestion.objects.exists())
 
+    def test_the_results_page_shows_activities_in_a_two_column_accordion(self):
+        Result.objects.create(
+            student=self.student,
+            activity=self.quiz,
+            score=1,
+            max_score=2,
+        )
+        self.login(self.teacher)
+
+        response = self.client.get(
+            reverse("student_results", args=[self.student.id])
+        )
+
+        self.assertContains(response, "studentActivitiesAccordion")
+        self.assertContains(response, "row-cols-lg-2")
+        self.assertContains(response, self.quiz.title)
+        self.assertContains(response, "1 / 2")
+
  
 class StatisticsTests(RevisetechTestCase):
     def setUp(self):
@@ -1517,6 +1535,55 @@ class TeacherResultsTests(RevisetechTestCase):
         self.assertContains(response, 'id="detail-charts"')
         self.assertContains(response, "Graphiques détaillés à venir")
 
+    def test_the_student_results_breadcrumbs_stay_in_results(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("student_results", args=[self.student.id])
+        )
+        breadcrumbs = response.context["breadcrumbs"]
+        results_list_url = (
+            f"{reverse('teacher:student_results_index')}"
+            f"?classe={self.classe.id}"
+        )
+
+        self.assertEqual(
+            [crumb["label"] for crumb in breadcrumbs],
+            [
+                "Accueil",
+                "Résultats",
+                "Par élève",
+                self.classe.name,
+                "Résultats : stud",
+            ],
+        )
+        self.assertEqual(breadcrumbs[1]["url"], reverse("teacher:results"))
+        self.assertEqual(
+            breadcrumbs[2]["url"],
+            reverse("teacher:student_results_index"),
+        )
+        self.assertEqual(breadcrumbs[3]["url"], results_list_url)
+        self.assertContains(
+            response,
+            f'href="{results_list_url}"',
+        )
+        self.assertContains(response, "Retour aux résultats")
+
+    def test_every_student_results_breadcrumb_opens_an_allowed_page(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("student_results", args=[self.student.id])
+        )
+        urls = [
+            crumb["url"]
+            for crumb in response.context["breadcrumbs"]
+            if crumb["url"]
+        ]
+
+        for url in urls:
+            with self.subTest(url=url):
+                page = self.client.get(url, follow=True)
+                self.assertEqual(page.status_code, 200)
+                
 
 class NewPreparationTests(RevisetechTestCase):
     def test_the_preparation_page_offers_a_new_preparation(self):

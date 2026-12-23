@@ -66,9 +66,10 @@ PROMPTS = [
             "Pour chacun, indique ce que font l’enseignant et les élèves. "
             "Ajoute une durée indicative si elle est raisonnablement estimable.\n"
             "Lorsqu’une activité est utile dans Revisetech, rédige son texte, "
-            "son énoncé, son protocole ou ses questions de quiz. "
-            "Pour une mise en commun orale, les consignes dans instructions "
-            "peuvent suffire.\n"
+            "son énoncé, son protocole ou ses questions de quiz (choix ou mots "
+            "dans l’ordre) ; pour un tableau blanc, décris la consigne dans "
+            "content. Pour une mise en commun orale, les consignes dans "
+            "instructions peuvent suffire.\n"
             "Renvoie uniquement un objet JSON conforme au schéma joint, "
             "avec schema_version égal à 1."
         ),
@@ -79,7 +80,7 @@ PROMPTS = [
         "title": "Activité",
         "target": "Une activité seule",
         "objectives": (
-            "Rédiger une activité — cours, exercice, TP ou quiz — "
+            "Rédiger une activité — cours, exercice, TP, quiz ou tableau blanc — "
             "à partir d’un document modifiable."
         ),
         "text": (
@@ -89,7 +90,10 @@ PROMPTS = [
             "adaptés au document. Rédige le contenu directement utilisable par les "
             "élèves : leçon, énoncé, consignes ou protocole. Pour un quiz, "
             "rédige les questions et leurs choix, avec une seule bonne "
-            "réponse par question.\n\n"
+            "réponse par question ; tu peux aussi produire des questions « mots "
+            "dans l’ordre » avec question_type ORDER_WORDS et la liste words "
+            "dans le bon ordre. Pour un tableau blanc (type WHITEBOARD), décris "
+            "dans content la consigne ou l’activité à réaliser, sans questions.\n\n"
             "Si l’activité est un défi, attribue-lui une difficulté de 1 à 3 étoiles "
             "(1 : découverte, 2 : dans le périmètre du cours, 3 : défi transversal de "
             "clôture) et formule l’objectif du défi ; sinon, ne renseigne pas de "

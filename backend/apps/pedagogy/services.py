@@ -88,8 +88,18 @@ def flag_activity_sequences_for_review(activity):
 
 
 def create_activity_questions(activity, questions):
-    """Create questions and choices from a validated activity schema."""
+    """Create typed questions and choices from a validated activity schema."""
     for question_order, question_data in enumerate(questions, start=1):
+        question_type = question_data.get("question_type", "CHOICE")
+        if question_type == "ORDER_WORDS":
+            activity.questions.create(
+                text=question_data["text"],
+                order=question_order,
+                question_type="ORDER_WORDS",
+                payload={"words": list(question_data["words"])},
+            )
+            continue
+
         question = activity.questions.create(
             text=question_data["text"],
             order=question_order,
@@ -105,8 +115,6 @@ def create_activity_questions(activity, questions):
                 for choice in question_data.get("choices", [])
             ]
         )
-
-
 READ_ONLY_SEQUENCE_STATUSES = (
     SequenceStatus.VALIDEE,
     SequenceStatus.ARCHIVEE,

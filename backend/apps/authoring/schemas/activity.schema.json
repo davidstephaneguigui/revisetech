@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Revisetech — Activité",
-  "description": "Une activité seule : cours, exercice, TP ou quiz, avec ou sans défi. Le document source est fourni séparément.",
+  "description": "Une activité seule : cours, exercice, TP, quiz ou tableau blanc, avec ou sans défi. Le document source est fourni séparément.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "title", "type", "is_challenge"],
   "properties": {
     "schema_version": {"const": 1},
     "title": {"$ref": "#/$defs/text", "maxLength": 200},
-    "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ"]},
+    "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ", "WHITEBOARD"]},
     "is_challenge": {"type": "boolean"},
     "difficulty": {
       "type": "integer",
@@ -47,9 +47,13 @@
     "question": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["text", "choices"],
+      "required": ["text"],
       "properties": {
         "text": {"$ref": "#/$defs/text"},
+        "question_type": {
+          "enum": ["CHOICE", "ORDER_WORDS"],
+          "description": "Type de question ; CHOICE par défaut."
+        },
         "choices": {
           "type": "array",
           "minItems": 2,
@@ -57,8 +61,30 @@
           "contains": {"properties": {"is_correct": {"const": true}}},
           "minContains": 1,
           "maxContains": 1
+        },
+        "words": {
+          "type": "array",
+          "minItems": 2,
+          "items": {"$ref": "#/$defs/text"},
+          "description": "Mots dans le bon ordre pour une question ORDER_WORDS."
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["question_type"],
+            "properties": {"question_type": {"const": "ORDER_WORDS"}}
+          },
+          "then": {
+            "required": ["words"],
+            "properties": {"choices": false}
+          },
+          "else": {
+            "required": ["choices"],
+            "properties": {"words": false}
+          }
+        }
+      ]
     },
     "choice": {
       "type": "object",

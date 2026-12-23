@@ -940,6 +940,11 @@ class PromptLibraryTests(RevisetechTestCase):
         self.assertIn("Prépare le déroulé de la séance « Portes logiques »", content)
         self.assertIn("Objectif : à déduire du support", content)
 
+    def test_the_activity_prompt_documents_order_words_and_whiteboard(self):
+        self.assertIn("ORDER_WORDS", prompt_text("activity"))
+        self.assertIn("WHITEBOARD", prompt_text("activity"))
+        self.assertIn("mots dans l’ordre", prompt_text("session_detail"))
+
 
 class ChallengeActivityTests(RevisetechTestCase):
     def setUp(self):
@@ -1442,6 +1447,40 @@ class ImportGuideTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], reverse("manage_session", args=[session.pk]))
         self.assertEqual(session.phases.count(), 2)
+
+    def test_the_session_detail_guide_imports_order_words_questions(self):
+        sequence = self.make_sequence()
+        session = self.make_session(sequence, order=1)
+        plan = {
+            "schema_version": 1,
+            "phases": [
+                {
+                    "name": "Pratique",
+                    "instructions": "Remettre la phrase dans l'ordre.",
+                    "activity": {
+                        "type": "QUIZ",
+                        "title": "Phrase",
+                        "questions": [
+                            {
+                                "text": "Remets la phrase dans l'ordre.",
+                                "question_type": "ORDER_WORDS",
+                                "words": ["le", "chat", "dort"],
+                            }
+                        ],
+                    },
+                }
+            ],
+        }
+
+        response = self.client.post(
+            reverse("session_detail_construction_guide", args=[session.pk]),
+            {"session_detail_json": json.dumps(plan)},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question = session.phases.get().activity.questions.get()
+        self.assertEqual(question.question_type, "ORDER_WORDS")
+        self.assertEqual(question.payload, {"words": ["le", "chat", "dort"]})
 
 
 class ActivityBankTests(RevisetechTestCase):
@@ -2780,6 +2819,50 @@ class ActivityGuideTests(RevisetechTestCase):
         )
         self.sequence.refresh_from_db()
         self.assertTrue(self.sequence.has_unreviewed_changes)
+
+    def test_the_activity_guide_imports_order_words_questions(self):
+        plan = {
+            "schema_version": 1,
+            "title": "Phrase à remettre",
+            "type": "QUIZ",
+            "is_challenge": False,
+            "questions": [
+                {
+                    "text": "Remets la phrase dans l'ordre.",
+                    "question_type": "ORDER_WORDS",
+                    "words": ["le", "chat", "dort"],
+                }
+            ],
+        }
+        response = self.client.post(
+            reverse("activity_construction_guide", args=[self.session.pk]),
+            {"activity_json": json.dumps(plan)},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        activity = Activity.objects.get(title="Phrase à remettre")
+        question = activity.questions.get()
+        self.assertEqual(question.question_type, "ORDER_WORDS")
+        self.assertEqual(question.payload, {"words": ["le", "chat", "dort"]})
+
+    def test_the_activity_guide_imports_a_whiteboard_activity(self):
+        plan = {
+            "schema_version": 1,
+            "title": "Tableau de schéma",
+            "type": "WHITEBOARD",
+            "is_challenge": False,
+            "content": "Dessine le schéma fonctionnel.",
+        }
+        response = self.client.post(
+            reverse("activity_construction_guide", args=[self.session.pk]),
+            {"activity_json": json.dumps(plan)},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        activity = Activity.objects.get(title="Tableau de schéma")
+        self.assertEqual(activity.activity_type, "WHITEBOARD")
+        self.assertEqual(activity.content, "Dessine le schéma fonctionnel.")
+        self.assertFalse(activity.questions.exists())
 
     def test_the_activity_generation_page_links_to_the_guide(self):
         response = self.client.get(

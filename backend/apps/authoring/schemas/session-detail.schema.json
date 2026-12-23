@@ -38,7 +38,7 @@
       "additionalProperties": false,
       "required": ["type", "title"],
       "properties": {
-        "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ"]},
+        "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ", "WHITEBOARD"]},
         "title": {"$ref": "#/$defs/text", "maxLength": 200},
         "content": {
           "$ref": "#/$defs/text",
@@ -60,9 +60,13 @@
     "question": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["text", "choices"],
+      "required": ["text"],
       "properties": {
         "text": {"$ref": "#/$defs/text"},
+        "question_type": {
+          "enum": ["CHOICE", "ORDER_WORDS"],
+          "description": "Type de question ; CHOICE par défaut."
+        },
         "choices": {
           "type": "array",
           "minItems": 2,
@@ -70,8 +74,30 @@
           "contains": {"properties": {"is_correct": {"const": true}}},
           "minContains": 1,
           "maxContains": 1
+        },
+        "words": {
+          "type": "array",
+          "minItems": 2,
+          "items": {"$ref": "#/$defs/text"},
+          "description": "Mots dans le bon ordre pour une question ORDER_WORDS."
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["question_type"],
+            "properties": {"question_type": {"const": "ORDER_WORDS"}}
+          },
+          "then": {
+            "required": ["words"],
+            "properties": {"choices": false}
+          },
+          "else": {
+            "required": ["choices"],
+            "properties": {"words": false}
+          }
+        }
+      ]
     },
     "choice": {
       "type": "object",

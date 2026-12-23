@@ -663,6 +663,25 @@ class SequenceActivitiesTests(RevisetechTestCase):
             [item["id"] for item in response.json()], [exercise.id, quiz.id]
         )
 
+    def test_whiteboards_appear_in_courses_and_practice_sections(self):
+        sequence, session, _ = self.make_published_quiz()
+        board = self.publish_activity(
+            session, "WHITEBOARD", "Tableau blanc"
+        )
+        self.login(self.student)
+
+        for section in ("cours", "exercices"):
+            with self.subTest(section=section):
+                response = self.client.get(
+                    reverse(
+                        "api_student_sequence_activities",
+                        args=[sequence.id],
+                    ),
+                    {"section": section},
+                )
+                ids = [item["id"] for item in response.json()]
+                self.assertIn(board.id, ids)
+
     def test_an_unknown_section_returns_nothing(self):
         sequence, session, _ = self.make_published_quiz()
         self.publish_activity(session, "EXERCISE", "Exercice")

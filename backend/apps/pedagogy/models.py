@@ -235,6 +235,7 @@ class Activity(models.Model):
         ('TP', 'Travaux Pratiques'),
         ('EXERCISE', 'Exercice'),
         ('QUIZ', 'Quiz'),
+        ('WHITEBOARD', 'Tableau blanc'),
     ]
     
     title = models.CharField(max_length=200, verbose_name="Titre de l'activité")

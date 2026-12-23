@@ -5,10 +5,9 @@
 
 {% block content %}
     <div class="row justify-content-center mt-2">
-        <div class="col-12 col-lg-8">
+        <div class="col-12 {% if activity.activity_type != 'WHITEBOARD' %}col-lg-8{% endif %}">
 
-            <!-- En-tête de l'activité -->
-            <div class="d-flex justify-content-between align-items-center mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
                 <div>
                     <h2 class="mb-1 fw-bold">{{ activity.title }}</h2>
                     <span class="badge bg-secondary">{{ activity.get_activity_type_display }}</span>
@@ -21,66 +20,69 @@
                 </a>
             </div>
 
-            <!-- Présentation commune à toutes les activités -->
-            <section class="card shadow-sm border-0 mb-4" style="border-radius: 12px;">
-                <div class="card-body p-4">
-                    {% if activity.objective %}
-                        <div class="mb-3">
-                            <h3 class="h6 fw-bold text-muted mb-1">Objectif</h3>
-                            <p class="mb-0">{{ activity.objective|linebreaksbr }}</p>
-                        </div>
-                    {% endif %}
+            {% if activity.activity_type == 'WHITEBOARD' %}
+                {% if activity.content %}
+                    <p class="text-muted small mb-2">{{ activity.content|truncatechars:180 }}</p>
+                {% endif %}
+                <div id="react-whiteboard-root"></div>
+            {% else %}
+                <section class="card shadow-sm border-0 mb-4" style="border-radius: 12px;">
+                    <div class="card-body p-4">
+                        {% if activity.objective %}
+                            <div class="mb-3">
+                                <h3 class="h6 fw-bold text-muted mb-1">Objectif</h3>
+                                <p class="mb-0">{{ activity.objective|linebreaksbr }}</p>
+                            </div>
+                        {% endif %}
 
-                    <div class="mb-3">
-                        <h3 class="h6 fw-bold text-muted mb-1">Description</h3>
-                        {% if activity.content %}
-                            <div>{{ activity.content|linebreaksbr }}</div>
-                        {% else %}
-                            <p class="text-muted mb-0">Aucune description renseignée.</p>
+                        <div class="mb-3">
+                            <h3 class="h6 fw-bold text-muted mb-1">Description</h3>
+                            {% if activity.content %}
+                                <div>{{ activity.content|linebreaksbr }}</div>
+                            {% else %}
+                                <p class="text-muted mb-0">Aucune description renseignée.</p>
+                            {% endif %}
+                        </div>
+
+                        {% if activity.external_url or activity.file_upload %}
+                            <div>
+                                <h3 class="h6 fw-bold text-muted mb-2">Documents et liens</h3>
+                                <div class="d-flex flex-wrap gap-2">
+                                    {% if activity.external_url %}
+                                        <a
+                                            href="{{ activity.external_url }}"
+                                            class="btn btn-sm btn-outline-primary rounded-pill"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >
+                                            Ouvrir le lien externe
+                                        </a>
+                                    {% endif %}
+                                    {% if activity.file_upload %}
+                                        <a
+                                            href="{{ activity.file_upload.url }}"
+                                            class="btn btn-sm btn-outline-secondary rounded-pill"
+                                        >
+                                            Télécharger le document joint
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </div>
                         {% endif %}
                     </div>
+                </section>
 
-                    {% if activity.external_url or activity.file_upload %}
-                        <div>
-                            <h3 class="h6 fw-bold text-muted mb-2">Documents et liens</h3>
-                            <div class="d-flex flex-wrap gap-2">
-                                {% if activity.external_url %}
-                                    <a
-                                        href="{{ activity.external_url }}"
-                                        class="btn btn-sm btn-outline-primary rounded-pill"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                    >
-                                        Ouvrir le lien externe
-                                    </a>
-                                {% endif %}
-                                {% if activity.file_upload %}
-                                    <a
-                                        href="{{ activity.file_upload.url }}"
-                                        class="btn btn-sm btn-outline-secondary rounded-pill"
-                                    >
-                                        Télécharger le document joint
-                                    </a>
-                                {% endif %}
-                            </div>
-                        </div>
-                    {% endif %}
-                </div>
-            </section>
-
-            {% if activity.activity_type == 'QUIZ' %}
-                <!-- LE CONTENEUR REACT -->
-                <div id="react-quiz-root" data-activity-id="{{ activity.id }}"></div>
-
-                <!-- LES DONNÉES POUR REACT -->
-                {{ quiz_data|json_script:"quiz-data" }}
+                {% if activity.activity_type == 'QUIZ' %}
+                    <div id="react-quiz-root" data-activity-id="{{ activity.id }}"></div>
+                    {{ quiz_data|json_script:"quiz-data" }}
+                {% endif %}
             {% endif %}
 
         </div>
     </div>
-    <!-- Le conteneur où React va s'afficher -->
-    <div id="react-slide-root" data-activity-id="{{ activity.id }}"></div>
 
-    <!-- Les données pour le SlideViewer -->
-    {{ slide_data|json_script:"slide-data" }}
+    {% if activity.activity_type != 'WHITEBOARD' %}
+        <div id="react-slide-root" data-activity-id="{{ activity.id }}"></div>
+        {{ slide_data|json_script:"slide-data" }}
+    {% endif %}
 {% endblock %}

@@ -178,6 +178,14 @@ def _activity_bank_context(request, bank_mode):
             ],
         },
         {
+            "key": "tableaux",
+            "label": "Tableaux blancs",
+            "activities": [
+                activity for activity in regular
+                if activity.activity_type == "WHITEBOARD"
+            ],
+        },
+        {
             "key": "defis",
             "label": "Défis",
             "activities": challenges,

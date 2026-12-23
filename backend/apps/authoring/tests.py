@@ -1448,6 +1448,27 @@ class ActivityBankTests(RevisetechTestCase):
         self.assertContains(response, "bank-tab--defis")
         self.assertContains(response, "Défi binaire")
 
+    def test_whiteboards_have_their_bank_tab(self):
+        board = Activity.objects.create(
+            title="Tableau de test",
+            activity_type="WHITEBOARD",
+        )
+        ActivityProposal.objects.create(
+            activity=board,
+            teacher=self.teacher,
+            status="ACCEPTED",
+        )
+        self.login(self.designer)
+
+        response = self.client.get(reverse("activity_bank"))
+
+        tabs = {
+            tab["key"]: tab["activities"]
+            for tab in response.context["tabs"]
+        }
+        self.assertIn(board, tabs["tableaux"])
+        self.assertContains(response, "Tableaux blancs")
+
     def test_reuse_count_counts_direct_clones(self):
         _, _, quiz = self.make_published_quiz()
         clone_activity(quiz, creator=self.other_designer)

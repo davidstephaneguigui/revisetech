@@ -58,10 +58,9 @@ from apps.pedagogy.views.activities import can_view_unpublished
 from ..models import Badge, Result, StudentSequencePlan, StudentSessionPlan
 
 SECTION_ACTIVITY_TYPES = {
-    "cours": ("COURSE", "TP"),
-    "exercices": ("EXERCISE", "QUIZ"),
+    "cours": ("COURSE", "TP", "WHITEBOARD"),
+    "exercices": ("EXERCISE", "QUIZ", "WHITEBOARD"),
 }
-
 
 def section_activity_types(request):
     """Return the activity types for the section, or None without section."""

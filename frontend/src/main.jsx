@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import ArenaApp from './app/ArenaApp';
 import QuizPlayer from './shared/players/QuizPlayer';
 import SlideViewer from './shared/players/SlideViewer';
+import WhiteboardPlayer from './shared/players/WhiteboardPlayer';
 
 // --- 1. L'ARÈNE (SPA) : Gère le Hub, le Classeur, etc. ---
 const arenaRoot = document.getElementById('arena-root');
@@ -27,4 +28,9 @@ if (slideRoot) {
   ReactDOM.createRoot(slideRoot).render(
     <React.StrictMode><SlideViewer /></React.StrictMode>
   );
+}
+
+const whiteboardRoot = document.getElementById('react-whiteboard-root');
+if (whiteboardRoot) {
+  ReactDOM.createRoot(whiteboardRoot).render(<WhiteboardPlayer />);
 }

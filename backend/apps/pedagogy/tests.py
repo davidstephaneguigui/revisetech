@@ -61,6 +61,29 @@ class StudentVisibilityTests(RevisetechTestCase):
         response = self.client.get(reverse("activity_detail", args=[self.draft_quiz.id]))
         self.assertEqual(response.status_code, 404)
 
+    def test_a_whiteboard_activity_renders_its_react_root(self):
+        whiteboard = Activity.objects.create(
+            title="Tableau de test",
+            activity_type="WHITEBOARD",
+        )
+        whiteboard.sessions.add(self.session)
+        SessionActivity.objects.filter(
+            session=self.session, activity=whiteboard
+        ).update(is_validated=True)
+        ActivitySelection.objects.get_or_create(
+            classe=self.classe,
+            activity=whiteboard,
+            defaults={"is_used": True},
+        )
+
+        response = self.client.get(
+            reverse("activity_detail", args=[whiteboard.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="react-whiteboard-root"')
+        self.assertContains(response, "Tableau blanc")
+
     def test_activity_not_selected_by_the_teacher_is_hidden(self):
         ActivitySelection.objects.filter(activity=self.quiz).update(is_used=False)
         response = self.client.get(reverse("activity_detail", args=[self.quiz.id]))

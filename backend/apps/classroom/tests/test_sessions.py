@@ -1,4 +1,4 @@
-"""Espace enseignant : classes, préparation des séances, suivi des élèves."""
+"""Teacher space: classes, session preparation, student follow-up."""
 
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -224,7 +224,7 @@ class SessionPreparationTests(RevisetechTestCase):
         self.assertEqual(response.context["all_activities"], [second, self.quiz])
 
     def test_draft_activity_cannot_be_cloned(self):
-        """Une activité non validée ne doit pas être copiable."""
+        """An unvalidated activity must not be copyable."""
         draft = self.make_quiz(self.make_session(self.make_sequence()), title="Non validé")
         self.client.post(
             reverse("add_existing_activity", args=[self.classe.id, self.session.id]),
@@ -233,7 +233,7 @@ class SessionPreparationTests(RevisetechTestCase):
         self.assertFalse(Activity.objects.filter(is_local=True, title__startswith="Non validé").exists())
 
     def test_cloned_quiz_keeps_its_questions(self):
-        """Rapport 3.5 : la copie d'un quiz ne reprend pas ses questions."""
+        """Report 3.5: copying a quiz does not carry over its questions."""
         self.client.post(
             reverse("add_existing_activity", args=[self.classe.id, self.session.id]),
             {"global_activity_id": self.quiz.id},

@@ -1,4 +1,4 @@
-"""Atelier du concepteur : séquences, séances, quiz, propositions d'activités."""
+"""Designer workshop: sequences, sessions, quizzes, activity proposals."""
 
 
 from django.urls import reverse
@@ -122,7 +122,7 @@ class SessionTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_moving_a_session_swaps_it_with_its_neighbour(self):
-        """Rapport 3.2 : l'échange des numéros enfreint la contrainte d'unicité."""
+        """Report 3.2: swapping numbers violates the uniqueness constraint."""
         self.client.post(reverse("move_session", args=[self.second.id, "up"]))
         self.first.refresh_from_db()
         self.second.refresh_from_db()

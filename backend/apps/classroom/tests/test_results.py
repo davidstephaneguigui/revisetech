@@ -1,4 +1,4 @@
-"""Espace enseignant : classes, préparation des séances, suivi des élèves."""
+"""Teacher space: classes, session preparation, student follow-up."""
 
 
 from django.urls import reverse
@@ -52,8 +52,8 @@ class StatisticsTests(RevisetechTestCase):
         self.assertEqual(compute_sequence_stats(self.sequence), (None, None, None, 0))
 
     def test_score_does_not_change_when_a_question_is_added_later(self):
-        """Rapport 3.8 : le score utilise le nombre actuel de questions, pas max_score."""
-        self.result(self.student, 1)  # 1 sur 2 le jour de la tentative
+        """Report 3.8: the score uses the current number of questions, not max_score."""
+        self.result(self.student, 1)  # 1 out of 2 on the day of the attempt
         extra = Question.objects.create(activity=self.quiz, text="Ajoutée après", order=3)
         Choice.objects.create(question=extra, text="oui", is_correct=True)
         progress = get_student_global_progress(self.student)
@@ -218,7 +218,7 @@ class TeacherResultsTests(RevisetechTestCase):
         )
         self.assertNotContains(response, "classResultsAccordion")
         self.assertNotContains(response, "Voir le profil")
-        # La modale de suggestion garde la sélection des élèves.
+        # The suggestion modal keeps the selected students.
         self.assertContains(response, 'name="students"')
 
     def test_the_class_page_shows_the_same_cards_as_the_global_page(self):

@@ -52,7 +52,7 @@ def class_color(classe):
 
 
 def progress_color(percent):
-    """Couleur d'une progression en pourcentage (0 à 100)."""
+    """Colour for a progress percentage (0 to 100)."""
     return progress_band((percent or 0) / 100)["color"]
 
 
@@ -64,7 +64,7 @@ def _validated_student_sequences(student):
 
 
 def get_student_global_progress(student):
-    """Retourne les points, crédits et la progression visible de l'élève."""
+    """Return the student's visible points, credits and progress."""
     return summarize_sequences(student, _validated_student_sequences(student))
 
 
@@ -103,7 +103,7 @@ def get_student_progress(student):
 
 
 def compute_sequence_stats(sequence, classe=None):
-    """Calcule la progression moyenne, min, max et l'effectif d'une séquence."""
+    """Compute the average, min, max progress and headcount of a sequence."""
     results = Result.objects.filter(activity__sessions__sequence=sequence)
     if classe:
         results = results.filter(student__student_classes=classe).distinct()
@@ -138,9 +138,7 @@ def get_assignable_sequences(teacher):
 
 
 def can_student_access_sequence(student, sequence):
-    """
-    Vérifie si un élève peut accéder à une séquence.
-    """
+    """Check whether a student can access a sequence."""
     assigned_classes = student.student_classes.filter(sequences=sequence)
     if not assigned_classes.exists():
         return False
@@ -152,7 +150,7 @@ def can_student_access_sequence(student, sequence):
 
 
 def get_sequences_available_to_student(student):
-    """Retourne toutes les séquences accessibles par l'élève."""
+    """Return every sequence the student can access."""
     assigned_classes = student.student_classes.filter(sequences=OuterRef("pk"))
     classes_taught_by_creator = assigned_classes.filter(main_teacher_id=OuterRef("creator_id"))
 
@@ -163,15 +161,14 @@ def get_sequences_available_to_student(student):
 
 
 def can_student_access_activity(student, activity):
-    """
-    Vérifie si un élève peut accéder à une activité :
-    - L'activité doit être sélectionnée (is_used=True) ou locale à la classe.
-    - La séquence doit être accessible.
-    - La séance doit être incluse (is_included=True) pour une classe de l'élève.
+    """Check whether a student can access an activity:
+    - The activity must be selected (is_used=True) or local to the class.
+    - The sequence must be accessible.
+    - The session must be included (is_included=True) for one of the student's classes.
     """
     student_classes = student.student_classes.all()
 
-    # 1. Vérifier que l'activité est disponible
+    # 1. Check that the activity is available
     if activity.is_local:
         if not student_classes.filter(pk=activity.classe_id).exists():
             return False
@@ -183,12 +180,12 @@ def can_student_access_activity(student, activity):
         ).exists():
             return False
 
-    # 2. Vérifier que l'activité est dans une séance incluse et une séquence accessible
+    # 2. Check that the activity is in an included session and an accessible sequence
     for session in activity.sessions.all():
         sequence = session.sequence
         if not can_student_access_sequence(student, sequence):
             continue
-        # Une séquence soumise est une prévisualisation : rien n'y est encore validé.
+        # A submitted sequence is a preview: nothing in it is validated yet.
         if sequence.status != "SOUMISE":
             if not session.is_validated:
                 continue
@@ -210,7 +207,7 @@ def can_student_access_activity(student, activity):
 
 
 def student_sequence_activities(student, sequence):
-    """Les activités que l'élève peut ouvrir dans cette séquence."""
+    """Activities the student can open in this sequence."""
     student_classes = sequence.classes.filter(students=student)
     submitted = sequence.status == "SOUMISE"
     if submitted:
@@ -240,7 +237,7 @@ def student_sequence_activities(student, sequence):
 
 
 def get_activities_available_to_student(student):
-    """Toutes les activités que l'élève peut ouvrir, toutes séquences confondues."""
+    """Every activity the student can open, across all sequences."""
     activity_ids = set()
     for sequence in get_sequences_available_to_student(student):
         activity_ids.update(
@@ -250,10 +247,10 @@ def get_activities_available_to_student(student):
 
 
 def get_suggestable_sequences(student):
-    """Les séquences qu'une suggestion peut viser.
+    """Sequences a suggestion may target.
 
-    Attribuées à une classe de l'élève, validées et encore au programme :
-    une séquence mise en attente ne reçoit plus de suggestion.
+    Assigned to one of the student's classes, validated and still in the programme:
+    a postponed sequence no longer receives suggestions.
     """
     postponed = StudentSequencePlan.objects.filter(
         student=student, is_postponed=True
@@ -266,7 +263,7 @@ def get_suggestable_sequences(student):
 
 
 def get_suggestable_activities(student):
-    """Les activités qu'un enseignant peut suggérer à cet élève."""
+    """Activities a teacher can suggest to this student."""
     activity_ids = set()
     for sequence in get_suggestable_sequences(student):
         activity_ids.update(
@@ -278,10 +275,9 @@ def get_suggestable_activities(student):
 
 
 def get_suggestable_sessions(student):
-    """Les séances qu'un enseignant peut suggérer à cet élève.
+    """Sessions a teacher can suggest to this student.
 
-    Celles des séquences suggérables, validées et retenues pour une classe
-    de l'élève.
+    Those from suggestable sequences, validated and included for one of the student's classes.
     """
     return (
         Session.objects.filter(
@@ -296,14 +292,14 @@ def get_suggestable_sessions(student):
 
 
 def suggestions_visible_to(student):
-    """Les suggestions qu'un élève voit : les siennes et celles de ses classes."""
+    """Suggestions a student sees: their own and those of their classes."""
     return Suggestion.objects.filter(
         Q(student=student) | Q(classe__in=student.student_classes.all())
     )
 
 
 def get_class_sequence_scores(classe, sequences):
-    """Progression en pourcentage par élève et par séquence pour une classe."""
+    """Percentage progress per student and per sequence for a class."""
     sequences = list(sequences)
     scores = {}
     for student in classe.students.all():
@@ -320,10 +316,9 @@ def get_class_sequence_scores(classe, sequences):
 
 
 def get_class_suggestable_sessions(classe):
-    """Les séances qu'un enseignant peut suggérer à une classe entière.
+    """Sessions a teacher can suggest to a whole class.
 
-    Séquences affectées à la classe et validées, séances validées et retenues
-    pour la classe.
+    Sequences assigned to the class and validated, sessions validated and included for the class.
     """
     return (
         Session.objects.filter(

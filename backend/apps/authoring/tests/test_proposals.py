@@ -1,4 +1,4 @@
-"""Atelier du concepteur : séquences, séances, quiz, propositions d'activités."""
+"""Designer workshop: sequences, sessions, quizzes, activity proposals."""
 
 import json
 
@@ -69,7 +69,7 @@ class ProposalTests(RevisetechTestCase):
         self.assertTrue(self.local.is_local)
 
     def test_accepting_a_proposal_keeps_the_activity_available_to_its_class(self):
-        """Rapport 2.4 : l'acceptation retire l'activité à la classe qui l'a proposée."""
+        """Report 2.4: accepting removes the activity from the class that proposed it."""
         proposal = ActivityProposal.objects.create(activity=self.local, teacher=self.teacher)
         self.login(self.designer)
         self.client.post(reverse("handle_proposal", args=[proposal.id, "accept"]))

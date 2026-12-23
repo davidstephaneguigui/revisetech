@@ -72,7 +72,7 @@ class JoinClassForm(forms.Form):
 
 
 class SuggestionSessionChoiceField(forms.ModelChoiceField):
-    """Affiche la séance avec sa séquence, sans ambiguïté de numéro."""
+    """Display the session with its sequence, so numbers are unambiguous."""
 
     def label_from_instance(self, session):
         return f"{session.sequence.name} — Séance {session.order} : {session.name}"

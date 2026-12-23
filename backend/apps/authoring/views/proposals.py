@@ -53,12 +53,12 @@ def handle_proposal(request, proposal_id, action):
         activity = proposal.activity
         classe = activity.classe
 
-        # 1. L'activité rejoint le référentiel global
+        # 1. The activity joins the global catalogue
         activity.is_local = False
         activity.classe = None
         activity.save(update_fields=['is_local', 'classe'])
 
-        # 2. La classe qui l'utilisait la garde : la sélection remplace
+        # 2. The class using it keeps it: the selection replaces
         #    l'appartenance locale qu'on vient d'effacer.
         if classe is not None:
             ActivitySelection.objects.get_or_create(

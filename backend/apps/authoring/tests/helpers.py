@@ -1,4 +1,4 @@
-"""Atelier du concepteur : séquences, séances, quiz, propositions d'activités."""
+"""Designer workshop: sequences, sessions, quizzes, activity proposals."""
 
 
 
@@ -12,7 +12,7 @@ INTENTION = {
     "credits": "1",
     "points": "100",
     "challenge_level3_points": "3",
-    # Formulaires des séances prévisionnelles : aucun ici
+    # Planned-session forms: none here
     "planned_sessions-TOTAL_FORMS": "0",
     "planned_sessions-INITIAL_FORMS": "0",
 }

@@ -174,7 +174,7 @@ def class_students(request, class_id):
             existing_user = User.objects.filter(username=username).first()
             
             if existing_user:
-                # Sécurité : On vérifie que ce n'est pas un membre du personnel
+                # Safety check: ensure this is not a staff member
                 if not can_enroll_as_student(existing_user):
                     messages.error(request, f"Erreur : '{username}' est un membre du personnel et ne peut pas être ajouté comme élève.")
                 elif classe.students.filter(id=existing_user.id).exists():
@@ -189,7 +189,7 @@ def class_students(request, class_id):
                     enroll_student(classe, existing_user)
                     messages.success(request, f"L'élève existant {username} a été ajouté à la classe.")
             else:
-                # L'utilisateur n'existe pas, on le crée
+                # The user does not exist, create them
                 new_student = User.objects.create_user(
                     username=username,
                     first_name=student_form.cleaned_data.get('first_name', ''),
@@ -211,7 +211,7 @@ def class_students(request, class_id):
     
     context = {
         'classe': classe,
-        'students': students, # <-- Ruff sera content, la variable est utilisée ici
+        'students': students, # <-- Keeps Ruff happy, the variable is used here
         'student_form': student_form,
         'class_tabs': class_tabs(request.user, classe, 'students'),
         'hide_class_form': True,
@@ -231,11 +231,11 @@ def class_sequence_detail(request, class_id, sequence_id):
     if sequence not in classe.sequences.all():
         return redirect('class_detail', class_id=classe.id)
         
-    # On crée les suivis manquants sans casser l'ordre existant
+    # Create missing tracking rows without breaking the existing order
     for sess in sequence.sessions.all():
         SessionCompletion.objects.get_or_create(classe=classe, session=sess)
 
-    # On récupère les séances triées
+    # Fetch the sessions in order
     completions = (
         SessionCompletion.objects
         .filter(classe=classe, session__in=sequence.sessions.all())
@@ -302,7 +302,7 @@ def import_students_csv(request, class_id):
                 error_count = 0
                 errors = []
                 
-                for row_num, row in enumerate(reader, start=2): # Ligne 2 = première ligne de données
+                for row_num, row in enumerate(reader, start=2): # Line 2 = first data row
                     username = (row.get('username') or row.get('identifiant') or '').strip()
 
                     if not username and is_excel:
@@ -363,7 +363,7 @@ def import_students_csv(request, class_id):
                     existing_user = User.objects.filter(username=username).first()
                     
                     if existing_user:
-                        # Sécurité : On bloque si c'est un membre du staff
+                        # Safety check: block staff members
                         if not can_enroll_as_student(existing_user):
                             error_count += 1
                             errors.append(f"Ligne {row_num} : '{username}' est un membre du personnel.")
@@ -392,7 +392,7 @@ def import_students_csv(request, class_id):
                         enroll_student(classe, new_student)
                         added_count += 1
                 
-                # Message de succès global
+                # Global success message
                 messages.success(request, f"{added_count} élèves ont été ajoutés à la classe.")
                 
                 # Message d'alerte s'il y a eu des erreurs bloquantes
@@ -402,7 +402,7 @@ def import_students_csv(request, class_id):
                         f"{error_count} lignes ont été ignorées "
                         "(compte du personnel ou élève déjà inscrit dans une autre classe).",
                     )
-                    # Tu pourrais aussi afficher les détails dans une modale
+                    # You could also show details in a modal
                     
             except Exception as e:
                 messages.error(request, f"Erreur technique lors de l'import : {str(e)}")

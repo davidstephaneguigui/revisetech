@@ -34,7 +34,7 @@ from ..prompts import prompt_text
 @login_required
 @is_designer
 def designer_chapter_detail(request, chapter_id):
-    """Niveau 2 : Liste des séquences d'un chapitre spécifique."""
+    """Level 2: list of sequences in a specific chapter."""
     chapter = get_object_or_404(Chapter, id=chapter_id)
     sequences = Sequence.objects.filter(chapter=chapter, creator=request.user).order_by('name')
     
@@ -542,7 +542,7 @@ def delete_sequence(request, sequence_id):
 @login_required
 @is_designer
 def create_variant(request, sequence_id):
-    """Crée une variante modifiable d'une séquence validée ou archivée."""
+    """Create an editable copy of a validated or archived sequence."""
     original = get_object_or_404(Sequence, id=sequence_id)
 
     if original.status not in {"VALIDEE", "ARCHIVEE"}:

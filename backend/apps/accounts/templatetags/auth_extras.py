@@ -33,17 +33,17 @@ def get_unread_suggestions_count(user):
 
 @register.simple_tag
 def user_role(user):
-    """Libellé du rôle principal, pour le cartouche."""
+    """Label of the main role, for the header badge."""
     return primary_role(user)
 
 
 @register.simple_tag
 def current_space(user, path):
-    """Espace de la page courante, à défaut l'espace principal du compte."""
+    """Space of the current page, falling back to the account's main space."""
     return space_from_path(path) or primary_role(user)
 
 
 @register.simple_tag
 def space_home_url(user, path):
-    """URL de l'accueil de l'espace courant, pour le bandeau et l'Accueil."""
+    """Home URL of the current space, for the banner and Home link."""
     return reverse(home_url_name(current_space(user, path)))

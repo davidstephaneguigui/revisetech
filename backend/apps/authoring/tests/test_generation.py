@@ -1,4 +1,4 @@
-"""Atelier du concepteur : séquences, séances, quiz, propositions d'activités."""
+"""Designer workshop: sequences, sessions, quizzes, activity proposals."""
 
 import json
 from unittest.mock import patch

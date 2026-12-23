@@ -213,7 +213,7 @@ def teacher_preparation_sessions(request):
 @login_required
 @is_teacher
 def teacher_preparation_new(request):
-    """Choisir la classe dans laquelle préparer une séance ou une activité."""
+    """Choose the class in which to prepare a session or an activity."""
     classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
@@ -230,7 +230,7 @@ def teacher_preparation_new(request):
 @login_required
 @is_teacher
 def teacher_sessions(request):
-    """Séances préparées par l'enseignant, toutes classes confondues."""
+    """Sessions prepared by the teacher, across all classes."""
     completions = (
         SessionCompletion.objects
         .filter(classe__main_teacher=request.user, is_included=True)

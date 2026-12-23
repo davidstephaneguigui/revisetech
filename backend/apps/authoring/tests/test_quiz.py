@@ -1,4 +1,4 @@
-"""Atelier du concepteur : séquences, séances, quiz, propositions d'activités."""
+"""Designer workshop: sequences, sessions, quizzes, activity proposals."""
 
 import tempfile
 
@@ -227,7 +227,7 @@ class ActivityAndQuizTests(RevisetechTestCase):
         self.assertEqual(quiz.questions.count(), 1)
 
     def test_html_file_upload_is_refused(self):
-        """Rapport 2.6 : le type des fichiers envoyés n'est pas contrôlé."""
+        """Report 2.6: the type of uploaded files is not checked."""
         page = SimpleUploadedFile(
             "piege.html", b"<script>alert(1)</script>", content_type="text/html"
         )
@@ -238,7 +238,7 @@ class ActivityAndQuizTests(RevisetechTestCase):
         self.assertFalse(Activity.objects.filter(title="Fichier piégé").exists())
 
     def test_a_pdf_file_is_accepted(self):
-        """Un fichier de la liste fermée passe la validation."""
+        """A file from the closed list passes validation."""
         form = ActivityForm(
             data={"title": "Cours en PDF", "activity_type": "COURSE"},
             files={

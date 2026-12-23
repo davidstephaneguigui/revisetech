@@ -128,7 +128,7 @@ class Suggestion(models.Model):
 
     @property
     def target_title(self):
-        """Titre de la cible : l'activité, ou la séance numérotée."""
+        """Target title: the activity, or the numbered session."""
         if self.activity_id:
             return self.activity.title
         return f"Séance {self.session.order} : {self.session.name}"

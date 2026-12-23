@@ -3,8 +3,8 @@ from functools import wraps
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 
-# Groupes attribués par défaut à la création d'un compte, selon son rôle.
-# Le cumul est explicite : il est écrit en base, plus déduit à la lecture.
+# Groups assigned by default when creating an account, according to its role.
+# Cumulation is explicit: it is written in the database, no longer deduced on read.
 ROLE_DEFAULTS = {
     'Administrateur': ['Administrateur', 'Régulateur', 'Concepteur', 'Enseignant', 'Élève'],
     'Régulateur': ['Régulateur', 'Concepteur', 'Enseignant', 'Élève'],
@@ -14,19 +14,19 @@ ROLE_DEFAULTS = {
 }
 
 def default_roles(role_name):
-    """Groupes à attribuer à un compte créé avec ce rôle."""
+    """Groups to assign to an account created with this role."""
     return ROLE_DEFAULTS.get(role_name, [role_name])
 
 def get_user_roles(user):
-    """Rôles stockés sur le compte, sans déduction."""
+    """Roles stored on the account, without deduction."""
     if not user.is_authenticated:
         return set()
     return set(user.groups.values_list('name', flat=True))
 
-# Du plus large au plus étroit : le compte lit son rôle le plus haut.
+# From broadest to narrowest: the account reads its highest role.
 ROLE_PRIORITY = ('Administrateur', 'Régulateur', 'Concepteur', 'Enseignant', 'Élève')
 
-# Page d'entrée de chaque espace : sa grille de tuiles, ou l'admin.
+# Entry page for each space: its tile grid, or the admin.
 PRIMARY_SPACES = {
     'Administrateur': 'admin:index',
     'Régulateur': 'regulator_space_home',
@@ -35,7 +35,7 @@ PRIMARY_SPACES = {
     'Élève': 'student_home',
 }
 
-# Préfixes d'URL : l'espace courant se lit dans l'adresse de la page.
+# URL prefixes: the current space is read from the page address.
 SPACE_PREFIXES = (
     ('/designer/', 'Concepteur'),
     ('/teacher/', 'Enseignant'),
@@ -46,7 +46,7 @@ SPACE_PREFIXES = (
 
 
 def primary_role(user):
-    """Libellé du rôle le plus haut porté par le compte."""
+    """Label of the highest role held by the account."""
     if not user.is_authenticated:
         return ''
     roles = get_user_roles(user)
@@ -57,17 +57,17 @@ def primary_role(user):
 
 
 def home_url_name(space):
-    """Nom d'URL de l'accueil d'un espace."""
+    """URL name of a space's home page."""
     return PRIMARY_SPACES.get(space, 'dashboard_home')
 
 
 def primary_space(user):
-    """Nom d'URL de l'espace principal du compte."""
+    """URL name of the account's main space."""
     return home_url_name(primary_role(user))
 
 
 def space_from_path(path):
-    """Espace dont l'URL porte le préfixe, ou None hors des espaces."""
+    """Space whose URL carries the prefix, or None outside spaces."""
     for prefix, space in SPACE_PREFIXES:
         if path.startswith(prefix):
             return space

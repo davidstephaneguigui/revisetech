@@ -499,15 +499,15 @@ def move_session(request, session_id, direction):
             current_order = session.order
             neighbor_order = neighbor.order
             
-            # 1. On place la séance dans un ordre temporaire négatif (libre)
+            # 1. Move the session to a temporary negative order (free)
             session.order = -1
             session.save()
             
-            # 2. On met le voisin à la place de la séance
+            # 2. Move the neighbour into the session's place
             neighbor.order = current_order
             neighbor.save()
             
-            # 3. On met la séance à la place du voisin
+            # 3. Move the session into the neighbour's place
             session.order = neighbor_order
             session.save()
         

@@ -1,4 +1,4 @@
-"""Espace enseignant : classes, préparation des séances, suivi des élèves."""
+"""Teacher space: classes, session preparation, student follow-up."""
 
 
 from django.urls import reverse
@@ -15,7 +15,7 @@ from apps.testing import RevisetechTestCase, make_user
 
 
 class SequenceTrackingTests(RevisetechTestCase):
-    """Le suivi des séquences mesure le travail effectif, pas la préparation."""
+    """Sequence tracking measures actual work, not preparation."""
 
     def setUp(self):
         super().setUp()

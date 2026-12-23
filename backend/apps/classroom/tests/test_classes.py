@@ -1,4 +1,4 @@
-"""Espace enseignant : classes, préparation des séances, suivi des élèves."""
+"""Teacher space: classes, session preparation, student follow-up."""
 
 from io import BytesIO
 from unittest.mock import patch
@@ -98,7 +98,7 @@ class ClassTests(RevisetechTestCase):
         self.assertEqual([entry["id"] for entry in response.json()], [sequence.id])
 
     def test_teacher_cannot_add_a_staff_account_as_student(self):
-        """Rapport 2.5 : n'importe quel compte peut être ajouté à une classe par son identifiant."""
+        """Report 2.5: any account can be added to a class by its username."""
         self.login(self.teacher)
         self.client.post(
             reverse("class_students", args=[self.classe.id]),

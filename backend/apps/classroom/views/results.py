@@ -158,10 +158,10 @@ def student_results_index(request):
 @login_required
 @is_teacher
 def class_results(request, class_id):
-    # Sécurité : On vérifie que la classe appartient bien à l'enseignant connecté
+    # Safety check: ensure the class belongs to the logged-in teacher
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
 
-    # On récupère les élèves triés par ordre alphabétique
+    # Fetch students sorted alphabetically
     students = classe.students.all().order_by('username')
 
     assigned_sequences = list(
@@ -171,7 +171,7 @@ def class_results(request, class_id):
     )
     sequence_scores = get_class_sequence_scores(classe, assigned_sequences)
 
-    # On prépare les données pour le template
+    # Prepare the data for the template
     student_data = []
     for student in students:
         progress = get_student_global_progress(student)
@@ -224,7 +224,7 @@ def class_results(request, class_id):
         'average_duration': None,
     }
 
-    # Curation par défaut : les élèves sous 50 % de progression sont cochés.
+    # Default curation: students below 50% progress are selected.
     audience = "selected"
     selected_student_ids = {
         data['student'].id

@@ -1,4 +1,4 @@
-"""Espace enseignant : classes, préparation des séances, suivi des élèves."""
+"""Teacher space: classes, session preparation, student follow-up."""
 
 from unittest.mock import patch
 

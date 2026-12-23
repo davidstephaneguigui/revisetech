@@ -36,7 +36,7 @@ def create_local_activity(request, class_id, session_id):
             activity.creator = request.user
             activity.classe = classe
 
-            # 1. On sauvegarde d'abord l'activité en base de données
+            # 1. Save the activity to the database first
             activity.save()
 
             generated_questions = request.POST.get("generated_questions")
@@ -51,7 +51,7 @@ def create_local_activity(request, class_id, session_id):
                     except (KeyError, TypeError, AttributeError):
                         pass
 
-            # 2. L'enseignant l'ajoute à son programme : le lien est validé
+            # 2. The teacher adds it to their programme: the link is validated
             SessionActivity.objects.create(
                 session=session,
                 activity=activity,
@@ -320,13 +320,13 @@ def add_existing_activity(request, class_id, session_id):
         )
         return redirect(prepare_session_url(classe, session, request.GET.get('depuis', '')))
     
-    # On clone l'activité pour en faire une activité locale à la classe
+    # Clone the activity to make it local to the class
     new_activity = clone_activity(
         original_activity,
         creator=request.user,
         classe=classe,
     )
-    # On l'attache à la séance et on valide le lien
+    # Attach it to the session and validate the link
     SessionActivity.objects.create(
         session=session,
         activity=new_activity,

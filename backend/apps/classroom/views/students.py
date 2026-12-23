@@ -51,17 +51,17 @@ def student_profile(request, student_id):
     User = get_user_model()
     student = get_object_or_404(User, id=student_id)
     
-    # Sécurité : Vérifier que l'élève est bien dans une classe de l'enseignant
+    # Safety check: verify the student belongs to one of the teacher's classes
     teacher_classes = Classe.objects.filter(main_teacher=request.user, students=student)
     if not teacher_classes.exists():
         return HttpResponseForbidden("Vous n'avez pas accès à cet élève.")
     
-    classe = teacher_classes.first() # Pour le fil d'Ariane
+    classe = teacher_classes.first() # For the breadcrumbs
 
-    # 1. Historique complet des résultats
+    # 1. Full results history
     results = Result.objects.filter(student=student).order_by('-id')
 
-    # 2. Progression par matière
+    # 2. Progress by subject
     matieres = {}
     for res in results:
         if not res.activity:
@@ -117,7 +117,7 @@ def student_profile(request, student_id):
         )
         return redirect('student_profile', student_id=student.id)
 
-    # 4. Ce que l'élève a mis en attente, limité aux classes de l'enseignant
+    # 4. What the student postponed, limited to the teacher's classes
     postponed_sequences = (
         StudentSequencePlan.objects.filter(
             student=student,
@@ -169,7 +169,7 @@ def student_results(request, student_id):
     User = get_user_model()
     student = get_object_or_404(User, id=student_id)
     
-    # On cherche la classe spécifique de cet élève gérée par le prof connecté
+    # Find this student's class managed by the logged-in teacher
     classe = Classe.objects.filter(main_teacher=request.user, students=student).first()
     
     if not classe:
@@ -259,7 +259,7 @@ def student_results(request, student_id):
 def student_directory(request):
     query = request.GET.get('q', '')
     
-    # On récupère tous les élèves qui sont dans au moins une classe de cet enseignant
+    # Fetch every student in at least one of this teacher's classes
     User = get_user_model()
     students = User.objects.filter(
         student_classes__main_teacher=request.user

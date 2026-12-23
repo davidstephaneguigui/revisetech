@@ -52,8 +52,8 @@ export default function StudentChallenges() {
 
   return (
     <main className="container py-3 px-2 mx-auto" style={{ maxWidth: '720px' }}>
-      <Link to="/" className="btn btn-outline-secondary btn-sm rounded-pill px-3 mb-4">
-        ← Accueil
+      <Link to="/classeur?tab=exercices" className="btn btn-outline-secondary btn-sm rounded-pill px-3 mb-4">
+        ← Pratiquer
       </Link>
       <h1 className="h2 fw-bold mb-2">Mes défis</h1>
       <p className="text-muted mb-4">Choisis un défi pour tester tes connaissances.</p>

@@ -48,6 +48,12 @@
                                 {% if question.question_type == 'CHOICE' %}
                                     <a href="{% url 'manage_question_choices' question.id %}" class="btn btn-sm btn-outline-primary rounded-pill">Gérer les choix</a>
                                 {% endif %}
+                                <a
+                                    href="{% url 'edit_question' question.id %}"
+                                    class="btn btn-sm btn-outline-secondary rounded-pill"
+                                >
+                                    Modifier
+                                </a>
                                 <form method="post" action="{% url 'delete_question' question.id %}" class="m-0" onsubmit="return confirm('Supprimer cette question ?');">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Supprimer</button>

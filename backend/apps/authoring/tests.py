@@ -30,7 +30,7 @@ from apps.authoring.models import ActivityProposal
 from apps.authoring.prompts import PROMPTS, prompt_text
 from apps.classroom.models import ActivitySelection
 from apps.classroom.utils import can_student_access_activity
-from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
+from apps.pedagogy.models import Activity, Choice, Question, Sequence, Session, SessionActivity
 from apps.pedagogy.services import clone_activity
 from apps.testing import RevisetechTestCase
 
@@ -2620,7 +2620,7 @@ class ActivityGenerationTests(RevisetechTestCase):
         activity = Activity.objects.get(title="Quiz binaire")
         self.assertRedirects(
             response,
-            reverse("edit_activity", args=[activity.pk]),
+            reverse("manage_quiz_questions", args=[activity.pk]),
             fetch_redirect_response=False,
         )
         self.assertEqual(activity.creator, self.designer)
@@ -3092,3 +3092,177 @@ class SequenceAutosaveTests(RevisetechTestCase):
         self.assertEqual(self.sequence.tags, "binaire")
         self.assertEqual(self.sequence.objectives, "Compter en binaire.")
         self.assertEqual(self.sequence.modalities, "Deux séances.")
+
+
+class QuizQuestionEditingTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence = self.make_sequence(status="EN_COURS")
+        self.session = self.make_session(self.sequence, order=1)
+        self.quiz = self.make_quiz(self.session, questions=0)
+        self.login(self.designer)
+
+    def test_the_question_list_links_to_editing(self):
+        question = Question.objects.create(
+            activity=self.quiz,
+            text="Question",
+            order=1,
+        )
+
+        response = self.client.get(
+            reverse("manage_quiz_questions", args=[self.quiz.id])
+        )
+
+        self.assertContains(
+            response,
+            reverse("edit_question", args=[question.id]),
+        )
+
+    def test_the_edit_page_prefills_the_order_words(self):
+        question = Question.objects.create(
+            activity=self.quiz,
+            text="Remets la phrase.",
+            order=1,
+            question_type="ORDER_WORDS",
+            payload={"words": ["le", "chat", "dort"]},
+        )
+
+        response = self.client.get(
+            reverse("edit_question", args=[question.id])
+        )
+
+        self.assertContains(response, "le, chat, dort")
+
+    def test_editing_a_choice_question_keeps_its_choices(self):
+        question = Question.objects.create(
+            activity=self.quiz,
+            text="Ancienne question",
+            order=1,
+        )
+        Choice.objects.create(question=question, text="5", is_correct=True)
+        Choice.objects.create(question=question, text="3", is_correct=False)
+
+        response = self.client.post(
+            reverse("edit_question", args=[question.id]),
+            {
+                "text": "Nouvelle question",
+                "order": 2,
+                "question_type": "CHOICE",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question.refresh_from_db()
+        self.assertEqual(question.text, "Nouvelle question")
+        self.assertEqual(question.order, 2)
+        self.assertEqual(question.choices.count(), 2)
+
+    def test_editing_an_order_words_question_updates_its_payload(self):
+        question = Question.objects.create(
+            activity=self.quiz,
+            text="Remets la phrase.",
+            order=1,
+            question_type="ORDER_WORDS",
+            payload={"words": ["le", "chat", "dort"]},
+        )
+
+        response = self.client.post(
+            reverse("edit_question", args=[question.id]),
+            {
+                "text": "Remets la phrase.",
+                "order": 1,
+                "question_type": "ORDER_WORDS",
+                "order_words": "le, chien, dort",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question.refresh_from_db()
+        self.assertEqual(
+            question.payload,
+            {"words": ["le", "chien", "dort"]},
+        )
+
+    def test_editing_a_fill_blank_question_updates_its_answers(self):
+        question = Question.objects.create(
+            activity=self.quiz,
+            text="Le ___ dort sur le ___.",
+            order=1,
+            question_type="FILL_BLANK",
+            payload={"answers": ["chat", "canapé"]},
+        )
+
+        response = self.client.post(
+            reverse("edit_question", args=[question.id]),
+            {
+                "text": "Le ___ dort sur le ___.",
+                "order": 1,
+                "question_type": "FILL_BLANK",
+                "fill_answers": "chien | tapis",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question.refresh_from_db()
+        self.assertEqual(
+            question.payload,
+            {"answers": ["chien", "tapis"]},
+        )
+
+    def test_editing_a_question_to_another_type_removes_its_choices(self):
+        question = Question.objects.create(
+            activity=self.quiz,
+            text="Ancienne question",
+            order=1,
+        )
+        Choice.objects.create(question=question, text="5", is_correct=True)
+
+        response = self.client.post(
+            reverse("edit_question", args=[question.id]),
+            {
+                "text": "Le ___ dort.",
+                "order": 1,
+                "question_type": "FILL_BLANK",
+                "fill_answers": "chat",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question.refresh_from_db()
+        self.assertEqual(question.question_type, "FILL_BLANK")
+        self.assertEqual(question.payload, {"answers": ["chat"]})
+        self.assertFalse(question.choices.exists())
+
+    def test_editing_a_question_of_a_validated_activity_is_refused(self):
+        validated = self.make_sequence(status="VALIDEE")
+        session = self.make_session(validated, order=1)
+        quiz = self.make_quiz(session, questions=0)
+        question = Question.objects.create(
+            activity=quiz,
+            text="Question",
+            order=1,
+        )
+
+        response = self.client.post(
+            reverse("edit_question", args=[question.id]),
+            {
+                "text": "Modifiée",
+                "order": 1,
+                "question_type": "CHOICE",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question.refresh_from_db()
+        self.assertEqual(question.text, "Question")
+
+    def test_the_activity_page_links_to_the_questions(self):
+        response = self.client.get(
+            reverse("edit_activity", args=[self.quiz.id])
+        )
+
+        self.assertContains(
+            response,
+            reverse("manage_quiz_questions", args=[self.quiz.id]),
+        )
+        self.assertContains(response, "Gérer les questions")

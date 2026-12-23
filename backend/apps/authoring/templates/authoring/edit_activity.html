@@ -12,17 +12,26 @@
             <header class="d-flex flex-wrap align-items-center gap-2 mb-4">
                 <h2 class="mb-0">Modifier l’activité</h2>
 
+                {% if activity.activity_type == 'QUIZ' or activity.activity_type == 'EXERCISE' %}
+                    <a
+                        href="{% url 'manage_quiz_questions' activity.id %}"
+                        class="btn btn-outline-primary rounded-pill px-3 ms-auto"
+                    >
+                        Gérer les questions
+                    </a>
+                {% endif %}
+
                 {% if session %}
                     <a
                         href="{% url 'manage_session' session.id %}"
-                        class="btn btn-outline-secondary rounded-pill px-3 ms-auto"
+                        class="btn btn-outline-secondary rounded-pill px-3 {% if activity.activity_type != 'QUIZ' and activity.activity_type != 'EXERCISE' %}ms-auto{% endif %}"
                     >
                         Retour à la séance
                     </a>
                 {% else %}
                     <a
                         href="{% url 'activity_bank' %}"
-                        class="btn btn-outline-secondary rounded-pill px-3 ms-auto"
+                        class="btn btn-outline-secondary rounded-pill px-3 {% if activity.activity_type != 'QUIZ' and activity.activity_type != 'EXERCISE' %}ms-auto{% endif %}"
                     >
                         Retour à la banque
                     </a>

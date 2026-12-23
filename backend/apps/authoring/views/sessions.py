@@ -222,6 +222,16 @@ def activity_generation(request, session_id):
                 form.add_error(None, str(error))
             else:
                 activity = import_activity_plan(request.user, session, data)
+                if activity.activity_type == "QUIZ":
+                    messages.success(
+                        request,
+                        "Le quiz a été généré en brouillon. "
+                        "Relisez et retouchez ses questions.",
+                    )
+                    return redirect(
+                        "manage_quiz_questions",
+                        activity_id=activity.pk,
+                    )
                 messages.success(
                     request,
                     "L’activité a été générée en brouillon. "

@@ -336,6 +336,19 @@ class QuestionForm(forms.ModelForm):
     def clean_question_type(self):
         return self.cleaned_data.get('question_type') or QuestionType.CHOICE
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound and self.instance and self.instance.pk:
+            payload = self.instance.payload or {}
+            if self.instance.question_type == "ORDER_WORDS":
+                self.initial.setdefault(
+                    "order_words", ", ".join(payload.get("words", []))
+                )
+            elif self.instance.question_type == "FILL_BLANK":
+                self.initial.setdefault(
+                    "fill_answers", " | ".join(payload.get("answers", []))
+                )
+
     class Meta:
         model = Question
         fields = ['text', 'question_type', 'expected_answer', 'keywords', 'order']

@@ -146,6 +146,41 @@ def delete_question(request, question_id):
     return redirect('manage_quiz_questions', activity_id=activity_id)
 
 
+def _apply_question_form(question, form):
+    """Validate and attach type-specific payload. Return False on error."""
+    order_words = [
+        part.strip()
+        for part in form.cleaned_data.get('order_words', '').split(',')
+        if part.strip()
+    ]
+    fill_answers = [
+        part.strip()
+        for part in form.cleaned_data.get('fill_answers', '').split('|')
+        if part.strip()
+    ]
+    blank_count = question.text.count('___')
+
+    if question.question_type == 'CHOICE':
+        question.payload = {}
+    elif question.question_type == 'ORDER_WORDS':
+        if len(order_words) < 2:
+            form.add_error(
+                'order_words',
+                "Saisissez au moins deux mots séparés par des virgules.",
+            )
+            return False
+        question.payload = {"words": order_words}
+    elif question.question_type == 'FILL_BLANK':
+        if blank_count == 0 or blank_count != len(fill_answers):
+            form.add_error(
+                'fill_answers',
+                "Indiquez autant de réponses que de trous ___ dans le texte.",
+            )
+            return False
+        question.payload = {"answers": fill_answers}
+    return True
+
+
 @login_required
 @is_designer
 def manage_quiz_questions(request, activity_id):
@@ -180,37 +215,10 @@ def manage_quiz_questions(request, activity_id):
             question = form.save(commit=False)
             question.activity = activity
             correct_choice = request.POST.get('correct_choice')
-            order_words = [
-                part.strip()
-                for part in form.cleaned_data.get('order_words', '').split(',')
-                if part.strip()
-            ]
-            fill_answers = [
-                part.strip()
-                for part in form.cleaned_data.get('fill_answers', '').split('|')
-                if part.strip()
-            ]
-            blank_count = question.text.count('___')
 
             if question.question_type == 'CHOICE' and not correct_choice:
                 form.add_error(None, "Cochez la bonne réponse.")
-            elif question.question_type == 'ORDER_WORDS' and len(order_words) < 2:
-                form.add_error(
-                    'order_words',
-                    "Saisissez au moins deux mots séparés par des virgules.",
-                )
-            elif question.question_type == 'FILL_BLANK' and (
-                blank_count == 0 or blank_count != len(fill_answers)
-            ):
-                form.add_error(
-                    'fill_answers',
-                    "Indiquez autant de réponses que de trous ___ dans le texte.",
-                )
-            else:
-                if question.question_type == 'ORDER_WORDS':
-                    question.payload = {"words": order_words}
-                elif question.question_type == 'FILL_BLANK':
-                    question.payload = {"answers": fill_answers}
+            elif _apply_question_form(question, form):
                 question.save()
 
                 if question.question_type == 'CHOICE':
@@ -238,6 +246,65 @@ def manage_quiz_questions(request, activity_id):
     }
     
     return render(request, 'authoring/manage_quiz_questions.html', context)
+
+
+@login_required
+@is_designer
+def edit_question(request, question_id):
+    """Display and save edits to one existing question."""
+    question = get_object_or_404(
+        Question.objects.filter(
+            Q(activity__sessions__sequence__creator=request.user)
+            | Q(activity__creator=request.user)
+        ).distinct(),
+        id=question_id,
+    )
+    activity = question.activity
+
+    blocked = _redirect_if_activity_read_only(request, activity)
+    if blocked is not None:
+        return blocked
+
+    if request.method == 'POST':
+        form = QuestionForm(request.POST, instance=question)
+        if form.is_valid():
+            question = form.save(commit=False)
+            if _apply_question_form(question, form):
+                question.save()
+                if question.question_type != 'CHOICE':
+                    question.choices.all().delete()
+                flag_activity_sequences_for_review(activity)
+                messages.success(request, "La question a été modifiée avec succès.")
+                return redirect(
+                    'manage_quiz_questions',
+                    activity_id=activity.id,
+                )
+    else:
+        form = QuestionForm(instance=question)
+
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {
+            'label': activity.title,
+            'url': reverse('edit_activity', args=[activity.id]),
+        },
+        {
+            'label': 'Questions',
+            'url': reverse('manage_quiz_questions', args=[activity.id]),
+        },
+        {'label': 'Modifier la question', 'url': None},
+    ]
+
+    return render(
+        request,
+        'authoring/edit_question.html',
+        {
+            'question': question,
+            'activity': activity,
+            'form': form,
+            'breadcrumbs': breadcrumbs,
+        },
+    )
 
 
 @login_required

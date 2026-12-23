@@ -118,9 +118,9 @@ def apprenticeship_stats(request):
     total_possible = sum(r.max_score for r in all_results)
     
     if total_possible > 0:
-        global_average = (total_obtained / total_possible) * 5
+        global_progress = (total_obtained / total_possible) * 100
     else:
-        global_average = 0
+        global_progress = 0
 
     # 4. Statistiques générales (déjà présentes)
     total_sequences = Sequence.objects.filter(status='VALIDEE').count()
@@ -134,7 +134,7 @@ def apprenticeship_stats(request):
     context = {
         'total_results': total_results,
         'active_students': active_students,
-        'global_average': round(global_average, 1),
+        'global_progress': round(global_progress, 1),
         'total_sequences': total_sequences,
         'total_chapters': total_chapters,
         'breadcrumbs': breadcrumbs

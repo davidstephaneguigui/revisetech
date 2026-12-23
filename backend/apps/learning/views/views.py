@@ -50,6 +50,7 @@ from apps.learning.preview import (
     set_catalogue,
     set_preview,
 )
+from apps.learning.scoring import summarize_sequences
 from apps.learning.serializers import QuizSerializer, StudentSequenceSerializer
 from apps.pedagogy.models import Activity, Choice, Sequence, Session, SessionActivity
 from apps.pedagogy.views.activities import can_view_unpublished
@@ -989,51 +990,66 @@ def api_postpone_sequence(request, sequence_id):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def api_student_score(request):
-    """Summarize the student's latest scored attempt for each quiz."""
+    """Summarize the student's points, credits and badges."""
 
     if is_catalogue(request):
+        band = {"label": "À découvrir", "color": "#dc3545"}
         return Response({
             'quizzes_done': 0,
-            'average_score': None,
             'completed_sequences': 0,
             'total_sequences': catalogue_sequences().count(),
             'badges': [],
+            'percent': 0,
+            'points_earned': 0,
+            'points_total': 0,
+            'credits_earned': 0,
+            'credits_total': 0,
+            'band': band,
+            'color': band["color"],
+            'has_results': False,
         })
 
     subject = resolve_subject(request)
-
-    attempts = (
-        Result.objects
-        .filter(student=subject, activity__activity_type='QUIZ', max_score__gt=0)
-        .order_by('activity_id', '-date_attempt', '-pk')
-        .values_list('activity_id', 'score', 'max_score')
+    visible_sequences = list(
+        Sequence.objects.filter(
+            classes__students=subject,
+            status='VALIDEE',
+        ).distinct()
     )
+    summary = summarize_sequences(subject, visible_sequences)
 
-    grades_by_quiz = {}
-    for activity_id, score, max_score in attempts:
-        grades_by_quiz.setdefault(activity_id, 20 * score / max_score)
-
-    quizzes_done = len(grades_by_quiz)
-    average_score = None
-    if quizzes_done:
-        average_score = round(sum(grades_by_quiz.values()) / quizzes_done, 1)
-
-    visible_sequences = Sequence.objects.filter(
-        classes__students=subject,
-        status='VALIDEE',
-    ).distinct()
+    quizzes_done = (
+        Result.objects
+        .filter(
+            student=subject,
+            activity__activity_type='QUIZ',
+            max_score__gt=0,
+        )
+        .values_list('activity_id', flat=True)
+        .distinct()
+        .count()
+    )
     badges = Badge.objects.filter(student=subject)
 
     return Response({
         'quizzes_done': quizzes_done,
-        'average_score': average_score,
-        'completed_sequences': badges.filter(sequence__in=visible_sequences).count(),
-        'total_sequences': visible_sequences.count(),
+        'completed_sequences': badges.filter(
+            sequence__in=visible_sequences
+        ).count(),
+        'total_sequences': len(visible_sequences),
         'badges': list(
             badges.order_by('-date_obtained').values(
                 'id', 'sequence__name', 'date_obtained'
             )
         ),
+        'percent': summary['percent'],
+        'points_earned': summary['points_earned'],
+        'points_total': summary['points_total'],
+        'credits_earned': summary['credits_earned'],
+        'credits_total': summary['credits_total'],
+        'band': summary['band'],
+        'color': summary['color'],
+        'has_results': summary['has_results'],
     })
 
 

@@ -15,9 +15,10 @@ from apps.classroom.utils import (
     get_student_progress,
     get_suggestable_activities,
     get_suggestable_sessions,
-    score_color,
 )
 from apps.learning.models import Result, StudentSequencePlan, StudentSessionPlan
+from apps.learning.scoring import sequence_progress, summarize_sequences
+from apps.pedagogy.models import Sequence
 
 from ..forms import SuggestionForm
 from ..models import Classe, Suggestion
@@ -55,25 +56,39 @@ def student_profile(request, student_id):
     # 1. Historique complet des résultats
     results = Result.objects.filter(student=student).order_by('-id')
 
-    # 2. Répartition par matière
-    subjects_stats = {}
+    # 2. Progression par matière
+    matieres = {}
     for res in results:
-        if not res.activity: continue
+        if not res.activity:
+            continue
         try:
-            # On remonte la chaîne pour trouver la matière
-            matiere_name = res.activity.sessions.first().sequence.chapter.matiere.name
-            if matiere_name not in subjects_stats:
-                subjects_stats[matiere_name] = {'obtained': 0, 'total': 0}
-            subjects_stats[matiere_name]['obtained'] += res.score
-            subjects_stats[matiere_name]['total'] += res.activity.questions.count()
+            matiere = (
+                res.activity.sessions.first().sequence.chapter.matiere
+            )
         except Exception:
-            pass # Ignore si la chaîne de relation est incomplète
-            
+            continue
+        matieres[matiere.pk] = matiere
+
     subjects_breakdown = []
-    for name, stats in subjects_stats.items():
-        if stats['total'] > 0:
-            avg = (stats['obtained'] / stats['total']) * 20
-            subjects_breakdown.append({'name': name, 'average': round(avg, 1)})
+    for matiere in sorted(matieres.values(), key=lambda item: item.name):
+        sequences = Sequence.objects.filter(
+            chapter__matiere=matiere,
+            classes__students=student,
+            status="VALIDEE",
+        ).distinct()
+        summary = summarize_sequences(student, sequences)
+        if not summary["has_results"]:
+            continue
+        subjects_breakdown.append({
+            'name': matiere.name,
+            'percent': summary['percent'],
+            'points_earned': summary['points_earned'],
+            'points_total': summary['points_total'],
+            'credits_earned': summary['credits_earned'],
+            'credits_total': matiere.credits_total,
+            'color': summary['color'],
+            'band': summary['band']['label'],
+        })
 
     # 3. Les suggestions
     suggestions = Suggestion.objects.filter(student=student).order_by('-id')
@@ -189,28 +204,23 @@ def student_results(request, student_id):
 
     stats = get_student_progress(student)
 
-    totals = {}
+    sequences = {}
     for result in results:
         sessions = list(result.activity.sessions.all())
         if not sessions:
             continue
         sequence = sessions[0].sequence
-        entry = totals.setdefault(
-            sequence.id, {'sequence': sequence, 'obtained': 0, 'possible': 0}
-        )
-        entry['obtained'] += result.score
-        entry['possible'] += result.max_score
+        sequences[sequence.id] = sequence
 
     chart = []
-    for entry in sorted(totals.values(), key=lambda item: item['sequence'].name):
-        percent = (
-            round(entry['obtained'] * 100 / entry['possible'])
-            if entry['possible'] else 0
-        )
+    for sequence in sorted(sequences.values(), key=lambda item: item.name):
+        progress = sequence_progress(student, sequence)
+        if not progress["has_results"]:
+            continue
         chart.append({
-            'label': entry['sequence'].name,
-            'percent': percent,
-            'color': score_color(round(percent / 5, 1)),
+            'label': sequence.name,
+            'percent': progress['percent'],
+            'color': progress['band']['color'],
         })
 
     results_list_url = (

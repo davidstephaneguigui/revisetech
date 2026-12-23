@@ -30,6 +30,12 @@ from apps.learning.preview import (
     set_catalogue,
     set_preview,
 )
+from apps.learning.scoring import (
+    activity_points,
+    progress_band,
+    scorable_activities,
+    sequence_progress,
+)
 from apps.learning.serializers import QuizSerializer
 from apps.pedagogy.models import Activity, Question, SessionActivity
 from apps.testing import RevisetechTestCase
@@ -754,7 +760,9 @@ class StudentHomeTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["quizzes_done"], 0)
-        self.assertIsNone(data["average_score"])
+        self.assertFalse(data["has_results"])
+        self.assertEqual(data["percent"], 0)
+        self.assertEqual(data["band"]["label"], "À découvrir")
         self.assertEqual(data["completed_sequences"], 0)
         self.assertEqual(data["total_sequences"], 1)
         self.assertEqual(data["badges"], [])
@@ -772,10 +780,11 @@ class StudentHomeTests(RevisetechTestCase):
 
         self.assertEqual(refused.status_code, 400)
         self.assertEqual(progression["quizzes_done"], 0)
-        self.assertIsNone(progression["average_score"])
+        self.assertFalse(progression["has_results"])
+        self.assertEqual(progression["percent"], 0)
 
-    def test_progression_api_uses_the_latest_attempt_per_quiz(self):
-        """Count repeated attempts once and use the latest score."""
+    def test_progression_api_uses_the_best_attempt_per_quiz(self):
+        """Count repeated attempts once and keep the best score."""
         _, _, quiz = self.make_published_quiz()
         self.client.force_login(self.student)
         Result.objects.create(student=self.student, activity=quiz, score=1, max_score=1)
@@ -786,7 +795,9 @@ class StudentHomeTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["quizzes_done"], 1)
-        self.assertEqual(data["average_score"], 0.0)
+        self.assertEqual(data["percent"], 100)
+        self.assertEqual(data["credits_earned"], 1)
+        self.assertEqual(data["band"]["label"], "Crédit acquis")
         self.assertEqual(data["total_sequences"], 1)
 
 
@@ -911,7 +922,9 @@ class CatalogueViewTests(RevisetechTestCase):
         response = self.client.get(reverse("api_student_score"))
         data = response.json()
         self.assertEqual(data["quizzes_done"], 0)
-        self.assertIsNone(data["average_score"])
+        self.assertFalse(data["has_results"])
+        self.assertEqual(data["percent"], 0)
+        self.assertEqual(data["band"]["label"], "À découvrir")
         self.assertEqual(data["completed_sequences"], 0)
         self.assertEqual(data["total_sequences"], 1)
         self.assertEqual(data["badges"], [])
@@ -1934,3 +1947,123 @@ class SequenceVersionBannerTests(RevisetechTestCase):
 
         self.assertFalse(sequences[0]["is_test"])
         self.assertFalse(programme[0]["is_test"])
+
+
+class ScoringTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence = self.make_sequence(
+            status="VALIDEE",
+            points=100,
+            credits=1,
+            challenge_level3_points=5,
+        )
+        self.session = self.make_session(self.sequence, order=1)
+
+    def attach(self, **fields):
+        activity = Activity.objects.create(**fields)
+        activity.sessions.add(self.session)
+        return activity
+
+    def test_activity_points_by_type_and_challenge_difficulty(self):
+        quiz = self.attach(title="Quiz", activity_type="QUIZ")
+        exercise = self.attach(title="Exercice", activity_type="EXERCISE")
+        course = self.attach(title="Cours", activity_type="COURSE")
+        challenge1 = self.attach(
+            title="Défi 1", activity_type="QUIZ",
+            is_challenge=True, difficulty=1,
+        )
+        challenge2 = self.attach(
+            title="Défi 2", activity_type="QUIZ",
+            is_challenge=True, difficulty=2,
+        )
+        challenge3 = self.attach(
+            title="Défi 3", activity_type="QUIZ",
+            is_challenge=True, difficulty=3,
+        )
+
+        self.assertEqual(activity_points(quiz, self.sequence), 1)
+        self.assertEqual(activity_points(exercise, self.sequence), 1)
+        self.assertEqual(activity_points(course, self.sequence), 0)
+        self.assertEqual(activity_points(challenge1, self.sequence), 1)
+        self.assertEqual(activity_points(challenge2, self.sequence), 2)
+        self.assertEqual(activity_points(challenge3, self.sequence), 5)
+
+    def test_scorable_activities_keep_quizzes_exercises_and_challenges(self):
+        quiz = self.attach(title="Quiz", activity_type="QUIZ")
+        exercise = self.attach(title="Exercice", activity_type="EXERCISE")
+        challenge = self.attach(
+            title="Défi", activity_type="QUIZ",
+            is_challenge=True, difficulty=2,
+        )
+        course = self.attach(title="Cours", activity_type="COURSE")
+        tp = self.attach(title="TP", activity_type="TP")
+
+        activities = set(scorable_activities(self.sequence))
+
+        self.assertIn(quiz, activities)
+        self.assertIn(exercise, activities)
+        self.assertIn(challenge, activities)
+        self.assertNotIn(course, activities)
+        self.assertNotIn(tp, activities)
+
+    def test_progress_uses_best_attempts_and_weights(self):
+        quiz = self.attach(title="Quiz", activity_type="QUIZ")
+        challenge = self.attach(
+            title="Défi 2", activity_type="QUIZ",
+            is_challenge=True, difficulty=2,
+        )
+        Result.objects.create(
+            student=self.student, activity=quiz, score=0, max_score=2
+        )
+        Result.objects.create(
+            student=self.student, activity=quiz, score=1, max_score=2
+        )
+        Result.objects.create(
+            student=self.student, activity=challenge, score=1, max_score=2
+        )
+        Result.objects.create(
+            student=self.student, activity=challenge, score=2, max_score=2
+        )
+
+        progress = sequence_progress(self.student, self.sequence)
+
+        self.assertEqual(progress["ratio"], 0.8333)
+        self.assertEqual(progress["percent"], 83)
+        self.assertEqual(progress["points_earned"], 83)
+        self.assertEqual(progress["points_total"], 100)
+        self.assertTrue(progress["credit_acquired"])
+        self.assertEqual(progress["credits_earned"], 1)
+        self.assertEqual(progress["band"]["label"], "Maîtrisé")
+        self.assertEqual(progress["band"]["color"], "#198754")
+
+    def test_progress_below_the_threshold_does_not_grant_a_credit(self):
+        quiz = self.attach(title="Quiz", activity_type="QUIZ")
+        Result.objects.create(
+            student=self.student, activity=quiz, score=1, max_score=2
+        )
+
+        progress = sequence_progress(self.student, self.sequence)
+
+        self.assertEqual(progress["percent"], 50)
+        self.assertEqual(progress["points_earned"], 50)
+        self.assertFalse(progress["credit_acquired"])
+        self.assertEqual(progress["credits_earned"], 0)
+        self.assertEqual(progress["band"]["label"], "Solide")
+        self.assertEqual(progress["band"]["color"], "#ffc107")
+
+    def test_a_sequence_without_scorable_activity_scores_zero(self):
+        progress = sequence_progress(self.student, self.sequence)
+
+        self.assertEqual(progress["percent"], 0)
+        self.assertEqual(progress["points_earned"], 0)
+        self.assertEqual(progress["credits_earned"], 0)
+        self.assertFalse(progress["credit_acquired"])
+        self.assertEqual(progress["band"]["label"], "À découvrir")
+
+    def test_progress_band_thresholds(self):
+        self.assertEqual(progress_band(0)["label"], "À découvrir")
+        self.assertEqual(progress_band(0.25)["label"], "En route")
+        self.assertEqual(progress_band(0.5)["label"], "Solide")
+        self.assertEqual(progress_band(0.7)["label"], "Maîtrisé")
+        self.assertEqual(progress_band(1)["label"], "Crédit acquis")

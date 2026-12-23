@@ -17,11 +17,21 @@ from apps.pedagogy.models import (
 class SequenceIntentionForm(forms.ModelForm):
     class Meta:
         model = Sequence
-        fields = ['tags', 'objectives', 'modalities']
+        fields = [
+            'tags',
+            'objectives',
+            'modalities',
+            'credits',
+            'points',
+            'challenge_level3_points',
+        ]
         widgets = {
             'tags': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: binaire, logique, SIN, Arduino'}),
             'objectives': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Objectifs pédagogiques de la séquence...'}),
             'modalities': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Place dans la progression, prérequis...'}),
+            'credits': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
+            'points': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
+            'challenge_level3_points': forms.Select(attrs={'class': 'form-select'}),
         }
         labels = {
             'tags': 'Mots-clés (Tags)',

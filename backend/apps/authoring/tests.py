@@ -38,6 +38,9 @@ INTENTION = {
     "tags": "binaire, logique",
     "objectives": "Convertir un nombre du décimal vers le binaire.",
     "modalities": "Deux séances en début d'année.",
+    "credits": "1",
+    "points": "100",
+    "challenge_level3_points": "3",
     # Formulaires des séances prévisionnelles : aucun ici
     "planned_sessions-TOTAL_FORMS": "0",
     "planned_sessions-INITIAL_FORMS": "0",
@@ -2754,6 +2757,9 @@ class SequenceAutosaveTests(RevisetechTestCase):
                 "tags": "binaire, logique",
                 "objectives": "Compter en binaire.",
                 "modalities": "Deux séances en début d'année.",
+                "credits": "2",
+                "points": "50",
+                "challenge_level3_points": "5",
             },
         )
 
@@ -2766,6 +2772,9 @@ class SequenceAutosaveTests(RevisetechTestCase):
             self.sequence.modalities,
             "Deux séances en début d'année.",
         )
+        self.assertEqual(self.sequence.credits, 2)
+        self.assertEqual(self.sequence.points, 50)
+        self.assertEqual(self.sequence.challenge_level3_points, 5)
 
     def test_autosave_accepts_partial_empty_values(self):
         response = self.client.post(
@@ -2848,6 +2857,9 @@ class SequenceAutosaveTests(RevisetechTestCase):
                 "tags": "binaire",
                 "objectives": "Compter en binaire.",
                 "modalities": "Deux séances.",
+                "credits": "1",
+                "points": "100",
+                "challenge_level3_points": "3",
                 "submit_sequence": "1",
             },
         )

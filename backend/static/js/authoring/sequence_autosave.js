@@ -1,7 +1,14 @@
 document.addEventListener('DOMContentLoaded', function () {
     const form = document.querySelector('form[data-autosave-url]');
     const url = form?.dataset.autosaveUrl;
-    const fields = ['tags', 'objectives', 'modalities']
+    const fields = [
+        'tags',
+        'objectives',
+        'modalities',
+        'credits',
+        'points',
+        'challenge_level3_points',
+    ]
         .map((name) => document.getElementById(`id_${name}`))
         .filter(Boolean);
     const status = document.getElementById('sequence-autosave-status');

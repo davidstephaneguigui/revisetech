@@ -21,7 +21,7 @@ from apps.classroom.models import (
     Suggestion,
     SuggestionRead,
 )
-from apps.classroom.utils import compute_sequence_stats, get_student_global_score
+from apps.classroom.utils import compute_sequence_stats, get_student_global_progress
 from apps.core.models import Notification
 from apps.learning.models import Badge, Result, StudentSequencePlan, StudentSessionPlan
 from apps.pedagogy.models import Activity, Choice, Question, SessionActivity
@@ -1064,7 +1064,7 @@ class StudentFollowUpTests(RevisetechTestCase):
             item["sequence"]: item["score"]
             for item in response.context["student_data"][0]["sequence_scores"]
         }
-        self.assertEqual(scores[sequence], 10.0)
+        self.assertEqual(scores[sequence], 50.0)
 
     def test_the_profile_lists_the_sequence_the_student_postponed(self):
         StudentSequencePlan.objects.create(
@@ -1224,23 +1224,30 @@ class StatisticsTests(RevisetechTestCase):
     def result(self, student, score):
         return Result.objects.create(student=student, activity=self.quiz, score=score, max_score=2)
 
-    def test_student_without_result_has_no_score(self):
-        self.assertEqual(get_student_global_score(self.student), (None, "secondary"))
+    def test_student_without_result_has_no_progress(self):
+        progress = get_student_global_progress(self.student)
+        self.assertFalse(progress["has_results"])
+        self.assertEqual(progress["percent"], 0)
 
-    def test_global_score_is_on_twenty(self):
+    def test_global_progress_uses_points_and_credits(self):
         self.result(self.student, 1)
-        score, _ = get_student_global_score(self.student)
-        self.assertEqual(score, 10.0)
+        progress = get_student_global_progress(self.student)
+        self.assertTrue(progress["has_results"])
+        self.assertEqual(progress["percent"], 50)
+        self.assertEqual(progress["points_earned"], 50)
+        self.assertEqual(progress["points_total"], 100)
+        self.assertEqual(progress["credits_earned"], 0)
+        self.assertEqual(progress["credits_total"], 1)
 
     def test_sequence_stats_give_mean_min_max_and_count(self):
         self.result(self.student, 2)
         self.result(self.outsider, 1)
-        self.assertEqual(compute_sequence_stats(self.sequence), (15.0, 10.0, 20.0, 2))
+        self.assertEqual(compute_sequence_stats(self.sequence), (75.0, 50.0, 100.0, 2))
 
     def test_sequence_stats_can_be_limited_to_a_class(self):
         self.result(self.student, 2)
         self.result(self.outsider, 0)
-        self.assertEqual(compute_sequence_stats(self.sequence, self.classe), (20.0, 20.0, 20.0, 1))
+        self.assertEqual(compute_sequence_stats(self.sequence, self.classe), (100.0, 100.0, 100.0, 1))
 
     def test_sequence_without_result_has_empty_stats(self):
         self.assertEqual(compute_sequence_stats(self.sequence), (None, None, None, 0))
@@ -1250,8 +1257,8 @@ class StatisticsTests(RevisetechTestCase):
         self.result(self.student, 1)  # 1 sur 2 le jour de la tentative
         extra = Question.objects.create(activity=self.quiz, text="Ajoutée après", order=3)
         Choice.objects.create(question=extra, text="oui", is_correct=True)
-        score, _ = get_student_global_score(self.student)
-        self.assertEqual(score, 10.0)
+        progress = get_student_global_progress(self.student)
+        self.assertEqual(progress["percent"], 50)
 
     def test_sequence_stats_do_not_change_when_a_question_is_added_later(self):
         self.result(self.student, 1)
@@ -1259,7 +1266,7 @@ class StatisticsTests(RevisetechTestCase):
         Choice.objects.create(question=extra, text="oui", is_correct=True)
         self.assertEqual(
             compute_sequence_stats(self.sequence),
-            (10.0, 10.0, 10.0, 1),
+            (50.0, 50.0, 50.0, 1),
         )
 
 
@@ -1362,7 +1369,7 @@ class TeacherResultsTests(RevisetechTestCase):
         self.result(self.student, 1)
         self.login(self.teacher)
         response = self.client.get(reverse("teacher:results"))
-        self.assertEqual(response.context["general_average"], 10.0)
+        self.assertEqual(response.context["general_average"], 50.0)
         self.assertEqual(response.context["students_with_result"], 1)
         self.assertEqual(response.context["students_count"], 2)
 
@@ -1374,7 +1381,7 @@ class TeacherResultsTests(RevisetechTestCase):
         self.result(third, 2)
         self.login(self.teacher)
         response = self.client.get(reverse("teacher:results"))
-        self.assertEqual(response.context["general_average"], 6.7)
+        self.assertEqual(response.context["general_average"], 33.3)
         self.assertEqual(response.context["median"], 0.0)
 
     def test_the_page_hides_another_teachers_class(self):
@@ -1388,7 +1395,7 @@ class TeacherResultsTests(RevisetechTestCase):
         self.login(self.teacher)
         response = self.client.get(reverse("teacher:results"))
         self.assertEqual(response.context["students_count"], 1)
-        self.assertEqual(response.context["general_average"], 10.0)
+        self.assertEqual(response.context["general_average"], 50.0)
 
     def test_class_results_page_offers_the_other_classes(self):
         other = Classe.objects.create(
@@ -1417,7 +1424,7 @@ class TeacherResultsTests(RevisetechTestCase):
         self.result(self.student, 1)
         self.login(self.teacher)
         response = self.client.get(reverse("class_results", args=[self.classe.id]))
-        self.assertEqual(response.context["stats"]["average"], 10.0)
+        self.assertEqual(response.context["stats"]["average"], 50.0)
         self.assertEqual(response.context["stats"]["active_students"], 1)
         self.assertContains(response, "Élèves actifs")
         self.assertContains(response, "Temps par activité")
@@ -1485,7 +1492,7 @@ class TeacherResultsTests(RevisetechTestCase):
         response = self.client.get(reverse("teacher:student_results_index"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse("student_results", args=[self.student.id]))
-        self.assertEqual(response.context["student_data"][0]["score"], 10.0)
+        self.assertEqual(response.context["student_data"][0]["score"], 50.0)
 
     def test_the_student_list_shows_sequences_average_and_badges(self):
         self.result(self.student, 1)
@@ -1497,7 +1504,7 @@ class TeacherResultsTests(RevisetechTestCase):
             (progress["sequences_done"], progress["sequences_total"], progress["badges"]),
             (1, 1, 1),
         )
-        self.assertEqual(progress["average"], 10.0)
+        self.assertEqual(progress["percent"], 50)
         self.assertContains(response, "Badges obtenus")
 
     def test_the_student_page_shows_the_cards_and_the_sequence_chart(self):

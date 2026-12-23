@@ -3,6 +3,7 @@ from django.urls import reverse
 
 from apps.classroom.models import ActivitySelection, Classe, SessionCompletion, Suggestion
 from apps.learning.models import Badge, Result, StudentSequencePlan
+from apps.learning.scoring import progress_band, sequence_progress, summarize_sequences
 from apps.pedagogy.models import Activity, Sequence, Session, SessionActivity
 
 CLASS_TAB_SECTIONS = {
@@ -50,56 +51,31 @@ def class_color(classe):
     return CLASS_COLORS[classe.id % len(CLASS_COLORS)]
 
 
-def score_color(score_20):
-    """Couleur d'un score sur 20, partagée par l'élève et sa classe."""
-    if score_20 >= 15:
-        return "#198754" # Vert
-    if score_20 >= 10:
-        return "#ffc107" # Jaune
-    if score_20 >= 5:
-        return "#fd7e14" # Orange
-    return "#dc3545" # Rouge
+def progress_color(percent):
+    """Couleur d'une progression en pourcentage (0 à 100)."""
+    return progress_band((percent or 0) / 100)["color"]
 
 
-def get_student_global_score(student):
-    """
-    Calcule le score global d'un élève (Option B : total des points / total possible).
-    Retourne un tuple (score_sur_20, couleur_hex).
-    """
-    results = Result.objects.filter(student=student)
-    
-    total_obtained = 0
-    total_possible = 0
-    
-    for r in results:
-        if r.activity:
-            total_obtained += r.score
-            # On compte le maximum enregistré avec la tentative
-            total_possible += r.max_score
-            
-    if total_possible == 0:
-        return None, "secondary" # Gris (pas de note)
-        
-    percentage = (total_obtained / total_possible) * 100
-    score_20 = (percentage * 20) / 100
-    
-    return round(score_20, 1), score_color(score_20)
+def _validated_student_sequences(student):
+    return Sequence.objects.filter(
+        classes__students=student,
+        status="VALIDEE",
+    ).distinct()
+
+
+def get_student_global_progress(student):
+    """Retourne les points, crédits et la progression visible de l'élève."""
+    return summarize_sequences(student, _validated_student_sequences(student))
 
 
 def get_student_progress(student):
-    """Return the headline figures of a student: sequences, average and badges."""
-    results = (
-        Result.objects
-        .filter(student=student)
-        .select_related('activity')
-        .prefetch_related('activity__sessions__sequence')
+    """Return the headline figures of a student: sequences, progress and badges."""
+    visible_sequences = list(_validated_student_sequences(student))
+    summary = summarize_sequences(student, visible_sequences)
+    result_sequence_ids = set(
+        Result.objects.filter(student=student)
+        .values_list("activity__sessions__sequence_id", flat=True)
     )
-    sequences = {}
-    for result in results:
-        for session in result.activity.sessions.all():
-            sequences[session.sequence_id] = session.sequence
-
-    average, color = get_student_global_score(student)
     badges = list(
         Badge.objects
         .filter(student=student)
@@ -107,56 +83,50 @@ def get_student_progress(student):
         .order_by('-date_obtained')
     )
     return {
-        'sequences_done': len(sequences),
-        'sequences_total': (
-            Sequence.objects
-            .filter(classes__students=student, status='VALIDEE')
-            .distinct()
-            .count()
+        'sequences_done': sum(
+            1
+            for sequence in visible_sequences
+            if sequence.pk in result_sequence_ids
         ),
-        'average': average,
-        'color': color,
+        'sequences_total': len(visible_sequences),
+        'percent': summary['percent'],
+        'points_earned': summary['points_earned'],
+        'points_total': summary['points_total'],
+        'credits_earned': summary['credits_earned'],
+        'credits_total': summary['credits_total'],
+        'color': summary['color'],
+        'band': summary['band'],
+        'has_results': summary['has_results'],
         'badges': len(badges),
         'last_badge': badges[0].sequence.name if badges else None,
     }
 
 
 def compute_sequence_stats(sequence, classe=None):
-    """
-    Calcule les stats (moyenne, min, max, nb_élèves) pour une séquence donnée.
-    Si une classe est fournie, filtre sur cette classe.
-    """
-    # 1. On récupère toutes les activités de la séquence
-    activities = []
-    for session in sequence.sessions.all():
-        for activity in session.activities.all():
-            activities.append(activity)
-
-    # 2. On récupère les résultats pour ces activités
-    results = Result.objects.filter(activity__in=activities)
+    """Calcule la progression moyenne, min, max et l'effectif d'une séquence."""
+    results = Result.objects.filter(activity__sessions__sequence=sequence)
     if classe:
         results = results.filter(student__student_classes=classe).distinct()
 
-    # 3. On regroupe par élève pour calculer leur score global sur la séquence
-    student_scores = {}
-    for res in results:
-        if res.student_id not in student_scores:
-            student_scores[res.student_id] = {'obtained': 0, 'total': 0}
-        student_scores[res.student_id]['obtained'] += res.score
-        student_scores[res.student_id]['total'] += res.max_score
+    students = {}
+    for result in results.select_related("student"):
+        students[result.student_id] = result.student
 
-    # 4. On calcule les notes sur 20
-    scores_sur_20 = []
-    for s_id, data in student_scores.items():
-        if data['total'] > 0:
-            score = (data['obtained'] / data['total']) * 20
-            scores_sur_20.append(score)
+    percents = []
+    for student in students.values():
+        progress = sequence_progress(student, sequence)
+        if progress["has_results"]:
+            percents.append(progress["percent"])
 
-    if not scores_sur_20:
+    if not percents:
         return None, None, None, 0
 
-    # 5. On retourne moyenne, min, max, effectif
-    return (sum(scores_sur_20) / len(scores_sur_20)), min(scores_sur_20), max(scores_sur_20), len(scores_sur_20)
+    return (
+        round(sum(percents) / len(percents), 1),
+        min(percents),
+        max(percents),
+        len(percents),
+    )
 
 
 def get_assignable_sequences(teacher):
@@ -333,40 +303,19 @@ def suggestions_visible_to(student):
 
 
 def get_class_sequence_scores(classe, sequences):
-    """Score sur 20 par élève et par séquence pour une classe.
-
-    Retourne un dictionnaire {student_id: {sequence_id: score}}, sans entrée
-    pour les élèves qui n'ont aucun résultat.
-    """
-    sequence_ids = [sequence.id for sequence in sequences]
-    rows = (
-        Result.objects.filter(
-            student__student_classes=classe,
-            activity__sessions__sequence_id__in=sequence_ids,
-        )
-        .values(
-            "student_id",
-            "activity__sessions__sequence_id",
-            "id",
-            "score",
-            "max_score",
-        )
-        .distinct()
-    )
-
-    totals = {}
-    for row in rows:
-        key = (row["student_id"], row["activity__sessions__sequence_id"])
-        obtained, total = totals.get(key, (0, 0))
-        totals[key] = (obtained + row["score"], total + row["max_score"])
-
+    """Progression en pourcentage par élève et par séquence pour une classe."""
+    sequences = list(sequences)
     scores = {}
-    for (student_id, sequence_id), (obtained, total) in totals.items():
-        if total <= 0:
-            continue
-        scores.setdefault(student_id, {})[sequence_id] = round(
-            (obtained / total) * 20, 1
-        )
+    for student in classe.students.all():
+        for sequence in sequences:
+            has_result = Result.objects.filter(
+                student=student,
+                activity__sessions__sequence=sequence,
+            ).exists()
+            if not has_result:
+                continue
+            progress = sequence_progress(student, sequence)
+            scores.setdefault(student.id, {})[sequence.id] = progress["percent"]
     return scores
 
 
@@ -387,6 +336,7 @@ def get_class_suggestable_sessions(classe):
         .distinct()
     )
 
+
 def get_class_suggestable_activities(classe):
     """Return the validated activities a teacher may suggest to a class."""
     return (
@@ -405,6 +355,7 @@ def get_class_suggestable_activities(classe):
         .distinct()
         .order_by("title", "pk")
     )
+
 
 def suggest_to_students(
     classe,

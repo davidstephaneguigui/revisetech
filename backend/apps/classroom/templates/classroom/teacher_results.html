@@ -19,7 +19,7 @@
             &middot; {{ students_count }} élève{{ students_count|pluralize }}
             {% if median is not None %}
                 &middot; médiane
-                <span class="badge rounded-pill" style="background-color: {{ median_color }};">{{ median }}/20</span>
+                <span class="badge rounded-pill" style="background-color: {{ median_color }};">{{ median }} %</span>
             {% endif %}
         </p>
 

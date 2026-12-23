@@ -113,7 +113,7 @@
                         <button class="accordion-button fw-bold" type="button"
                                 data-bs-toggle="collapse" data-bs-target="#profilMoyennes"
                                 aria-expanded="true" aria-controls="profilMoyennes">
-                            Moyennes par matière
+                            Progression par matière
                         </button>
                     </h2>
                     <div id="profilMoyennes" class="accordion-collapse collapse show"
@@ -123,10 +123,21 @@
                                 <div class="mb-3">
                                     <div class="d-flex justify-content-between mb-1">
                                         <span class="fw-bold">{{ subject.name }}</span>
-                                        <span class="badge bg-secondary">{{ subject.average }}/20</span>
+                                        <span class="badge rounded-pill" style="background-color: {{ subject.color }};">
+                                            {{ subject.percent }} %
+                                        </span>
                                     </div>
                                     <div class="progress" style="height: 8px;">
-                                        <div class="progress-bar {% if subject.average >= 15 %}bg-success{% elif subject.average >= 10 %}bg-warning{% else %}bg-danger{% endif %}" role="progressbar" style="width: {{ subject.average|floatformat:0 }}0%;"></div>
+                                        <div
+                                            class="progress-bar"
+                                            role="progressbar"
+                                            style="width: {{ subject.percent }}%; background-color: {{ subject.color }};"
+                                        ></div>
+                                    </div>
+                                    <div class="text-muted small mt-1">
+                                        {{ subject.points_earned }} / {{ subject.points_total }} points ·
+                                        {{ subject.credits_earned }} / {{ subject.credits_total }} crédits ·
+                                        {{ subject.band }}
                                     </div>
                                 </div>
                             {% empty %}

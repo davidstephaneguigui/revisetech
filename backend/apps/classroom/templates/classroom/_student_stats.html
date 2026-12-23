@@ -15,10 +15,13 @@
         <div class="card h-100 border-0 shadow-sm rounded-4">
             <div class="card-body d-flex align-items-center gap-2 py-2 px-3">
                 <span aria-hidden="true">{% icon "target" %}</span>
-                <span class="text-muted small">Moyenne des activités</span>
-                {% if stats.average is not None %}
+                <span class="text-muted small">Progression</span>
+                {% if stats.has_results %}
                     <span class="ms-auto fw-bold" style="color: {{ stats.color }};">
-                        {{ stats.average }}<span class="text-muted small">/20</span>
+                        {{ stats.percent }}<span class="text-muted small"> %</span>
+                        <span class="text-muted small ms-1">
+                            {{ stats.credits_earned }}/{{ stats.credits_total }} crédits
+                        </span>
                     </span>
                 {% else %}
                     <span class="ms-auto fw-bold text-secondary">—</span>

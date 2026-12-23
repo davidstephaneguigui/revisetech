@@ -73,7 +73,7 @@
                             </button>
                             <div class="collapse mt-2" id="suggestStudentList">
                                 <p class="text-muted small mb-2">
-                                    Les élèves sous 10/20 sont cochés par défaut.
+                                    Les élèves sous 50 % de progression sont cochés par défaut.
                                 </p>
                                 {% for data in student_data %}
                                     <div class="form-check">
@@ -82,7 +82,7 @@
                                                id="suggest-student-{{ data.student.id }}"
                                                {% if data.student.id in selected_student_ids %}checked{% endif %}>
                                         <label class="form-check-label" for="suggest-student-{{ data.student.id }}">
-                                            {{ data.student.username }}{% if data.score is not None %} — {{ data.score }}/20{% endif %}
+                                            {{ data.student.username }}{% if data.score is not None %} — {{ data.score }} %{% endif %}
                                         </label>
                                     </div>
                                 {% empty %}

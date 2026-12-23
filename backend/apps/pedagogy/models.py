@@ -40,6 +40,11 @@ class ArchiveReason(models.TextChoices):
 class Matiere(models.Model):
     name = models.CharField(max_length=100, verbose_name="Nom de la matière")
     color_hex = models.CharField(max_length=7, default="#333333", verbose_name="Couleur (hex)")
+    credits_total = models.PositiveSmallIntegerField(
+        default=10,
+        verbose_name="Crédits de la matière",
+        help_text="Nombre total de crédits visés pour cette matière (10 par défaut).",
+    )
     creator = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -82,7 +87,22 @@ class Sequence(models.Model):
         blank=True,
         verbose_name="Rang au programme",
         help_text="Ordre par défaut de la séquence dans le programme, défini par le régulateur.",
-    )   
+    )
+    credits = models.PositiveSmallIntegerField(
+        default=1,
+        verbose_name="Crédits de la séquence",
+    )
+    points = models.PositiveSmallIntegerField(
+        default=100,
+        verbose_name="Points de la séquence",
+        help_text="Barème de points de la séquence, par exemple 50 ou 100.",
+    )
+    challenge_level3_points = models.PositiveSmallIntegerField(
+        default=3,
+        choices=[(3, "3 points"), (4, "4 points"), (5, "5 points")],
+        verbose_name="Points d'un défi 3 étoiles",
+        help_text="Points rapportés par un défi de niveau 3 dans cette séquence.",
+    )
     # Other fields concerning the Sequence
     status = models.CharField(
         max_length=20,

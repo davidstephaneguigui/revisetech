@@ -27,9 +27,9 @@ from ..utils import (
     get_class_sequence_scores,
     get_class_suggestable_activities,
     get_class_suggestable_sessions,
-    get_student_global_score,
+    get_student_global_progress,
     get_student_progress,
-    score_color,
+    progress_color,
     suggest_to_students,
 )
 
@@ -48,9 +48,9 @@ def teacher_results(request):
 
     scores = []
     for student in students:
-        score, _ = get_student_global_score(student)
-        if score is not None:
-            scores.append(score)
+        progress = get_student_global_progress(student)
+        if progress['has_results']:
+            scores.append(progress['percent'])
 
     done = (
         Result.objects
@@ -80,12 +80,12 @@ def teacher_results(request):
         # No duration is recorded yet; the arena will feed this later.
         'average_duration': None,
         'general_average': average,
-        'general_color': score_color(average) if average is not None else None,
+        'general_color': progress_color(average) if average is not None else None,
         'median': middle,
-        'median_color': score_color(middle) if middle is not None else None,
+        'median_color': progress_color(middle) if middle is not None else None,
         'stats': {
             'average': average,
-            'color': score_color(average) if average is not None else None,
+            'color': progress_color(average) if average is not None else None,
             'active_students': len(scores),
             'students_count': len(students),
             'activities_done': done,
@@ -133,7 +133,7 @@ def student_results_index(request):
         student_data.append({
             'student': student,
             'classes': student.teacher_classes,
-            'score': progress['average'],
+            'score': progress['percent'] if progress['has_results'] else None,
             'color': progress['color'],
             'progress': progress,
         })
@@ -422,18 +422,19 @@ def class_results(request, class_id):
     # On prépare les données pour le template
     student_data = []
     for student in students:
-        score, color = get_student_global_score(student)
+        progress = get_student_global_progress(student)
         per_sequence = sequence_scores.get(student.id, {})
         student_data.append({
             'student': student,
-            'score': score,
-            'color': color,
+            'score': progress['percent'] if progress['has_results'] else None,
+            'color': progress['color'],
+            'progress': progress,
             'sequence_scores': [
                 {
                     'sequence': sequence,
                     'score': per_sequence.get(sequence.id),
                     'color': (
-                        score_color(per_sequence[sequence.id])
+                        progress_color(per_sequence[sequence.id])
                         if sequence.id in per_sequence else None
                     ),
                 }
@@ -448,7 +449,9 @@ def class_results(request, class_id):
 
     form.fields["activity"].queryset = get_class_suggestable_activities(classe)    
 
-    class_scores = [data['score'] for data in student_data if data['score'] is not None]
+    class_scores = [
+        data['score'] for data in student_data if data['score'] is not None
+    ]
     class_average = round(sum(class_scores) / len(class_scores), 1) if class_scores else None
     class_done = (
         Result.objects
@@ -459,7 +462,7 @@ def class_results(request, class_id):
     )
     stats = {
         'average': class_average,
-        'color': score_color(class_average) if class_average is not None else None,
+        'color': progress_color(class_average) if class_average is not None else None,
         'active_students': len(class_scores),
         'students_count': len(student_data),
         'activities_done': class_done,
@@ -469,12 +472,12 @@ def class_results(request, class_id):
         'average_duration': None,
     }
 
-    # Curation par défaut : les élèves sous la moyenne sont cochés.
+    # Curation par défaut : les élèves sous 50 % de progression sont cochés.
     audience = "selected"
     selected_student_ids = {
         data['student'].id
         for data in student_data
-        if data['score'] is not None and data['score'] < 10
+        if data['score'] is not None and data['score'] < 50
     }
 
     if request.method == "POST":

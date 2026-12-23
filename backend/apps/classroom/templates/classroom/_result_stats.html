@@ -1,12 +1,11 @@
-<div class="row row-cols-2 row-cols-lg-4 g-3">
     <div class="col">
         <div class="card h-100 border-0 shadow-sm rounded-4 px-3 py-2">
             <div class="d-flex align-items-center justify-content-center gap-2">
                 <span class="fs-4" aria-hidden="true">{% icon "target" %}</span>
-                <span class="small fw-bold text-dark">Moyenne</span>
+                <span class="small fw-bold text-dark">Progression moyenne</span>
                 {% if stats.average is not None %}
                     <span class="fs-5 fw-bold" style="color: {{ stats.color }};">
-                        {{ stats.average }}<span class="fs-6 text-muted">/20</span>
+                        {{ stats.average }}<span class="fs-6 text-muted"> %</span>
                     </span>
                 {% else %}
                     <span class="fs-5 fw-bold text-secondary">—</span>

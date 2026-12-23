@@ -16,28 +16,28 @@
             {% if global_count > 0 %}
                 <div class="row text-center g-3">
                     
-                    <!-- Moyenne -->
+                    <!-- Progression moyenne -->
                     <div class="col-6 col-md-3">
-                        <h2 class="fs-3 fs-md-2 fw-bold mb-0">{{ global_avg|floatformat:1 }}</h2>
-                        <span class="opacity-75" style="font-size: 0.75rem;">Moyenne / 20</span>
+                        <h2 class="fs-3 fs-md-2 fw-bold mb-0">{{ global_avg|floatformat:1 }} %</h2>
+                        <span class="opacity-75" style="font-size: 0.75rem;">Progression moyenne</span>
                     </div>
-                    
+
                     <!-- Max -->
                     <div class="col-6 col-md-3">
-                        <h2 class="fs-3 fs-md-2 fw-bold mb-0">{{ global_max|floatformat:1 }}</h2>
-                        <span class="opacity-75" style="font-size: 0.75rem;">Note max</span>
+                        <h2 class="fs-3 fs-md-2 fw-bold mb-0">{{ global_max|floatformat:1 }} %</h2>
+                        <span class="opacity-75" style="font-size: 0.75rem;">Progression max</span>
                     </div>
-                    
+
                     <!-- Min -->
                     <div class="col-6 col-md-3">
-                        <h2 class="fs-3 fs-md-2 fw-bold mb-0">{{ global_min|floatformat:1 }}</h2>
-                        <span class="opacity-75" style="font-size: 0.75rem;">Note min</span>
+                        <h2 class="fs-3 fs-md-2 fw-bold mb-0">{{ global_min|floatformat:1 }} %</h2>
+                        <span class="opacity-75" style="font-size: 0.75rem;">Progression min</span>
                     </div>
-                    
+
                     <!-- Élèves -->
                     <div class="col-6 col-md-3">
                         <h2 class="fs-3 fs-md-2 fw-bold mb-0">{{ global_count }}</h2>
-                        <span class="opacity-75" style="font-size: 0.75rem;">Élèves évalués</span>
+                        <span class="opacity-75" style="font-size: 0.75rem;">Élèves avec résultats</span>
                     </div>
                     
                 </div>
@@ -60,19 +60,19 @@
                     <div class="card-body">
                         {% if stat.count > 0 %}
                             <div class="d-flex justify-content-between border-bottom pb-2 mb-2">
-                                <span class="text-muted">Moyenne</span>
-                                <span class="fw-bold text-primary">{{ stat.avg|floatformat:1 }}/20</span>
+                                <span class="text-muted">Progression moyenne</span>
+                                <span class="fw-bold text-primary">{{ stat.avg|floatformat:1 }} %</span>
                             </div>
                             <div class="d-flex justify-content-between border-bottom pb-2 mb-2">
-                                <span class="text-muted">Note max</span>
-                                <span class="fw-bold text-success">{{ stat.max|floatformat:1 }}/20</span>
+                                <span class="text-muted">Progression max</span>
+                                <span class="fw-bold text-success">{{ stat.max|floatformat:1 }} %</span>
                             </div>
                             <div class="d-flex justify-content-between border-bottom pb-2 mb-2">
-                                <span class="text-muted">Note min</span>
-                                <span class="fw-bold text-danger">{{ stat.min|floatformat:1 }}/20</span>
+                                <span class="text-muted">Progression min</span>
+                                <span class="fw-bold text-danger">{{ stat.min|floatformat:1 }} %</span>
                             </div>
                             <div class="d-flex justify-content-between">
-                                <span class="text-muted">Élèves évalués</span>
+                                <span class="text-muted">Élèves avec résultats</span>
                                 <span class="fw-bold">{{ stat.count }} / {{ stat.classe.students.count }}</span>
                             </div>
                         {% else %}

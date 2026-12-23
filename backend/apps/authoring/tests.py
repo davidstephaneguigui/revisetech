@@ -319,6 +319,51 @@ class ActivityAndQuizTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(exercise.questions.exists())
 
+    def test_designer_adds_a_fill_blank_question(self):
+        exercise = Activity.objects.create(
+            title="Texte à compléter",
+            activity_type="EXERCISE",
+        )
+        exercise.sessions.add(self.session)
+
+        response = self.client.post(
+            reverse("manage_quiz_questions", args=[exercise.id]),
+            {
+                "text": "Le ___ dort sur le ___.",
+                "order": 1,
+                "question_type": "FILL_BLANK",
+                "fill_answers": "chat | canapé",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question = exercise.questions.get()
+        self.assertEqual(question.question_type, "FILL_BLANK")
+        self.assertEqual(
+            question.payload,
+            {"answers": ["chat", "canapé"]},
+        )
+
+    def test_fill_blank_needs_one_answer_per_hole(self):
+        exercise = Activity.objects.create(
+            title="Trous incohérents",
+            activity_type="EXERCISE",
+        )
+        exercise.sessions.add(self.session)
+
+        response = self.client.post(
+            reverse("manage_quiz_questions", args=[exercise.id]),
+            {
+                "text": "Le ___ dort sur le ___.",
+                "order": 1,
+                "question_type": "FILL_BLANK",
+                "fill_answers": "chat",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(exercise.questions.exists())
+
     def test_designer_adds_a_question_to_a_quiz(self):
         quiz = Activity.objects.create(
             title="Quiz de fin de séquence",
@@ -944,6 +989,9 @@ class PromptLibraryTests(RevisetechTestCase):
         self.assertIn("ORDER_WORDS", prompt_text("activity"))
         self.assertIn("WHITEBOARD", prompt_text("activity"))
         self.assertIn("mots dans l’ordre", prompt_text("session_detail"))
+
+    def test_the_activity_prompt_documents_fill_blank(self):
+        self.assertIn("FILL_BLANK", prompt_text("activity"))
 
 
 class ChallengeActivityTests(RevisetechTestCase):
@@ -2844,6 +2892,31 @@ class ActivityGuideTests(RevisetechTestCase):
         question = activity.questions.get()
         self.assertEqual(question.question_type, "ORDER_WORDS")
         self.assertEqual(question.payload, {"words": ["le", "chat", "dort"]})
+
+    def test_the_activity_guide_imports_fill_blank_questions(self):
+        plan = {
+            "schema_version": 1,
+            "title": "Phrase à trous",
+            "type": "QUIZ",
+            "is_challenge": False,
+            "questions": [
+                {
+                    "text": "Le ___ dort.",
+                    "question_type": "FILL_BLANK",
+                    "answers": ["chat"],
+                }
+            ],
+        }
+        response = self.client.post(
+            reverse("activity_construction_guide", args=[self.session.pk]),
+            {"activity_json": json.dumps(plan)},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        activity = Activity.objects.get(title="Phrase à trous")
+        question = activity.questions.get()
+        self.assertEqual(question.question_type, "FILL_BLANK")
+        self.assertEqual(question.payload, {"answers": ["chat"]})
 
     def test_the_activity_guide_imports_a_whiteboard_activity(self):
         plan = {

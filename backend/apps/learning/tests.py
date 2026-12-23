@@ -209,6 +209,65 @@ class OrderWordsQuizTests(QuizApiMixin, RevisetechTestCase):
         self.assertEqual(response.json()["max_score"], 1)
 
 
+class FillBlankQuizTests(QuizApiMixin, RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence, self.session, _ = self.make_published_quiz()
+        self.quiz = Activity.objects.create(
+            title="Texte à trous",
+            activity_type="QUIZ",
+        )
+        self.quiz.sessions.add(self.session)
+        SessionActivity.objects.filter(
+            session=self.session,
+            activity=self.quiz,
+        ).update(is_validated=True)
+        ActivitySelection.objects.get_or_create(
+            classe=self.classe,
+            activity=self.quiz,
+            defaults={"is_used": True},
+        )
+        self.question = Question.objects.create(
+            activity=self.quiz,
+            text="Le ___ dort sur le ___.",
+            order=1,
+            question_type="FILL_BLANK",
+            payload={"answers": ["chat", "canapé"]},
+        )
+        self.login(self.student)
+
+    def test_the_api_exposes_the_blank_count_without_the_answers(self):
+        response = self.client.get(
+            reverse("api_get_quiz", args=[self.quiz.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        question = response.json()["questions"][0]
+        self.assertEqual(question["blank_count"], 2)
+        self.assertNotIn("answers", question)
+        self.assertNotIn("payload", question)
+
+    def test_the_correct_blanks_give_one_point(self):
+        response = self.submit(
+            self.quiz,
+            {str(self.question.id): [" CHAT ", "Canapé"]},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["score"], 1)
+        self.assertEqual(response.json()["max_score"], 1)
+
+    def test_a_wrong_blank_gives_zero(self):
+        response = self.submit(
+            self.quiz,
+            {str(self.question.id): ["chien", "canapé"]},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["score"], 0)
+        self.assertEqual(response.json()["max_score"], 1)
+
+
 class WrittenQuestionTests(RevisetechTestCase):
     def test_a_written_question_never_exposes_its_answer(self):
         _, _, quiz = self.make_published_quiz(questions=0)

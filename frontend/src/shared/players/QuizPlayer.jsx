@@ -62,6 +62,15 @@ export default function QuizPlayer({
     });
   };
 
+  const handleBlankChange = (questionId, index, value) => {
+    setAnswers((prev) => {
+      const current = Array.isArray(prev[questionId]) ? prev[questionId] : [];
+      const next = [...current];
+      next[index] = value;
+      return { ...prev, [questionId]: next };
+    });
+  };
+
   const hasAnswered = (question) => {
     const answer = answers[question.id];
     if (question.question_type === 'WRITTEN') {
@@ -69,6 +78,15 @@ export default function QuizPlayer({
     }
     if (question.question_type === 'ORDER_WORDS') {
       return Array.isArray(answer) && answer.length === question.items.length;
+    }
+    if (question.question_type === 'FILL_BLANK') {
+      return (
+        Array.isArray(answer)
+        && answer.length === question.blank_count
+        && answer.every(
+          (value) => typeof value === 'string' && value.trim().length > 0,
+        )
+      );
     }
     return Boolean(answer);
   };
@@ -178,13 +196,19 @@ export default function QuizPlayer({
     ? answers[currentQuestion.id]
     : [];
 
+  const blankAnswer = Array.isArray(answers[currentQuestion.id])
+    ? answers[currentQuestion.id]
+    : [];  
+
   return (
     <div className="card shadow-sm border-0 p-4" style={{ borderRadius: '12px' }}>
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h5 className="fw-bold text-muted mb-0">Question {currentQuestionIndex + 1} / {questions.length}</h5>
       </div>
 
-      <h4 className="fw-bold mb-4">{currentQuestion.text}</h4>
+      {currentQuestion.question_type !== 'FILL_BLANK' && (
+        <h4 className="fw-bold mb-4">{currentQuestion.text}</h4>
+      )}
 
       {currentQuestion.question_type === 'ORDER_WORDS' ? (
         <div className="mb-4">
@@ -222,6 +246,34 @@ export default function QuizPlayer({
               </button>
             ))}
           </div>
+        </div>
+      ) : currentQuestion.question_type === 'FILL_BLANK' ? (
+        <div className="mb-4 fs-5 fw-bold lh-lg">
+          {currentQuestion.text.split('___').map((part, index, parts) => (
+            <span
+              key={index}
+              className="d-inline-flex align-items-center gap-2 me-2"
+            >
+              <span>{part}</span>
+              {index < parts.length - 1 && (
+                <input
+                  type="text"
+                  className="form-control d-inline-block"
+                  style={{ width: '10rem' }}
+                  value={blankAnswer[index] || ''}
+                  onChange={(event) =>
+                    handleBlankChange(
+                      currentQuestion.id,
+                      index,
+                      event.target.value,
+                    )
+                  }
+                  disabled={isSubmitting}
+                  aria-label={`Trou ${index + 1}`}
+                />
+              )}
+            </span>
+          ))}
         </div>
       ) : currentQuestion.question_type === 'WRITTEN' ? (
         <textarea

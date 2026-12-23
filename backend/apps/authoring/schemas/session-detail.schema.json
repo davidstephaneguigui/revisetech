@@ -64,7 +64,7 @@
       "properties": {
         "text": {"$ref": "#/$defs/text"},
         "question_type": {
-          "enum": ["CHOICE", "ORDER_WORDS"],
+          "enum": ["CHOICE", "ORDER_WORDS", "FILL_BLANK"],
           "description": "Type de question ; CHOICE par défaut."
         },
         "choices": {
@@ -80,6 +80,12 @@
           "minItems": 2,
           "items": {"$ref": "#/$defs/text"},
           "description": "Mots dans le bon ordre pour une question ORDER_WORDS."
+        },
+        "answers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/text"},
+          "description": "Réponses attendues pour une question FILL_BLANK, dans l'ordre des ___."
         }
       },
       "allOf": [
@@ -90,11 +96,32 @@
           },
           "then": {
             "required": ["words"],
-            "properties": {"choices": false}
+            "properties": {"choices": false, "answers": false}
+          }
+        },
+        {
+          "if": {
+            "required": ["question_type"],
+            "properties": {"question_type": {"const": "FILL_BLANK"}}
           },
-          "else": {
+          "then": {
+            "required": ["answers"],
+            "properties": {"choices": false, "words": false}
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {"not": {"required": ["question_type"]}},
+              {
+                "required": ["question_type"],
+                "properties": {"question_type": {"const": "CHOICE"}}
+              }
+            ]
+          },
+          "then": {
             "required": ["choices"],
-            "properties": {"words": false}
+            "properties": {"words": false, "answers": false}
           }
         }
       ]

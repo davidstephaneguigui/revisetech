@@ -398,6 +398,7 @@ class QuestionType(models.TextChoices):
     CHOICE = "CHOICE", "Choix multiple"
     WRITTEN = "WRITTEN", "Réponse écrite"
     ORDER_WORDS = "ORDER_WORDS", "Mots dans l'ordre"
+    FILL_BLANK = "FILL_BLANK", "Texte à trous"
 
 
 class Question(models.Model):

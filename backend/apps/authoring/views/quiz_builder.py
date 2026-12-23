@@ -185,6 +185,12 @@ def manage_quiz_questions(request, activity_id):
                 for part in form.cleaned_data.get('order_words', '').split(',')
                 if part.strip()
             ]
+            fill_answers = [
+                part.strip()
+                for part in form.cleaned_data.get('fill_answers', '').split('|')
+                if part.strip()
+            ]
+            blank_count = question.text.count('___')
 
             if question.question_type == 'CHOICE' and not correct_choice:
                 form.add_error(None, "Cochez la bonne réponse.")
@@ -193,9 +199,18 @@ def manage_quiz_questions(request, activity_id):
                     'order_words',
                     "Saisissez au moins deux mots séparés par des virgules.",
                 )
+            elif question.question_type == 'FILL_BLANK' and (
+                blank_count == 0 or blank_count != len(fill_answers)
+            ):
+                form.add_error(
+                    'fill_answers',
+                    "Indiquez autant de réponses que de trous ___ dans le texte.",
+                )
             else:
                 if question.question_type == 'ORDER_WORDS':
                     question.payload = {"words": order_words}
+                elif question.question_type == 'FILL_BLANK':
+                    question.payload = {"answers": fill_answers}
                 question.save()
 
                 if question.question_type == 'CHOICE':

@@ -316,6 +316,22 @@ class QuestionForm(forms.ModelForm):
             }
         ),
     )
+    fill_answers = forms.CharField(
+        required=False,
+        label="Réponses des trous",
+        help_text=(
+            "Pour une question « Texte à trous » : écrivez ___ dans le texte "
+            "à chaque trou, puis séparez les réponses par des barres "
+            "verticales |, dans l'ordre."
+        ),
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "chat | dort",
+            }
+        ),
+    )
+
     
     def clean_question_type(self):
         return self.cleaned_data.get('question_type') or QuestionType.CHOICE

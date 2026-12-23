@@ -1138,7 +1138,11 @@ def api_submit_quiz(request, activity_id):
         if question.question_type == "ORDER_WORDS":
             if isinstance(answer, list):
                 graded.append((question, answer))
-            continue        
+            continue
+        if question.question_type == "FILL_BLANK":
+            if isinstance(answer, list):
+                graded.append((question, answer))
+            continue     
         try:
             graded.append((question, question.choices.get(id=answer)))
         except (Choice.DoesNotExist, ValueError):
@@ -1174,6 +1178,17 @@ def api_submit_quiz(request, activity_id):
         if question.question_type == "ORDER_WORDS":
             expected = question.payload.get("words", [])
             if answer == expected:
+                points += 1
+        elif question.question_type == "FILL_BLANK":
+            expected = [
+                str(item).strip().casefold()
+                for item in question.payload.get("answers", [])
+            ]
+            submitted = [
+                str(item).strip().casefold()
+                for item in answer
+            ]
+            if expected and submitted == expected:
                 points += 1
         elif question.question_type == "WRITTEN":
             try:

@@ -14,10 +14,11 @@ class ChoiceSerializer(serializers.ModelSerializer):
 class QuestionSerializer(serializers.ModelSerializer):
     choices = ChoiceSerializer(many=True, read_only=True)
     items = serializers.SerializerMethodField()
+    blank_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Question
-        fields = ['id', 'text', 'order', 'question_type', 'choices', 'items']
+        fields = ['id', 'text', 'order', 'question_type', 'choices', 'items', 'blank_count']
 
     def get_items(self, obj):
         if obj.question_type != "ORDER_WORDS":
@@ -30,6 +31,11 @@ class QuestionSerializer(serializers.ModelSerializer):
         if shuffled == words:
             shuffled = words[1:] + words[:1]
         return shuffled
+
+    def get_blank_count(self, obj):
+        if obj.question_type != "FILL_BLANK":
+            return 0
+        return len(obj.payload.get("answers", []))
 
 
 class QuizSerializer(serializers.ModelSerializer):

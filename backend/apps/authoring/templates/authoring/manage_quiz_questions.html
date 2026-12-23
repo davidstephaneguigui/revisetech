@@ -75,6 +75,7 @@
                                 {{ form.non_field_errors }}
                                 {{ form.expected_answer.errors }}
                                 {{ form.order_words.errors }}
+                                {{ form.fill_answers.errors }}                               
                             </div>
                         {% endif %}
 
@@ -121,6 +122,16 @@
                                 {% endfor %}
                             </div>
                         </div>
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <label for="{{ form.fill_answers.id_for_label }}" class="form-label fw-bold">{{ form.fill_answers.label }}</label>
+                                {{ form.fill_answers }}
+                                <div class="form-text">{{ form.fill_answers.help_text }}</div>
+                                {% for error in form.fill_answers.errors %}
+                                    <div class="text-danger small mt-1">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>                       
 
                         <hr class="my-4">
                         <h6 class="fw-bold mb-3">Choix de réponses (questions à choix uniquement)</h6>

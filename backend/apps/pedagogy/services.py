@@ -99,7 +99,14 @@ def create_activity_questions(activity, questions):
                 payload={"words": list(question_data["words"])},
             )
             continue
-
+        if question_type == "FILL_BLANK":
+            activity.questions.create(
+                text=question_data["text"],
+                order=question_order,
+                question_type="FILL_BLANK",
+                payload={"answers": list(question_data["answers"])},
+            )
+            continue
         question = activity.questions.create(
             text=question_data["text"],
             order=question_order,

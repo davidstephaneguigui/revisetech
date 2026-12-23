@@ -426,7 +426,7 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
 
     def test_the_model_fraction_scores_the_exercise(self):
         with patch(
-            "apps.learning.views.views.score_written_answer",
+            "apps.learning.views.quiz.score_written_answer",
             return_value=(0.75, "Bien"),
         ):
             response = self.submit(
@@ -438,7 +438,7 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
 
     def test_the_model_feedback_is_returned_with_the_score(self):
         with patch(
-            "apps.learning.views.views.score_written_answer",
+            "apps.learning.views.quiz.score_written_answer",
             return_value=(0.75, "Bien, à préciser."),
         ):
             response = self.submit(
@@ -452,7 +452,7 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
 
     def test_an_empty_feedback_is_left_out(self):
         with patch(
-            "apps.learning.views.views.score_written_answer",
+            "apps.learning.views.quiz.score_written_answer",
             return_value=(1.0, "   "),
         ):
             response = self.submit(
@@ -463,7 +463,7 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
 
     def test_without_a_corrector_the_exercise_is_not_recorded(self):
         with patch(
-            "apps.learning.views.views.score_written_answer",
+            "apps.learning.views.quiz.score_written_answer",
             side_effect=WrittenAnswerError("indisponible"),
         ):
             response = self.submit(
@@ -483,7 +483,7 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
         self.assertFalse(Result.objects.filter(activity=self.exercise).exists())
 
     def test_a_blank_written_answer_is_refused_without_calling_the_model(self):
-        with patch("apps.learning.views.views.score_written_answer") as scorer:
+        with patch("apps.learning.views.quiz.score_written_answer") as scorer:
             response = self.submit(self.exercise, {str(self.question.id): "   "})
 
         self.assertEqual(response.status_code, 400)
@@ -491,7 +491,7 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
         self.assertFalse(Result.objects.filter(activity=self.exercise).exists())
 
     def test_an_oversized_written_answer_is_refused_without_calling_the_model(self):
-        with patch("apps.learning.views.views.score_written_answer") as scorer:
+        with patch("apps.learning.views.quiz.score_written_answer") as scorer:
             response = self.submit(
                 self.exercise,
                 {str(self.question.id): "x" * (MAX_WRITTEN_ANSWER_LENGTH + 1)},
@@ -504,7 +504,7 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
 
     def test_an_answer_at_the_size_limit_is_accepted(self):
         with patch(
-            "apps.learning.views.views.score_written_answer",
+            "apps.learning.views.quiz.score_written_answer",
             return_value=(1.0, "Bien"),
         ) as scorer:
             response = self.submit(
@@ -517,7 +517,7 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
 
     def test_a_second_written_submission_inside_the_cooldown_is_refused(self):
         with patch(
-            "apps.learning.views.views.score_written_answer",
+            "apps.learning.views.quiz.score_written_answer",
             return_value=(1.0, "Bien"),
         ):
             first = self.submit(
@@ -534,7 +534,7 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
 
     def test_a_written_submission_after_the_cooldown_is_accepted(self):
         with patch(
-            "apps.learning.views.views.score_written_answer",
+            "apps.learning.views.quiz.score_written_answer",
             return_value=(1.0, "Bien"),
         ):
             self.submit(self.exercise, {str(self.question.id): "la sortie vaut 1"})
@@ -660,7 +660,7 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
         self.login(self.student)
 
         with patch(
-            "apps.learning.views.views.Result.objects.create",
+            "apps.learning.views.quiz.Result.objects.create",
             side_effect=RuntimeError("panne"),
         ):
             with self.assertRaises(RuntimeError):

@@ -517,6 +517,7 @@ class ValidatedSequenceReadOnlyTests(RevisetechTestCase):
             self.quiz.questions.filter(pk=self.question.pk).exists()
         )   
 
+
 class ProposalTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
@@ -1772,6 +1773,7 @@ class ClonedActivitiesAccordionTests(RevisetechTestCase):
         self.assertNotIn("clones_count", response.context)
         self.assertNotContains(response, "Activités clonées et modifiées")
 
+
 def _office_zip(members):
         """Build a minimal Office archive for document reader tests."""
         buffer = BytesIO()
@@ -2737,3 +2739,122 @@ class ActivityGuideTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+
+
+class SequenceAutosaveTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence = self.make_sequence(status="EN_COURS")
+        self.login(self.designer)
+
+    def test_autosave_saves_all_characteristics(self):
+        response = self.client.post(
+            reverse("save_sequence_characteristics", args=[self.sequence.pk]),
+            {
+                "tags": "binaire, logique",
+                "objectives": "Compter en binaire.",
+                "modalities": "Deux séances en début d'année.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"saved": True})
+        self.sequence.refresh_from_db()
+        self.assertEqual(self.sequence.tags, "binaire, logique")
+        self.assertEqual(self.sequence.objectives, "Compter en binaire.")
+        self.assertEqual(
+            self.sequence.modalities,
+            "Deux séances en début d'année.",
+        )
+
+    def test_autosave_accepts_partial_empty_values(self):
+        response = self.client.post(
+            reverse("save_sequence_characteristics", args=[self.sequence.pk]),
+            {"tags": "binaire", "objectives": "", "modalities": ""},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.sequence.refresh_from_db()
+        self.assertEqual(self.sequence.tags, "binaire")
+        self.assertFalse(self.sequence.objectives)
+        self.assertFalse(self.sequence.modalities)
+
+    def test_autosave_reports_a_too_long_tag(self):
+        response = self.client.post(
+            reverse("save_sequence_characteristics", args=[self.sequence.pk]),
+            {"tags": "a" * 256, "objectives": "", "modalities": ""},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("errors", response.json())
+        self.sequence.refresh_from_db()
+        self.assertEqual(self.sequence.tags, "")
+
+    def test_another_designers_sequence_is_not_reachable(self):
+        self.login(self.other_designer)
+        response = self.client.post(
+            reverse("save_sequence_characteristics", args=[self.sequence.pk]),
+            {"tags": "x", "objectives": "", "modalities": ""},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_a_validated_sequence_is_not_reachable(self):
+        sequence = self.make_sequence(status="VALIDEE")
+        response = self.client.post(
+            reverse("save_sequence_characteristics", args=[sequence.pk]),
+            {"tags": "x", "objectives": "", "modalities": ""},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_teachers_cannot_open_the_autosave(self):
+        self.login(self.teacher)
+        response = self.client.post(
+            reverse("save_sequence_characteristics", args=[self.sequence.pk]),
+            {"tags": "x", "objectives": "", "modalities": ""},
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_autosave_only_accepts_post(self):
+        response = self.client.get(
+            reverse("save_sequence_characteristics", args=[self.sequence.pk])
+        )
+
+        self.assertEqual(response.status_code, 405)
+
+    def test_the_sequence_page_exposes_the_autosave_url(self):
+        response = self.client.get(
+            reverse("manage_sequence", args=[self.sequence.pk])
+        )
+
+        self.assertContains(
+            response,
+            reverse("save_sequence_characteristics", args=[self.sequence.pk]),
+        )
+        self.assertContains(response, "sequence_autosave.js")
+
+    def test_submitting_the_sequence_saves_the_characteristics(self):
+        session = self.make_session(self.sequence, order=1)
+        activity = Activity.objects.create(
+            title="Cours",
+            activity_type="COURSE",
+        )
+        activity.sessions.add(session)
+        response = self.client.post(
+            reverse("manage_sequence", args=[self.sequence.pk]),
+            {
+                "tags": "binaire",
+                "objectives": "Compter en binaire.",
+                "modalities": "Deux séances.",
+                "submit_sequence": "1",
+            },
+        )
+
+        self.sequence.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.sequence.status, "SOUMISE")
+        self.assertEqual(self.sequence.tags, "binaire")
+        self.assertEqual(self.sequence.objectives, "Compter en binaire.")
+        self.assertEqual(self.sequence.modalities, "Deux séances.")

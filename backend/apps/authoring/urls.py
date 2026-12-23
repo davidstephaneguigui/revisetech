@@ -27,6 +27,11 @@ urlpatterns = [
     ),
     path('schemas-et-prompts/', views.construction_guide, name="construction_guide"),    
     path('sequence/<int:sequence_id>/', views.manage_sequence, name='manage_sequence'),
+    path(
+        "sequence/<int:sequence_id>/caracteristiques/",
+        views.save_sequence_characteristics,
+        name="save_sequence_characteristics",
+    ),    
     path("sequence/<int:sequence_id>/schemas-et-prompts/",
          session_construction_guide,
          name="session_construction_guide",

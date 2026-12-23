@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.forms import inlineformset_factory
-from django.http import FileResponse
+from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -415,6 +415,7 @@ def manage_sequence(request, sequence_id):
                             None, "Cette séquence n’est plus en brouillon."
                         )
                     else:
+                        intention_form.save()
                         try:
                             workflow.apply(sequence, "submit_content", request.user)
                         except ValueError as error:
@@ -497,6 +498,26 @@ def manage_sequence(request, sequence_id):
     }
     
     return render(request, 'authoring/manage_sequence.html', context)
+
+
+@require_POST
+@login_required
+@is_designer
+def save_sequence_characteristics(request, sequence_id):
+    """Autosave the draft sequence characteristics before explicit save."""
+    sequence = get_object_or_404(
+        Sequence,
+        pk=sequence_id,
+        creator=request.user,
+        status="EN_COURS",
+    )
+    form = SequenceIntentionForm(request.POST, instance=sequence)
+    for field in form.fields.values():
+        field.required = False
+    if not form.is_valid():
+        return JsonResponse({"errors": form.errors}, status=400)
+    form.save()
+    return JsonResponse({"saved": True})
 
 
 @require_POST

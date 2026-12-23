@@ -23,7 +23,13 @@ from apps.classroom.models import (
 )
 from apps.classroom.utils import compute_sequence_stats, get_student_global_progress
 from apps.core.models import Notification
-from apps.learning.models import Badge, Result, StudentSequencePlan, StudentSessionPlan
+from apps.learning.models import (
+    Badge,
+    Result,
+    StudentSequencePlan,
+    StudentSessionPlan,
+    WhiteboardSubmission,
+)
 from apps.pedagogy.models import Activity, Choice, Question, SessionActivity
 from apps.testing import RevisetechTestCase, make_user
 
@@ -1215,7 +1221,66 @@ class StudentFollowUpTests(RevisetechTestCase):
         self.assertContains(response, self.quiz.title)
         self.assertContains(response, "1 / 2")
 
- 
+    def test_the_teacher_can_open_a_submitted_whiteboard(self):
+        whiteboard = Activity.objects.create(
+            title="Tableau de test",
+            activity_type="WHITEBOARD",
+        )
+        WhiteboardSubmission.objects.create(
+            student=self.student,
+            activity=whiteboard,
+            snapshot={
+                "document": {
+                    "store": {
+                        "shape:1": {"typeName": "shape", "type": "geo"}
+                    }
+                }
+            },
+        )
+        Result.objects.create(
+            student=self.student,
+            activity=whiteboard,
+            score=1,
+            max_score=1,
+        )
+        self.login(self.teacher)
+        url = reverse(
+            "teacher_whiteboard",
+            args=[self.student.id, whiteboard.id],
+        )
+
+        results_page = self.client.get(
+            reverse("student_results", args=[self.student.id])
+        )
+        response = self.client.get(url)
+
+        self.assertContains(results_page, url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="react-whiteboard-viewer-root"')
+        self.assertContains(response, "whiteboard-snapshot-data")
+
+    def test_another_teacher_cannot_open_the_whiteboard(self):
+        whiteboard = Activity.objects.create(
+            title="Tableau de test",
+            activity_type="WHITEBOARD",
+        )
+        WhiteboardSubmission.objects.create(
+            student=self.student,
+            activity=whiteboard,
+            snapshot={},
+        )
+        self.login(self.other_teacher)
+
+        response = self.client.get(
+            reverse(
+                "teacher_whiteboard",
+                args=[self.student.id, whiteboard.id],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+
 class StatisticsTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()

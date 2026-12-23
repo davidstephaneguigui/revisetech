@@ -19,6 +19,44 @@ class Result(models.Model):
         return f"{self.student.username} - {self.activity.title} : {self.score}/{self.max_score}"
 
 
+class WhiteboardSubmission(models.Model):
+    """Store one student's submitted whiteboard snapshot."""
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="whiteboard_submissions",
+        verbose_name="Élève",
+    )
+    activity = models.ForeignKey(
+        Activity,
+        on_delete=models.CASCADE,
+        related_name="whiteboard_submissions",
+        verbose_name="Activité",
+    )
+    snapshot = models.JSONField(
+        default=dict,
+        verbose_name="État du tableau",
+    )
+    submitted_at = models.DateTimeField(
+        auto_now=True,
+        verbose_name="Soumis le",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "activity"],
+                name="unique_whiteboard_submission",
+            )
+        ]
+        verbose_name = "Tableau blanc rendu"
+        verbose_name_plural = "Tableaux blancs rendus"
+
+    def __str__(self):
+        return f"{self.student.username} — {self.activity.title}"
+
+
 class Badge(models.Model):
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="badges", verbose_name="Élève")
     sequence = models.ForeignKey(Sequence, on_delete=models.CASCADE, related_name="badges", verbose_name="Séquence")

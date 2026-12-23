@@ -22,7 +22,13 @@ from apps.classroom.models import (
     Suggestion,
     SuggestionRead,
 )
-from apps.learning.models import Badge, Result, StudentSequencePlan, StudentSessionPlan
+from apps.learning.models import (
+    Badge,
+    Result,
+    StudentSequencePlan,
+    StudentSessionPlan,
+    WhiteboardSubmission,
+)
 from apps.learning.preview import (
     clear_preview,
     is_catalogue,
@@ -1259,6 +1265,105 @@ class ChallengeApiTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+
+class WhiteboardTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence, self.session, self.quiz = self.make_published_quiz()
+        self.whiteboard = Activity.objects.create(
+            title="Tableau de test",
+            activity_type="WHITEBOARD",
+        )
+        self.whiteboard.sessions.add(self.session)
+        SessionActivity.objects.filter(
+            session=self.session,
+            activity=self.whiteboard,
+        ).update(is_validated=True)
+        ActivitySelection.objects.get_or_create(
+            classe=self.classe,
+            activity=self.whiteboard,
+            defaults={"is_used": True},
+        )
+        self.login(self.student)
+
+    def snapshot(self):
+        return {
+            "document": {
+                "store": {
+                    "shape:1": {"typeName": "shape", "type": "geo"}
+                }
+            }
+        }
+
+    def test_get_returns_an_empty_whiteboard_before_submission(self):
+        response = self.client.get(
+            reverse("api_get_whiteboard", args=[self.whiteboard.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["snapshot"])
+        self.assertFalse(response.json()["submitted"])
+
+    def test_submit_saves_the_snapshot_and_creates_a_result(self):
+        snapshot = self.snapshot()
+        response = self.client.post(
+            reverse("api_submit_whiteboard", args=[self.whiteboard.id]),
+            data=json.dumps({"snapshot": snapshot}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "success")
+        submission = WhiteboardSubmission.objects.get(
+            student=self.student,
+            activity=self.whiteboard,
+        )
+        self.assertEqual(submission.snapshot, snapshot)
+        result = Result.objects.get(
+            student=self.student,
+            activity=self.whiteboard,
+        )
+        self.assertEqual((result.score, result.max_score), (1, 1))
+
+        loaded = self.client.get(
+            reverse("api_get_whiteboard", args=[self.whiteboard.id])
+        )
+        self.assertTrue(loaded.json()["submitted"])
+        self.assertEqual(loaded.json()["snapshot"], snapshot)
+        self.assertEqual(
+            sequence_progress(self.student, self.sequence)["points_earned"],
+            50,
+        )
+
+    def test_submit_refuses_an_empty_whiteboard(self):
+        response = self.client.post(
+            reverse("api_submit_whiteboard", args=[self.whiteboard.id]),
+            data=json.dumps({"snapshot": {"document": {"store": {}}}}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(WhiteboardSubmission.objects.exists())
+        self.assertFalse(
+            Result.objects.filter(
+                student=self.student,
+                activity=self.whiteboard,
+            ).exists()
+        )
+
+    def test_a_non_whiteboard_activity_is_not_served(self):
+        read = self.client.get(
+            reverse("api_get_whiteboard", args=[self.quiz.id])
+        )
+        submit = self.client.post(
+            reverse("api_submit_whiteboard", args=[self.quiz.id]),
+            data=json.dumps({"snapshot": self.snapshot()}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(read.status_code, 404)
+        self.assertEqual(submit.status_code, 404)
 
 
 class StudentProgramTests(RevisetechTestCase):

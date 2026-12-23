@@ -47,6 +47,11 @@ urlpatterns = [
     path('teacher/students/add/', views.student_enrollment, name='student_enrollment'),
     path('teacher/students/<int:student_id>/', views.student_profile, name='student_profile'),
     path('teacher/students/<int:student_id>/results/', views.student_results, name='student_results'),
+    path(
+        'teacher/students/<int:student_id>/whiteboards/<int:activity_id>/',
+        views.teacher_whiteboard,
+        name='teacher_whiteboard',
+    ),   
     path('teacher/students/<int:student_id>/activation/', views.generate_student_activation, name='generate_student_activation'),
     path('teacher/student/<int:student_id>/', RedirectView.as_view(pattern_name='student_profile', permanent=True), name='student_profile_legacy'),
     path('teacher/student/<int:student_id>/results/', RedirectView.as_view(pattern_name='student_results', permanent=True), name='student_results_legacy'),

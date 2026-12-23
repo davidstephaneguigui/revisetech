@@ -79,7 +79,16 @@
                                 <div class="card py-2 px-3 shadow-sm border-0 h-100" style="border-radius: 12px; background-color: white;">
                                     <div class="d-flex justify-content-between align-items-center gap-2">
                                         <div class="text-truncate small">
-                                            <span class="fw-semibold text-dark">{{ result.activity.title }}</span>
+                                            {% if result.activity.activity_type == 'WHITEBOARD' %}
+                                                <a
+                                                    href="{% url 'teacher_whiteboard' student.id result.activity.id %}"
+                                                    class="fw-semibold text-decoration-none"
+                                                >
+                                                    {{ result.activity.title }}
+                                                </a>
+                                            {% else %}
+                                                <span class="fw-semibold text-dark">{{ result.activity.title }}</span>
+                                            {% endif %}
                                             <span class="text-muted">
                                                 — {{ result.activity.get_activity_type_display }}
                                                 — le {{ result.date_attempt|date:"d/m/Y à H:i" }}

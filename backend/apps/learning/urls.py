@@ -88,4 +88,14 @@ urlpatterns = [
     path('score/', views.student_home, name='student_score'),
     path('api/quiz/<int:activity_id>/submit/', views.api_submit_quiz, name='api_submit_quiz'),
     path('api/quiz/<int:activity_id>/', views.api_get_quiz, name='api_get_quiz'),
+    path(
+        'api/whiteboard/<int:activity_id>/',
+        views.api_get_whiteboard,
+        name='api_get_whiteboard',
+    ),
+    path(
+        'api/whiteboard/<int:activity_id>/submit/',
+        views.api_submit_whiteboard,
+        name='api_submit_whiteboard',
+    ),    
 ]

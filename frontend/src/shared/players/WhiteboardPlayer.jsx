@@ -1,28 +1,169 @@
+import { useEffect, useRef, useState } from 'react';
 import { Tldraw } from 'tldraw';
 import 'tldraw/tldraw.css';
 
-/** Free tldraw whiteboard for a whiteboard activity. */
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i += 1) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === `${name}=`) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
+/** Editable tldraw whiteboard with snapshot loading and submission. */
 export default function WhiteboardPlayer() {
+  const editorRef = useRef(null);
+  const [activityId, setActivityId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [initialSnapshot, setInitialSnapshot] = useState(null);
+  const [editorReady, setEditorReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const root = document.getElementById('react-whiteboard-root');
+    const id = root?.dataset.activityId;
+
+    if (!id) {
+      setError('Tableau introuvable.');
+      setLoading(false);
+      return undefined;
+    }
+
+    setActivityId(id);
+    const controller = new AbortController();
+
+    fetch(`/eleve/api/whiteboard/${id}/`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        return response.json();
+      })
+      .then((data) => {
+        setInitialSnapshot(data.snapshot);
+        setSubmitted(Boolean(data.submitted));
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setError('Impossible de charger le tableau.');
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  const handleMount = (editor) => {
+    editorRef.current = editor;
+    if (initialSnapshot) {
+      editor.loadSnapshot(initialSnapshot);
+    }
+    setEditorReady(true);
+  };
+
+  const handleSubmit = async () => {
+    const editor = editorRef.current;
+    if (!editor || !activityId || saving) {
+      return;
+    }
+
+    setSaving(true);
+    setMessage('');
+    setError('');
+
+    try {
+      const response = await fetch(
+        `/eleve/api/whiteboard/${activityId}/submit/`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: JSON.stringify({ snapshot: editor.getSnapshot() }),
+        },
+      );
+      const data = await response.json();
+
+      if (!response.ok || data.status !== 'success') {
+        throw new Error(data.message || 'Enregistrement impossible.');
+      }
+
+      setSubmitted(true);
+      setMessage('Tableau enregistré : activité terminée !');
+    } catch (submitError) {
+      setError(submitError.message || 'Erreur de connexion au serveur.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="text-center p-5">Chargement du tableau…</div>;
+  }
+
   return (
-    <div
-      className="card shadow-sm border-0"
-      style={{
-        borderRadius: '12px',
-        overflow: 'hidden',
-        width: '100%',
-        height: '70vh',
-        minHeight: '360px',
-        maxHeight: 'calc(100vh - 190px)',
-      }}
-    >
+    <div>
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <p className="text-muted small mb-0">
+          Dessine librement puis clique sur « Terminer » pour valider l’activité.
+        </p>
+        <div className="d-flex flex-wrap align-items-center justify-content-end gap-2 ms-auto">
+          {message && (
+            <span className="text-success small" role="status">{message}</span>
+          )}
+          {error && (
+            <span className="text-danger small" role="alert">{error}</span>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary rounded-pill px-3"
+            onClick={handleSubmit}
+            disabled={saving || !editorReady}
+          >
+            {saving
+              ? 'Enregistrement…'
+              : submitted
+                ? 'Enregistrer à nouveau'
+                : 'Terminer'}
+          </button>
+        </div>
+      </div>
+
       <div
+        className="card shadow-sm border-0"
         style={{
-          height: '100%',
+          borderRadius: '12px',
+          overflow: 'hidden',
           width: '100%',
-          maxHeight: 'calc(100dvh - 190px)',
+          height: '70vh',
+          minHeight: '360px',
+          maxHeight: 'calc(100vh - 230px)',
         }}
       >
-        <Tldraw />
+        <div
+          style={{
+            height: '100%',
+            width: '100%',
+            maxHeight: 'calc(100dvh - 230px)',
+          }}
+        >
+          <Tldraw onMount={handleMount} />
+        </div>
       </div>
     </div>
   );

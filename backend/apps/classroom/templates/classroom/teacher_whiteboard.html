@@ -1,0 +1,26 @@
+{% extends 'base_dashboard.html' %}
+{% load static %}
+
+{% block title %}Tableau blanc - {{ student.username }}{% endblock %}
+
+{% block content %}
+    <div class="py-2">
+        <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <div>
+                <h1 class="h3 mb-1">{{ activity.title }}</h1>
+                <p class="text-muted mb-0">
+                    {{ student.username }} · {{ submission.submitted_at|date:"d/m/Y à H:i" }}
+                </p>
+            </div>
+            <a
+                href="{% url 'student_results' student.id %}"
+                class="btn btn-outline-secondary rounded-pill ms-auto"
+            >
+                Retour aux résultats
+            </a>
+        </header>
+
+        <div id="react-whiteboard-viewer-root"></div>
+        {{ submission.snapshot|json_script:"whiteboard-snapshot-data" }}
+    </div>
+{% endblock %}

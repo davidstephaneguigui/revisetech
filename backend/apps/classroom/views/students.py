@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.http import HttpResponseForbidden
+from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
@@ -16,9 +16,14 @@ from apps.classroom.utils import (
     get_suggestable_activities,
     get_suggestable_sessions,
 )
-from apps.learning.models import Result, StudentSequencePlan, StudentSessionPlan
+from apps.learning.models import (
+    Result,
+    StudentSequencePlan,
+    StudentSessionPlan,
+    WhiteboardSubmission,
+)
 from apps.learning.scoring import sequence_progress, summarize_sequences
-from apps.pedagogy.models import Sequence
+from apps.pedagogy.models import Activity, Sequence
 
 from ..forms import SuggestionForm
 from ..models import Classe, Suggestion
@@ -294,3 +299,54 @@ def student_directory(request):
     return render(request, 'classroom/student_directory.html', context)
 
 
+@login_required
+@is_teacher
+def teacher_whiteboard(request, student_id, activity_id):
+    """Display one student's submitted whiteboard in read-only mode."""
+    student = get_object_or_404(get_user_model(), id=student_id)
+    classe = Classe.objects.filter(
+        main_teacher=request.user,
+        students=student,
+    ).first()
+    if classe is None:
+        raise Http404("Vous n'avez pas accès à cet élève.")
+
+    activity = get_object_or_404(
+        Activity,
+        pk=activity_id,
+        activity_type="WHITEBOARD",
+    )
+    submission = get_object_or_404(
+        WhiteboardSubmission,
+        student=student,
+        activity=activity,
+    )
+
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Résultats', 'url': reverse('teacher:results')},
+        {'label': 'Par élève', 'url': reverse('teacher:student_results_index')},
+        {
+            'label': classe.name,
+            'url': (
+                f"{reverse('teacher:student_results_index')}"
+                f"?classe={classe.id}"
+            ),
+        },
+        {
+            'label': f'Résultats : {student.username}',
+            'url': reverse('student_results', args=[student.id]),
+        },
+        {'label': f'Tableau : {activity.title}', 'url': None},
+    ]
+
+    return render(
+        request,
+        "classroom/teacher_whiteboard.html",
+        {
+            "student": student,
+            "activity": activity,
+            "submission": submission,
+            "breadcrumbs": breadcrumbs,
+        },
+    )

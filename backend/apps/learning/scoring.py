@@ -34,7 +34,7 @@ def activity_points(activity, sequence):
             2: 2,
             3: sequence.challenge_level3_points,
         }.get(activity.difficulty, 1)
-    if activity.activity_type in {"QUIZ", "EXERCISE"}:
+    if activity.activity_type in {"QUIZ", "EXERCISE", "WHITEBOARD"}:
         return 1
     return 0
 
@@ -44,7 +44,7 @@ def scorable_activities(sequence):
     return (
         Activity.objects.filter(sessions__sequence=sequence)
         .filter(
-            Q(activity_type__in=("QUIZ", "EXERCISE"))
+            Q(activity_type__in=("QUIZ", "EXERCISE", "WHITEBOARD"))
             | Q(is_challenge=True)
         )
         .distinct()

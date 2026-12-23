@@ -24,7 +24,7 @@
                 {% if activity.content %}
                     <p class="text-muted small mb-2">{{ activity.content|truncatechars:180 }}</p>
                 {% endif %}
-                <div id="react-whiteboard-root"></div>
+                <div id="react-whiteboard-root" data-activity-id="{{ activity.id }}"></div>
             {% else %}
                 <section class="card shadow-sm border-0 mb-4" style="border-radius: 12px;">
                     <div class="card-body p-4">

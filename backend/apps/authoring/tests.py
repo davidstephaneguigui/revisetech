@@ -271,15 +271,15 @@ class ActivityAndQuizTests(RevisetechTestCase):
         self.assertEqual(question.choices.count(), 0)
         self.assertEqual(question.keywords, "ET, sortie")
 
-    def test_designer_adds_a_question_to_an_evaluation(self):
-        evaluation = Activity.objects.create(
-            title="Évaluation de fin de séquence",
-            activity_type="EVALUATION",
+    def test_designer_adds_a_question_to_a_quiz(self):
+        quiz = Activity.objects.create(
+            title="Quiz de fin de séquence",
+            activity_type="QUIZ",
         )
-        evaluation.sessions.add(self.session)
+        quiz.sessions.add(self.session)
 
         response = self.client.post(
-            reverse("manage_quiz_questions", args=[evaluation.id]),
+            reverse("manage_quiz_questions", args=[quiz.id]),
             {
                 "text": "Que vaut 101 en binaire ?",
                 "order": 1,
@@ -292,7 +292,7 @@ class ActivityAndQuizTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(evaluation.questions.count(), 1)
+        self.assertEqual(quiz.questions.count(), 1)
 
     def test_a_choice_question_needs_its_correct_choice(self):
         quiz = self.make_quiz(self.session, questions=0)
@@ -1623,7 +1623,7 @@ class BankCloneTests(RevisetechTestCase):
         self.target_sequence.refresh_from_db()
         self.assertTrue(self.target_sequence.has_unreviewed_changes)
 
-    def test_the_owner_can_turn_the_clone_into_an_evaluation_or_challenge(self):
+    def test_the_owner_can_turn_the_clone_into_an_exercise_or_challenge(self):
         self.client.post(
             reverse("clone_bank_activity", args=[self.source_quiz.id]),
             {},
@@ -1634,10 +1634,10 @@ class BankCloneTests(RevisetechTestCase):
             reverse("edit_activity", args=[clone.id]),
             {
                 "title": clone.title,
-                "activity_type": "EVALUATION",
+                "activity_type": "EXERCISE",
                 "is_challenge": "on",
                 "difficulty": "2",
-                "objective": "Évaluer la séquence.",
+                "objective": "Mobiliser la séquence.",
                 "content": "Consignes.",
                 "external_url": "",
             },
@@ -1646,7 +1646,7 @@ class BankCloneTests(RevisetechTestCase):
         clone.refresh_from_db()
         self.source_quiz.refresh_from_db()
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(clone.activity_type, "EVALUATION")
+        self.assertEqual(clone.activity_type, "EXERCISE")
         self.assertTrue(clone.is_challenge)
         self.assertEqual(clone.difficulty, 2)
         self.assertEqual(self.source_quiz.activity_type, "QUIZ")

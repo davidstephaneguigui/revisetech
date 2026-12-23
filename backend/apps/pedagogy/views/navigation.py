@@ -247,7 +247,7 @@ def activity_detail(request, activity_id):
     questions = None
     quiz_data = []
 
-    if activity.activity_type in {'QUIZ', 'EVALUATION'}:
+    if activity.activity_type in {'QUIZ'}:
         questions = activity.questions.prefetch_related('choices').all()
 
         for q in questions:

@@ -38,7 +38,7 @@
       "additionalProperties": false,
       "required": ["type", "title"],
       "properties": {
-        "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ", "EVALUATION"]},
+        "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ"]},
         "title": {"$ref": "#/$defs/text", "maxLength": 200},
         "content": {
           "$ref": "#/$defs/text",
@@ -50,7 +50,7 @@
           "items": {"$ref": "#/$defs/question"}
         }
       },
-      "if": {"properties": {"type": {"enum": ["QUIZ", "EVALUATION"]}}},
+      "if": {"properties": {"type": {"const": "QUIZ"}}},
       "then": {"required": ["questions"]},
       "else": {
         "required": ["content"],

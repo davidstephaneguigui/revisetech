@@ -601,24 +601,24 @@ class SessionPreparationTests(RevisetechTestCase):
         self.assertContains(edit, 'name="external_url"')
         self.assertContains(edit, 'name="file_upload"')
 
-    def test_a_local_evaluation_appears_in_the_session_preparation(self):
+    def test_a_local_quiz_appears_in_the_session_preparation(self):
         self.client.post(
             reverse("create_local_activity", args=[self.classe.id, self.session.id]),
             {
-                "title": "Évaluation de fin",
-                "activity_type": "EVALUATION",
+                "title": "Quiz de fin",
+                "activity_type": "QUIZ",
                 "content": "Consignes",
             },
         )
-        evaluation = Activity.objects.get(title="Évaluation de fin")
+        quiz = Activity.objects.get(title="Quiz de fin")
 
         response = self.client.get(
             reverse("prepare_session", args=[self.classe.id, self.session.id])
         )
 
-        self.assertIn(evaluation, response.context["all_activities"])
-        self.assertContains(response, "Évaluation de fin")
-        self.assertContains(response, evaluation.get_activity_type_display())
+        self.assertIn(quiz, response.context["all_activities"])
+        self.assertContains(response, "Quiz de fin")
+        self.assertContains(response, quiz.get_activity_type_display())
 
     def test_local_activity_can_be_edited_from_preparation(self):
         self.client.post(
@@ -2095,33 +2095,33 @@ class ActivityBankImportTests(RevisetechTestCase):
             reverse("prepare_session", args=[self.classe.id, target_session.id]),
         )
 
-    def test_an_evaluation_is_imported_into_the_chosen_session_and_prepared(self):
-        evaluation = Activity.objects.create(
-            title="Évaluation cible",
-            activity_type="EVALUATION",
+    def test_a_quiz_is_imported_into_the_chosen_session_and_prepared(self):
+        quiz = Activity.objects.create(
+            title="Quiz cible",
+            activity_type="QUIZ",
         )
-        evaluation.sessions.add(self.session)
+        quiz.sessions.add(self.session)
         SessionActivity.objects.filter(
             session=self.session,
-            activity=evaluation,
+            activity=quiz,
         ).update(is_validated=True)
         target_session = self.make_session(
             self.sequence,
             order=2,
-            name="Séance évaluation",
+            name="Séance quiz",
             is_validated=True,
         )
 
         response = self.client.post(
-            reverse("import_global_activity", args=[evaluation.id]),
+            reverse("import_global_activity", args=[quiz.id]),
             {"class_id": self.classe.id, "session_id": target_session.id},
         )
 
         local = Activity.objects.get(
             is_local=True,
-            title__startswith="Évaluation cible",
+            title__startswith="Quiz cible",
         )
-        self.assertEqual(local.activity_type, "EVALUATION")
+        self.assertEqual(local.activity_type, "QUIZ")
         self.assertTrue(
             SessionActivity.objects.filter(
                 session=target_session,
@@ -2143,7 +2143,7 @@ class ActivityBankImportTests(RevisetechTestCase):
         prepare = self.client.get(
             reverse("prepare_session", args=[self.classe.id, target_session.id])
         )
-        self.assertContains(prepare, "Évaluation cible")
+        self.assertContains(prepare, "Quiz cible")
         self.assertIn(local, list(prepare.context["all_activities"]))
 
     def test_a_missing_class_is_refused(self):

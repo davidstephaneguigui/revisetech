@@ -21,10 +21,7 @@ export default function SequenceDetail() {
   const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
   const highlightedSessionId = Number(searchParams.get('session')) || null;
-  const section =
-    requestedTab === 'exercices' || requestedTab === 'evaluations'
-      ? requestedTab
-      : 'cours';
+  const section = requestedTab === 'exercices' ? 'exercices' : 'cours';
   const tab = section === 'cours' ? '' : `?tab=${section}`;
 
   const [sequence, setSequence] = useState(null);
@@ -143,7 +140,7 @@ export default function SequenceDetail() {
                       <ul className="mb-0 mt-2 ps-3 small">
                         {sessionActivities.map((activity) => (
                           <li key={activity.id}>
-                            {['QUIZ', 'EXERCISE', 'EVALUATION'].includes(activity.activity_type) ? (
+                            {['QUIZ', 'EXERCISE'].includes(activity.activity_type) ? (
                               <Link
                                 to={`/classeur/sequence/${sequenceId}/activite/${activity.id}${tab}`}
                               >

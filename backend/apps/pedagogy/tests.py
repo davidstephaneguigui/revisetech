@@ -821,12 +821,12 @@ class TeacherCatalogueAssignmentTests(RevisetechTestCase):
 class ActivityCloneTests(RevisetechTestCase):
     def build_source(self):
         source = Activity.objects.create(
-            title="Évaluation bilan",
-            activity_type="EVALUATION",
+            title="Quiz bilan",
+            activity_type="QUIZ",
             is_challenge=True,
             difficulty=2,
             objective="Mobiliser toute la séquence.",
-            content="Consignes de l'évaluation.",
+            content="Consignes du quiz.",
             external_url="https://example.com/bilan",
             file_upload=SimpleUploadedFile(
                 "sujet.pdf", b"%PDF-1.4", content_type="application/pdf"
@@ -857,12 +857,12 @@ class ActivityCloneTests(RevisetechTestCase):
 
         self.assertEqual(clone.creator, self.other_designer)
         self.assertEqual(clone.cloned_from, source)
-        self.assertEqual(clone.title, "Évaluation bilan (Copie)")
-        self.assertEqual(clone.activity_type, "EVALUATION")
+        self.assertEqual(clone.title, "Quiz bilan (Copie)")
+        self.assertEqual(clone.activity_type, "QUIZ")
         self.assertTrue(clone.is_challenge)
         self.assertEqual(clone.difficulty, 2)
         self.assertEqual(clone.objective, "Mobiliser toute la séquence.")
-        self.assertEqual(clone.content, "Consignes de l'évaluation.")
+        self.assertEqual(clone.content, "Consignes du quiz.")
         self.assertEqual(clone.external_url, "https://example.com/bilan")
         self.assertFalse(clone.is_local)
         self.assertIsNone(clone.classe)

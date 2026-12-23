@@ -657,23 +657,17 @@ class SequenceActivitiesTests(RevisetechTestCase):
             [item["id"] for item in response.json()], [exercise.id, quiz.id]
         )
 
-    def test_the_evaluation_section_keeps_evaluations(self):
+    def test_an_unknown_section_returns_nothing(self):
         sequence, session, _ = self.make_published_quiz()
-        evaluation = self.publish_activity(
-            session, "EVALUATION", "Évaluation"
-        )
         self.publish_activity(session, "EXERCISE", "Exercice")
         self.login(self.student)
 
         response = self.client.get(
             reverse("api_student_sequence_activities", args=[sequence.id]),
-            {"section": "evaluations"},
+            {"section": "inconnue"},
         )
 
-        self.assertEqual(
-            [item["id"] for item in response.json()],
-            [evaluation.id],
-        )
+        self.assertEqual(response.json(), [])
 
 
 class StudentHomeTests(RevisetechTestCase):

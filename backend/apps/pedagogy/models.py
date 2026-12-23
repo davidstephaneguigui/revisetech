@@ -131,7 +131,6 @@ class PlannedSession(models.Model):
         ('COURSE', 'Cours'),
         ('TD', 'Travaux Dirigés'),
         ('TP', 'Travaux Pratiques'),
-        ('EVAL', 'Évaluation'),
         ('PROJECT', 'Projet'),
     ]
 
@@ -158,7 +157,6 @@ class Session(models.Model):
         ('COURSE', 'Cours'),
         ('TD', 'Travaux Dirigés'),
         ('TP', 'Travaux Pratiques'),
-        ('EVAL', 'Évaluation'),
         ('PROJECT', 'Projet'),
     ]
 
@@ -217,7 +215,6 @@ class Activity(models.Model):
         ('TP', 'Travaux Pratiques'),
         ('EXERCISE', 'Exercice'),
         ('QUIZ', 'Quiz'),
-        ('EVALUATION', 'Évaluation'),
     ]
     
     title = models.CharField(max_length=200, verbose_name="Titre de l'activité")
@@ -386,8 +383,8 @@ class Question(models.Model):
         Activity,
         on_delete=models.CASCADE,
         related_name="questions",
-        limit_choices_to={"activity_type__in": ["QUIZ", "EXERCISE", "EVALUATION"]},
-        verbose_name="Activité (Quiz, exercice ou évaluation)",
+        limit_choices_to={"activity_type__in": ["QUIZ", "EXERCISE"]},
+        verbose_name="Activité (Quiz ou exercice)",
     )
     text = models.TextField(verbose_name="Question")
     order = models.IntegerField(default=1, verbose_name="Ordre d'apparition")

@@ -45,7 +45,7 @@ PROMPTS = [
             "Pour chaque séance, donne un titre précis dans name, formule dans "
             "objective ce que les élèves sauront faire à la fin de la séance, "
             "et choisis le type le plus pertinent dans session_type parmi "
-            "COURSE, TD, TP, EVAL et PROJECT. Reste au niveau du plan : le "
+            "COURSE, TD, TP et PROJECT. Reste au niveau du plan : le "
             "déroulé et les activités seront détaillés dans un deuxième temps.\n\n"
             "Utilise schema_version avec la valeur 1. Renvoie uniquement "
             "l’objet JSON conforme au schéma joint, sans balises Markdown."
@@ -79,7 +79,7 @@ PROMPTS = [
         "title": "Activité",
         "target": "Une activité seule",
         "objectives": (
-            "Rédiger une activité — cours, exercice, TP, quiz ou évaluation — "
+            "Rédiger une activité — cours, exercice, TP ou quiz — "
             "à partir d’un document modifiable."
         ),
         "text": (
@@ -87,8 +87,8 @@ PROMPTS = [
             "Respecte le type, le défi et la difficulté demandés lorsqu’ils sont "
             "précisés dans la demande ; sinon, choisis le type et le titre les plus "
             "adaptés au document. Rédige le contenu directement utilisable par les "
-            "élèves : leçon, énoncé, consignes ou protocole. Pour un quiz ou une "
-            "évaluation, rédige les questions et leurs choix, avec une seule bonne "
+            "élèves : leçon, énoncé, consignes ou protocole. Pour un quiz, "
+            "rédige les questions et leurs choix, avec une seule bonne "
             "réponse par question.\n\n"
             "Si l’activité est un défi, attribue-lui une difficulté de 1 à 3 étoiles "
             "(1 : découverte, 2 : dans le périmètre du cours, 3 : défi transversal de "

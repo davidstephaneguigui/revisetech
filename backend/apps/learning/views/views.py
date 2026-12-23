@@ -59,13 +59,15 @@ from ..models import Badge, Result, StudentSequencePlan, StudentSessionPlan
 SECTION_ACTIVITY_TYPES = {
     "cours": ("COURSE", "TP"),
     "exercices": ("EXERCISE", "QUIZ"),
-    "evaluations": ("EVALUATION",),
 }
 
 
 def section_activity_types(request):
-    """Return the activity types the requested section displays, or None."""
-    return SECTION_ACTIVITY_TYPES.get(request.query_params.get("section", ""))
+    """Return the activity types for the section, or None without section."""
+    requested = request.query_params.get("section")
+    if not requested:
+        return None
+    return SECTION_ACTIVITY_TYPES.get(requested, ())
 
 
 CATALOGUE_IDENTITY = {
@@ -1212,7 +1214,7 @@ def api_get_quiz(request, activity_id):
     """Return quiz data for the React frontend."""
     activity = get_object_or_404(Activity, id=activity_id)
 
-    if activity.activity_type not in {"QUIZ", "EXERCISE", "EVALUATION"}:
+    if activity.activity_type not in {"QUIZ", "EXERCISE"}:
         return Response(
             {"error": "Cette activité n’a pas de questions à corriger."}, status=400
         )

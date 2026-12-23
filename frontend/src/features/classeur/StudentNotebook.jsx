@@ -38,18 +38,9 @@ export default function StudentNotebook() {
       color: '#1565c0',
       tab: '?tab=exercices',
     },
-    {
-      key: 'evaluations',
-      label: 'Évaluations',
-      color: '#f57f17',
-      tab: '?tab=evaluations',
-    },
   ];
   const requestedTab = searchParams.get('tab');
-  const sectionKey =
-    requestedTab === 'exercices' || requestedTab === 'evaluations'
-      ? requestedTab
-      : 'cours';
+  const sectionKey = requestedTab === 'exercices' ? 'exercices' : 'cours';
   const currentSection = sections.find(
     (section) => section.key === sectionKey
   );

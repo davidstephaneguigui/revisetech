@@ -178,14 +178,6 @@ def _activity_bank_context(request, bank_mode):
             ],
         },
         {
-            "key": "evaluations",
-            "label": "Évaluations",
-            "activities": [
-                activity for activity in regular
-                if activity.activity_type == "EVALUATION"
-            ],
-        },
-        {
             "key": "defis",
             "label": "Défis",
             "activities": challenges,

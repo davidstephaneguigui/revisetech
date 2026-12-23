@@ -163,7 +163,7 @@ def manage_quiz_questions(request, activity_id):
     if blocked is not None:
         return blocked
     
-    if activity.activity_type not in {'QUIZ', 'EXERCISE', 'EVALUATION'}:
+    if activity.activity_type not in {'QUIZ', 'EXERCISE'}:
         messages.error(request, "Cette activité n'a pas de questions.")
         session = activity.sessions.first()
         if session is None:

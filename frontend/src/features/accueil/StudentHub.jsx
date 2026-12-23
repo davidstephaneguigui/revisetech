@@ -28,12 +28,6 @@ export default function StudentHub() {
       url: "/classeur?tab=exercices"
     },
     {
-      title: "Évaluations",
-      icon: <Icon name="clipboard" />,
-      color: "linear-gradient(135deg, #f9a825, #f57f17)", // Ambre
-      url: "/classeur?tab=evaluations"
-    },
-    {
       title: "Défis",
       icon: <Icon name="target" />,
       color: "linear-gradient(135deg, #d32f2f, #b71c1c)", // Rouge

@@ -59,8 +59,8 @@
         },
         "session_type": {
           "type": "string",
-          "enum": ["COURSE", "TD", "TP", "EVAL", "PROJECT"],
-          "description": "Type de séance dans Revisetech. COURSE pour un cours, TD pour des travaux dirigés, TP pour des travaux pratiques, EVAL pour une évaluation, PROJECT pour un projet."
+          "enum": ["COURSE", "TD", "TP", "PROJECT"],
+          "description": "Type de séance dans Revisetech. COURSE pour un cours, TD pour des travaux dirigés, TP pour des travaux pratiques, PROJECT pour un projet."
         }
       }
     }

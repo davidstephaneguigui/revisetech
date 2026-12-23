@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Revisetech — Activité",
-  "description": "Une activité seule : cours, exercice, TP, quiz ou évaluation, avec ou sans défi. Le document source est fourni séparément.",
+  "description": "Une activité seule : cours, exercice, TP ou quiz, avec ou sans défi. Le document source est fourni séparément.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "title", "type", "is_challenge"],
   "properties": {
     "schema_version": {"const": 1},
     "title": {"$ref": "#/$defs/text", "maxLength": 200},
-    "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ", "EVALUATION"]},
+    "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ"]},
     "is_challenge": {"type": "boolean"},
     "difficulty": {
       "type": "integer",
@@ -34,7 +34,7 @@
       "else": {"properties": {"difficulty": false}}
     },
     {
-      "if": {"properties": {"type": {"enum": ["QUIZ", "EVALUATION"]}}},
+      "if": {"properties": {"type": {"const": "QUIZ"}}},
       "then": {"required": ["questions"]},
       "else": {
         "required": ["content"],

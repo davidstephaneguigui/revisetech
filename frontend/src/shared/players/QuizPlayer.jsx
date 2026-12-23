@@ -42,10 +42,33 @@ export default function QuizPlayer({
     setAnswers(prev => ({ ...prev, [questionId]: value }));
   };
 
+    const handleOrderWordSelect = (questionId, itemIndex) => {
+    setAnswers((prev) => {
+      const selected = Array.isArray(prev[questionId]) ? prev[questionId] : [];
+      if (selected.includes(itemIndex)) {
+        return prev;
+      }
+      return { ...prev, [questionId]: [...selected, itemIndex] };
+    });
+  };
+
+  const handleOrderWordRemove = (questionId, position) => {
+    setAnswers((prev) => {
+      const selected = Array.isArray(prev[questionId]) ? prev[questionId] : [];
+      return {
+        ...prev,
+        [questionId]: selected.filter((_, index) => index !== position),
+      };
+    });
+  };
+
   const hasAnswered = (question) => {
     const answer = answers[question.id];
     if (question.question_type === 'WRITTEN') {
       return typeof answer === 'string' && answer.trim().length > 0;
+    }
+    if (question.question_type === 'ORDER_WORDS') {
+      return Array.isArray(answer) && answer.length === question.items.length;
     }
     return Boolean(answer);
   };
@@ -70,10 +93,22 @@ export default function QuizPlayer({
     const csrfToken = getCookie('csrftoken');
 
     try {
+      const submittedAnswers = {};
+      for (const question of questions) {
+        const answer = answers[question.id];
+        if (question.question_type === 'ORDER_WORDS' && Array.isArray(answer)) {
+          submittedAnswers[question.id] = answer.map(
+            (index) => question.items[index],
+          );
+        } else if (answer !== undefined) {
+          submittedAnswers[question.id] = answer;
+        }
+      }
+
       const response = await fetch(`/eleve/api/quiz/${activityId}/submit/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-        body: JSON.stringify({ answers })
+        body: JSON.stringify({ answers: submittedAnswers })
       });
       
       const data = await response.json();
@@ -139,6 +174,10 @@ export default function QuizPlayer({
 
   const currentQuestion = questions[currentQuestionIndex];
 
+  const orderAnswer = Array.isArray(answers[currentQuestion.id])
+    ? answers[currentQuestion.id]
+    : [];
+
   return (
     <div className="card shadow-sm border-0 p-4" style={{ borderRadius: '12px' }}>
       <div className="d-flex justify-content-between align-items-center mb-4">
@@ -147,7 +186,44 @@ export default function QuizPlayer({
 
       <h4 className="fw-bold mb-4">{currentQuestion.text}</h4>
 
-      {currentQuestion.question_type === 'WRITTEN' ? (
+      {currentQuestion.question_type === 'ORDER_WORDS' ? (
+        <div className="mb-4">
+          <div
+            className="d-flex flex-wrap gap-2 mb-3 p-3 border rounded-3 bg-light"
+            style={{ minHeight: '60px' }}
+          >
+            {orderAnswer.length === 0 && (
+              <span className="text-muted small">
+                Clique sur les mots dans le bon ordre.
+              </span>
+            )}
+            {orderAnswer.map((itemIndex, position) => (
+              <button
+                key={`${itemIndex}-${position}`}
+                type="button"
+                className="btn btn-primary rounded-pill"
+                onClick={() => handleOrderWordRemove(currentQuestion.id, position)}
+                disabled={isSubmitting}
+              >
+                {currentQuestion.items[itemIndex]}
+              </button>
+            ))}
+          </div>
+          <div className="d-flex flex-wrap gap-2">
+            {currentQuestion.items.map((word, index) => (
+              <button
+                key={index}
+                type="button"
+                className="btn btn-outline-secondary rounded-pill"
+                onClick={() => handleOrderWordSelect(currentQuestion.id, index)}
+                disabled={orderAnswer.includes(index) || isSubmitting}
+              >
+                {word}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : currentQuestion.question_type === 'WRITTEN' ? (
         <textarea
           className="form-control mb-4"
           rows={5}

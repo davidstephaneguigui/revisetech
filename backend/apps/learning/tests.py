@@ -149,6 +149,66 @@ class QuizScoringTests(QuizApiMixin, RevisetechTestCase):
         self.assertNotContains(response, "is_correct")
 
 
+class OrderWordsQuizTests(QuizApiMixin, RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence, self.session, _ = self.make_published_quiz()
+        self.quiz = Activity.objects.create(
+            title="Remets la phrase",
+            activity_type="QUIZ",
+        )
+        self.quiz.sessions.add(self.session)
+        SessionActivity.objects.filter(
+            session=self.session,
+            activity=self.quiz,
+        ).update(is_validated=True)
+        ActivitySelection.objects.get_or_create(
+            classe=self.classe,
+            activity=self.quiz,
+            defaults={"is_used": True},
+        )
+        self.words = ["le", "chat", "dort"]
+        self.question = Question.objects.create(
+            activity=self.quiz,
+            text="Remets les mots dans le bon ordre.",
+            order=1,
+            question_type="ORDER_WORDS",
+            payload={"words": self.words},
+        )
+        self.login(self.student)
+
+    def test_the_api_returns_shuffled_items_without_the_answer(self):
+        response = self.client.get(
+            reverse("api_get_quiz", args=[self.quiz.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        question = response.json()["questions"][0]
+        self.assertEqual(sorted(question["items"]), sorted(self.words))
+        self.assertNotEqual(question["items"], self.words)
+        self.assertNotIn("payload", question)
+
+    def test_the_correct_order_gives_one_point(self):
+        response = self.submit(
+            self.quiz,
+            {str(self.question.id): self.words},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["score"], 1)
+        self.assertEqual(response.json()["max_score"], 1)
+
+    def test_a_wrong_order_gives_zero(self):
+        response = self.submit(
+            self.quiz,
+            {str(self.question.id): list(reversed(self.words))},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["score"], 0)
+        self.assertEqual(response.json()["max_score"], 1)
+
+
 class WrittenQuestionTests(RevisetechTestCase):
     def test_a_written_question_never_exposes_its_answer(self):
         _, _, quiz = self.make_published_quiz(questions=0)

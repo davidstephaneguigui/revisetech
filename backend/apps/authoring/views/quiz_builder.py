@@ -180,21 +180,34 @@ def manage_quiz_questions(request, activity_id):
             question = form.save(commit=False)
             question.activity = activity
             correct_choice = request.POST.get('correct_choice')
+            order_words = [
+                part.strip()
+                for part in form.cleaned_data.get('order_words', '').split(',')
+                if part.strip()
+            ]
 
             if question.question_type == 'CHOICE' and not correct_choice:
                 form.add_error(None, "Cochez la bonne réponse.")
+            elif question.question_type == 'ORDER_WORDS' and len(order_words) < 2:
+                form.add_error(
+                    'order_words',
+                    "Saisissez au moins deux mots séparés par des virgules.",
+                )
             else:
+                if question.question_type == 'ORDER_WORDS':
+                    question.payload = {"words": order_words}
                 question.save()
 
-                for i in range(1, 5):
-                    choice_text = request.POST.get(f'choice_{i}', '').strip()
-                    if choice_text:
-                        is_correct = (str(i) == correct_choice)
-                        Choice.objects.create(
-                            question=question,
-                            text=choice_text,
-                            is_correct=is_correct
-                        )
+                if question.question_type == 'CHOICE':
+                    for i in range(1, 5):
+                        choice_text = request.POST.get(f'choice_{i}', '').strip()
+                        if choice_text:
+                            is_correct = (str(i) == correct_choice)
+                            Choice.objects.create(
+                                question=question,
+                                text=choice_text,
+                                is_correct=is_correct,
+                            )
 
                 flag_activity_sequences_for_review(activity)
                 messages.success(request, "La question a été ajoutée avec succès.")

@@ -302,6 +302,20 @@ class QuestionForm(forms.ModelForm):
         label='Type',
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
+    order_words = forms.CharField(
+        required=False,
+        label="Mots dans le bon ordre",
+        help_text=(
+            "Pour les questions « Mots dans l'ordre » : séparez les mots "
+            "par des virgules, dans le bon ordre."
+        ),
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "Les, mots, dans, le, bon, ordre",
+            }
+        ),
+    )
     
     def clean_question_type(self):
         return self.cleaned_data.get('question_type') or QuestionType.CHOICE

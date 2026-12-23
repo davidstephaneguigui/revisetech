@@ -393,10 +393,11 @@ class SessionPhase(models.Model):
 
 
 class QuestionType(models.TextChoices):
-    """Une question se répond par un choix ou par un texte libre."""
+    """Type de question du lecteur de quiz."""
 
     CHOICE = "CHOICE", "Choix multiple"
     WRITTEN = "WRITTEN", "Réponse écrite"
+    ORDER_WORDS = "ORDER_WORDS", "Mots dans l'ordre"
 
 
 class Question(models.Model):
@@ -410,7 +411,7 @@ class Question(models.Model):
     text = models.TextField(verbose_name="Question")
     order = models.IntegerField(default=1, verbose_name="Ordre d'apparition")
     question_type = models.CharField(
-        max_length=10,
+        max_length=20,
         choices=QuestionType.choices,
         default=QuestionType.CHOICE,
         verbose_name="Type de question",
@@ -425,6 +426,12 @@ class Question(models.Model):
         blank=True,
         verbose_name="Vocabulaire attendu",
         help_text="Mots-clés séparés par des virgules.",
+    )
+    payload = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name="Données de la question",
+        help_text="Données propres au type de question.",
     )
 
     class Meta:

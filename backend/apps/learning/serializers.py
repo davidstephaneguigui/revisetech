@@ -1,3 +1,5 @@
+import random
+
 from rest_framework import serializers
 
 from apps.pedagogy.models import Activity, Choice, Question, Sequence
@@ -11,10 +13,23 @@ class ChoiceSerializer(serializers.ModelSerializer):
 
 class QuestionSerializer(serializers.ModelSerializer):
     choices = ChoiceSerializer(many=True, read_only=True)
+    items = serializers.SerializerMethodField()
 
     class Meta:
         model = Question
-        fields = ['id', 'text', 'order', 'question_type', 'choices']
+        fields = ['id', 'text', 'order', 'question_type', 'choices', 'items']
+
+    def get_items(self, obj):
+        if obj.question_type != "ORDER_WORDS":
+            return []
+        words = list(obj.payload.get("words", []))
+        if len(words) < 2:
+            return words
+        shuffled = words[:]
+        random.Random(obj.pk).shuffle(shuffled)
+        if shuffled == words:
+            shuffled = words[1:] + words[:1]
+        return shuffled
 
 
 class QuizSerializer(serializers.ModelSerializer):

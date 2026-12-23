@@ -1135,6 +1135,10 @@ def api_submit_quiz(request, activity_id):
             if text:
                 graded.append((question, text))
             continue
+        if question.question_type == "ORDER_WORDS":
+            if isinstance(answer, list):
+                graded.append((question, answer))
+            continue        
         try:
             graded.append((question, question.choices.get(id=answer)))
         except (Choice.DoesNotExist, ValueError):
@@ -1167,7 +1171,11 @@ def api_submit_quiz(request, activity_id):
     points = 0.0
     feedbacks = []
     for question, answer in graded:
-        if question.question_type == "WRITTEN":
+        if question.question_type == "ORDER_WORDS":
+            expected = question.payload.get("words", [])
+            if answer == expected:
+                points += 1
+        elif question.question_type == "WRITTEN":
             try:
                 fraction, feedback = score_written_answer(question, answer)
             except WrittenAnswerError:

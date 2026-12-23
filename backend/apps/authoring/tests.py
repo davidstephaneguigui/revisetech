@@ -274,6 +274,51 @@ class ActivityAndQuizTests(RevisetechTestCase):
         self.assertEqual(question.choices.count(), 0)
         self.assertEqual(question.keywords, "ET, sortie")
 
+    def test_designer_adds_an_order_words_question(self):
+        exercise = Activity.objects.create(
+            title="Phrase à remettre",
+            activity_type="EXERCISE",
+        )
+        exercise.sessions.add(self.session)
+
+        response = self.client.post(
+            reverse("manage_quiz_questions", args=[exercise.id]),
+            {
+                "text": "Remets la phrase dans l'ordre.",
+                "order": 1,
+                "question_type": "ORDER_WORDS",
+                "order_words": "le, chat, dort",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question = exercise.questions.get()
+        self.assertEqual(question.question_type, "ORDER_WORDS")
+        self.assertEqual(
+            question.payload,
+            {"words": ["le", "chat", "dort"]},
+        )
+
+    def test_order_words_needs_at_least_two_words(self):
+        exercise = Activity.objects.create(
+            title="Phrase incomplète",
+            activity_type="EXERCISE",
+        )
+        exercise.sessions.add(self.session)
+
+        response = self.client.post(
+            reverse("manage_quiz_questions", args=[exercise.id]),
+            {
+                "text": "Remets la phrase dans l'ordre.",
+                "order": 1,
+                "question_type": "ORDER_WORDS",
+                "order_words": "seul",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(exercise.questions.exists())
+
     def test_designer_adds_a_question_to_a_quiz(self):
         quiz = Activity.objects.create(
             title="Quiz de fin de séquence",

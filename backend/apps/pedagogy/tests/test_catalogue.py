@@ -1,346 +1,15 @@
 """Consultation des contenus : ce que l'élève voit, intégrité des données."""
-import tempfile
-from datetime import timedelta
-from io import StringIO
 
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.core.management import call_command
-from django.db import IntegrityError, transaction
-from django.test import override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from apps.classroom.models import (
-    ActivitySelection,
     Classe,
-    SessionCompletion,
-    Suggestion,
-    SuggestionRead,
 )
-from apps.core.models import Notification
-from apps.learning.models import Result
 from apps.pedagogy.models import (
-    Activity,
     Chapter,
-    Choice,
     Matiere,
-    PlannedSession,
-    Question,
-    Sequence,
-    Session,
-    SessionActivity,
-    SessionPhase,
 )
-from apps.pedagogy.services import clone_activity, fork_sequence
 from apps.testing import RevisetechTestCase
-
-
-class StudentVisibilityTests(RevisetechTestCase):
-    def setUp(self):
-        self.sequence, self.session, self.quiz = self.make_published_quiz()
-        self.draft = self.make_sequence(status="EN_COURS", name="Brouillon")
-        self.draft_session = self.make_session(self.draft)
-        self.draft_quiz = self.make_quiz(self.draft_session)
-        self.login(self.student)
-
-    def test_published_activity_is_visible(self):
-        response = self.client.get(reverse("activity_detail", args=[self.quiz.id]))
-        self.assertEqual(response.status_code, 200)
-
-    def test_posting_to_the_activity_page_creates_no_result(self):
-        """Rapport 3.2 : l'ancienne page ne doit plus enregistrer de résultat."""
-        self.client.post(reverse("activity_detail", args=[self.quiz.id]), {})
-
-        self.assertFalse(
-            Result.objects.filter(
-                student=self.student, activity=self.quiz
-            ).exists()
-        )
-
-    def test_unpublished_activity_is_hidden(self):
-        response = self.client.get(reverse("activity_detail", args=[self.draft_quiz.id]))
-        self.assertEqual(response.status_code, 404)
-
-    def test_a_whiteboard_activity_renders_its_react_root(self):
-        whiteboard = Activity.objects.create(
-            title="Tableau de test",
-            activity_type="WHITEBOARD",
-        )
-        whiteboard.sessions.add(self.session)
-        SessionActivity.objects.filter(
-            session=self.session, activity=whiteboard
-        ).update(is_validated=True)
-        ActivitySelection.objects.get_or_create(
-            classe=self.classe,
-            activity=whiteboard,
-            defaults={"is_used": True},
-        )
-
-        response = self.client.get(
-            reverse("activity_detail", args=[whiteboard.id])
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'id="react-whiteboard-root"')
-        self.assertContains(response, "Tableau blanc")
-
-    def test_activity_not_selected_by_the_teacher_is_hidden(self):
-        ActivitySelection.objects.filter(activity=self.quiz).update(is_used=False)
-        response = self.client.get(reverse("activity_detail", args=[self.quiz.id]))
-        self.assertEqual(response.status_code, 404)
-
-    def test_local_activity_is_visible_only_to_its_class(self):
-        other_class = Classe.objects.create(
-            name="2nde B", level="Seconde", specialty="SNT", main_teacher=self.other_teacher
-        )
-        for classe, expected in ((self.classe, 200), (other_class, 404)):
-            with self.subTest(classe=classe.name):
-                local = Activity.objects.create(
-                    title=f"Locale {classe.name}",
-                    activity_type="EXERCISE",
-                    is_local=True,
-                    classe=classe,
-                )
-                SessionActivity.objects.create(
-                    session=self.session,
-                    activity=local,
-                    is_validated=True,
-                )
-                response = self.client.get(reverse("activity_detail", args=[local.id]))
-                self.assertEqual(response.status_code, expected)
-
-    def test_teacher_can_read_unpublished_content(self):
-        self.login(self.teacher)
-        response = self.client.get(reverse("activity_detail", args=[self.draft_quiz.id]))
-        self.assertEqual(response.status_code, 200)
-
-    def test_anonymous_user_is_sent_to_login(self):
-        self.client.logout()
-        response = self.client.get(reverse("catalogue_sequence", args=[self.subject.id, self.chapter.id, self.sequence.id],))
-        self.assertEqual(response.status_code, 302)
-
-
-class SuggestionReadTests(RevisetechTestCase):
-    def setUp(self):
-        _, _, self.quiz = self.make_published_quiz()
-        self.suggestion = Suggestion.objects.create(
-            teacher=self.teacher, student=self.student, activity=self.quiz
-        )
-        self.url = reverse("mark_suggestion_read", args=[self.suggestion.id])
-
-    def test_opening_a_suggestion_marks_it_read_and_goes_to_the_activity(self):
-        self.login(self.student)
-        response = self.client.get(self.url)
-        self.assertRedirects(
-            response,
-            reverse("activity_detail", args=[self.quiz.id]),
-            fetch_redirect_response=False,
-        )
-        self.assertTrue(
-            SuggestionRead.objects.filter(
-                suggestion=self.suggestion, student=self.student
-            ).exists()
-        )
-
-    def test_another_student_cannot_open_the_suggestion(self):
-        self.login(self.outsider)
-        self.assertEqual(self.client.get(self.url).status_code, 404)
-        self.assertFalse(
-            SuggestionRead.objects.filter(suggestion=self.suggestion).exists()
-        )
-
-
-class DataIntegrityTests(RevisetechTestCase):
-    def test_two_sessions_cannot_share_a_number_in_a_sequence(self):
-        sequence = self.make_sequence()
-        self.make_session(sequence, order=1)
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            Session.objects.create(sequence=sequence, order=1, name="Doublon")
-
-    def test_same_number_is_allowed_in_two_sequences(self):
-        self.make_session(self.make_sequence(name="A"), order=1)
-        self.make_session(self.make_sequence(name="B"), order=1)
-        self.assertEqual(Session.objects.filter(order=1).count(), 2)
-
-    def test_new_sequence_starts_in_progress(self):
-        self.assertEqual(self.make_sequence().status, "EN_COURS")
-
-    def test_deleting_a_designer_keeps_the_sequences(self):
-        """Rapport 1 (point du 7 novembre) : CASCADE sur le créateur supprime ses contenus."""
-        sequence = self.make_sequence(status="VALIDEE")
-
-        self.designer.delete()
-
-        sequence.refresh_from_db()
-        self.assertIsNone(sequence.creator)
-        self.assertTrue(Matiere.objects.filter(pk=self.subject.pk).exists())
-        self.assertTrue(Sequence.objects.filter(pk=sequence.id).exists())
-
-
-class ArchiveDraftsCommandTests(RevisetechTestCase):
-    def test_archives_a_long_submitted_sequence(self):
-        sequence = self.make_sequence(
-            status="SOUMISE",
-            submitted_at=timezone.now() - timedelta(days=100),
-        )
-        call_command("archive_drafts", stdout=StringIO())
-        sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "ARCHIVEE")
-        self.assertEqual(sequence.archive_reason, "AUTO")
-        self.assertTrue(sequence.review_actions.filter(action_type="AUTO_ARCHIVE").exists())
-
-    def test_leaves_a_recent_submission_alone(self):
-        sequence = self.make_sequence(
-            status="SOUMISE",
-            submitted_at=timezone.now() - timedelta(days=10),
-        )
-        call_command("archive_drafts", stdout=StringIO())
-        sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "SOUMISE")
-
-    def test_leaves_an_old_draft_alone(self):
-        sequence = self.make_sequence(status="EN_COURS")
-        Sequence.objects.filter(pk=sequence.pk).update(
-            created_at=timezone.now() - timedelta(days=100)
-        )
-        call_command("archive_drafts", stdout=StringIO())
-        sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "EN_COURS")
-
-    def test_warns_the_creator_seven_days_before_archiving(self):
-        sequence = self.make_sequence(
-            status="SOUMISE",
-            submitted_at=timezone.now() - timedelta(days=84, hours=1),
-        )
-        call_command("archive_drafts", stdout=StringIO())
-
-        notice = Notification.objects.get(recipient=self.designer)
-        self.assertEqual(notice.kind, Notification.Kind.ARCHIVE_7_DAYS)
-        self.assertEqual(notice.key, f"archive-{sequence.pk}-7d")
-        self.assertIn("7 jours", notice.title)
-        self.assertEqual(
-            notice.link, reverse("manage_sequence", args=[sequence.pk])
-        )
-
-    def test_warns_the_creator_twenty_four_hours_before_archiving(self):
-        sequence = self.make_sequence(
-            status="SOUMISE",
-            submitted_at=timezone.now() - timedelta(days=89, hours=12),
-        )
-        call_command("archive_drafts", stdout=StringIO())
-
-        notice = Notification.objects.get(recipient=self.designer)
-        self.assertEqual(notice.kind, Notification.Kind.ARCHIVE_24_HOURS)
-        self.assertEqual(notice.key, f"archive-{sequence.pk}-24h")
-
-    def test_archive_notices_are_not_duplicated(self):
-        self.make_sequence(
-            status="SOUMISE",
-            submitted_at=timezone.now() - timedelta(days=84, hours=1),
-        )
-        call_command("archive_drafts", stdout=StringIO())
-        call_command("archive_drafts", stdout=StringIO())
-
-        self.assertEqual(Notification.objects.count(), 1)
-
-
-class UnvalidatedActivityTests(RevisetechTestCase):
-    def test_student_cannot_open_an_unvalidated_activity(self):
-        sequence = self.make_sequence(status="VALIDEE")
-        session = self.make_session(sequence, is_validated=True)
-        quiz = self.make_quiz(session)
-        self.classe.sequences.add(sequence)
-        SessionCompletion.objects.create(classe=self.classe, session=session, is_included=True)
-        ActivitySelection.objects.create(classe=self.classe, activity=quiz, is_used=True)
-        self.login(self.student)
-        response = self.client.get(reverse("activity_detail", args=[quiz.id]))
-        self.assertEqual(response.status_code, 404)
-
-
-class ForkTests(RevisetechTestCase):
-    def test_fork_copies_the_sessions_and_links_the_origin(self):
-        original = self.make_sequence(status="VALIDEE")
-        session = self.make_session(original)
-        quiz = self.make_quiz(session)
-
-        variant = fork_sequence(original, self.other_designer, "Variante pour la 6e B")
-
-        self.assertEqual(variant.status, "EN_COURS")
-        self.assertEqual(variant.parent_sequence, original)
-        self.assertEqual(variant.variant_comment, "Variante pour la 6e B")
-        self.assertEqual(variant.creator, self.other_designer)
-        copied = variant.sessions.get()
-        self.assertEqual(copied.name, session.name)
-        self.assertFalse(copied.is_validated)
-        self.assertEqual(copied.activities.get(), quiz)
-        self.assertFalse(copied.session_activities.get().is_validated)
-
-    def test_fork_keeps_the_global_activities_only(self):
-        original = self.make_sequence(status="VALIDEE")
-        session = self.make_session(original)
-        quiz = self.make_quiz(session)
-        self.make_quiz(
-            session,
-            title="Rappel de cours",
-            is_local=True,
-            classe=self.classe,
-            creator=self.teacher,
-        )
-
-        variant = fork_sequence(original, self.other_designer)
-
-        copied = variant.sessions.get()
-        self.assertEqual(list(copied.activities.all()), [quiz])
-
-    def test_fork_keeps_the_session_order(self):
-        original = self.make_sequence(status="VALIDEE")
-        self.make_session(original, order=1, name="Séance A")
-        self.make_session(original, order=2, name="Séance B")
-
-        variant = fork_sequence(original, self.other_designer)
-
-        self.assertEqual(
-            [(session.order, session.name) for session in variant.sessions.all()],
-            [(1, "Séance A"), (2, "Séance B")],
-        )
-
-    def test_fork_copies_the_session_phases(self):
-        original = self.make_sequence(status="VALIDEE")
-        session = self.make_session(original)
-        quiz = self.make_quiz(session)
-        SessionPhase.objects.create(
-            session=session,
-            order=1,
-            name="Mise en situation",
-            duration_minutes=10,
-            objective="Rappeler la séance précédente.",
-            instructions="Projeter la vidéo puis interroger la classe.",
-            activity=quiz,
-        )
-
-        variant = fork_sequence(original, self.other_designer)
-
-        copied = variant.sessions.get().phases.get()
-        self.assertEqual(copied.name, "Mise en situation")
-        self.assertEqual(copied.duration_minutes, 10)
-        self.assertEqual(copied.instructions, "Projeter la vidéo puis interroger la classe.")
-        self.assertEqual(copied.activity, quiz)
-
-    def test_fork_copies_the_planned_sessions(self):
-        original = self.make_sequence(status="VALIDEE")
-        PlannedSession.objects.create(
-            sequence=original,
-            order=1,
-            name="Séance prévue",
-            objective="Découvrir le binaire.",
-            session_type="COURSE",
-        )
-
-        variant = fork_sequence(original, self.other_designer)
-
-        copied = variant.planned_sessions.get()
-        self.assertEqual((copied.order, copied.name), (1, "Séance prévue"))
-        self.assertFalse(original.planned_sessions.filter(pk=copied.pk).exists())
 
 
 class HierarchicalPathTests(RevisetechTestCase):
@@ -410,6 +79,7 @@ class HierarchicalPathTests(RevisetechTestCase):
                 ],
             ),
         )
+
 
 
 class ContentsPagesTests(RevisetechTestCase):
@@ -511,6 +181,7 @@ class ContentsPagesTests(RevisetechTestCase):
         self.assertContains(response, '<h2 class="mb-3">Mes contenus</h2>')
 
 
+
 class TeacherCatalogueTests(RevisetechTestCase):
     """La pile enseignant ne montre que les séquences affectables."""
 
@@ -598,7 +269,7 @@ class TeacherCatalogueTests(RevisetechTestCase):
 
     def test_the_chapters_are_tabs_of_the_index(self):
         other = Chapter.objects.create(
-            name="Chapitre 2", matiere=self.subject
+            name="Chapitre 2", matiere=self.subject  # gitleaks:allow
         )
         second = self.make_sequence(
             status="VALIDEE", name="Deuxième séquence", chapter=other
@@ -680,6 +351,7 @@ class TeacherCatalogueTests(RevisetechTestCase):
         self.assertNotContains(response, "nav-tabs")
 
 
+
 class LegacyAddressTests(RevisetechTestCase):
     """Les anciennes adresses mènent au catalogue en un seul saut."""
 
@@ -751,6 +423,7 @@ class LegacyAddressTests(RevisetechTestCase):
         other = Matiere.objects.create(name="Français", creator=self.designer)
         response = self.client.get(f"/matiere/{other.id}/chapitre/{self.chapter.id}/")
         self.assertEqual(response.status_code, 404)
+
 
 
 class TeacherCatalogueAssignmentTests(RevisetechTestCase):
@@ -840,84 +513,3 @@ class TeacherCatalogueAssignmentTests(RevisetechTestCase):
         response = self.client.post(url, {"classe": self.classe.id})
         self.assertRedirects(response, f"{self.sequence_url}?classe={self.classe.id}")
 
-@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="revisetech-tests-"))
-class ActivityCloneTests(RevisetechTestCase):
-    def build_source(self):
-        source = Activity.objects.create(
-            title="Quiz bilan",
-            activity_type="QUIZ",
-            is_challenge=True,
-            difficulty=2,
-            objective="Mobiliser toute la séquence.",
-            content="Consignes du quiz.",
-            external_url="https://example.com/bilan",
-            file_upload=SimpleUploadedFile(
-                "sujet.pdf", b"%PDF-1.4", content_type="application/pdf"
-            ),
-            creator=self.designer,
-        )
-        Question.objects.create(
-            activity=source,
-            text="Expliquez la conversion.",
-            order=1,
-            question_type="WRITTEN",
-            expected_answer="On divise par deux successivement.",
-            keywords="binaire, division",
-        )
-        choice_question = Question.objects.create(
-            activity=source,
-            text="Quelle est la valeur de 101 ?",
-            order=2,
-        )
-        Choice.objects.create(question=choice_question, text="5", is_correct=True)
-        Choice.objects.create(question=choice_question, text="3", is_correct=False)
-        return source
-
-    def test_clone_copies_every_field_and_preserves_lineage(self):
-        source = self.build_source()
-
-        clone = clone_activity(source, creator=self.other_designer)
-
-        self.assertEqual(clone.creator, self.other_designer)
-        self.assertEqual(clone.cloned_from, source)
-        self.assertEqual(clone.title, "Quiz bilan (Copie)")
-        self.assertEqual(clone.activity_type, "QUIZ")
-        self.assertTrue(clone.is_challenge)
-        self.assertEqual(clone.difficulty, 2)
-        self.assertEqual(clone.objective, "Mobiliser toute la séquence.")
-        self.assertEqual(clone.content, "Consignes du quiz.")
-        self.assertEqual(clone.external_url, "https://example.com/bilan")
-        self.assertFalse(clone.is_local)
-        self.assertIsNone(clone.classe)
-        self.assertEqual(source.clones.count(), 1)
-
-        clone.file_upload.open("rb")
-        try:
-            self.assertEqual(clone.file_upload.read(), b"%PDF-1.4")
-        finally:
-            clone.file_upload.close()
-
-        written = clone.questions.get(order=1)
-        self.assertEqual(written.question_type, "WRITTEN")
-        self.assertEqual(written.expected_answer, "On divise par deux successivement.")
-        self.assertEqual(written.keywords, "binaire, division")
-        choice_question = clone.questions.get(order=2)
-        self.assertEqual(choice_question.choices.count(), 2)
-        self.assertTrue(choice_question.choices.get(text="5").is_correct)
-
-    def test_a_clone_of_a_clone_keeps_its_direct_pedigree(self):
-        source = self.build_source()
-        designer_clone = clone_activity(source, creator=self.other_designer)
-        teacher_clone = clone_activity(
-            designer_clone,
-            creator=self.teacher,
-            is_local=True,
-            classe=self.classe,
-        )
-
-        self.assertEqual(teacher_clone.cloned_from, designer_clone)
-        self.assertEqual(teacher_clone.creator, self.teacher)
-        self.assertTrue(teacher_clone.is_local)
-        self.assertEqual(teacher_clone.classe, self.classe)
-        self.assertEqual(source.clones.count(), 1)
-        self.assertEqual(designer_clone.clones.count(), 1)

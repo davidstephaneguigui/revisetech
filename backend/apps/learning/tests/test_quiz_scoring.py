@@ -1,0 +1,365 @@
+"""Espace élève : accueil, correction des quiz par l'API, badges."""
+from unittest.mock import patch
+
+from django.test import override_settings
+from django.urls import reverse
+from openai import OpenAIError
+
+from ai_services.services import (
+    DEEPSEEK_TIMEOUT_SECONDS,
+    MAX_WRITTEN_ANSWER_LENGTH,
+    DeepSeekService,
+    WrittenAnswerError,
+    score_written_answer,
+)
+from apps.classroom.models import (
+    ActivitySelection,
+)
+from apps.learning.models import (
+    Result,
+)
+from apps.learning.serializers import QuizSerializer
+from apps.pedagogy.models import Activity, Question, SessionActivity
+from apps.testing import RevisetechTestCase
+
+from .helpers import QuizApiMixin
+
+
+class QuizScoringTests(QuizApiMixin, RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence, self.session, self.quiz = self.make_published_quiz(questions=4)
+        self.login(self.student)
+
+    def test_all_correct_answers_give_the_full_score(self):
+        response = self.submit(self.quiz, self.answers(self.quiz))
+        self.assertEqual(
+            response.json(),
+            {"status": "success", "score": 4, "max_score": 4, "feedback": []},
+        )
+
+    def test_a_choice_quiz_returns_no_feedback(self):
+        response = self.submit(self.quiz, self.answers(self.quiz))
+
+        self.assertEqual(response.json()["feedback"], [])
+
+    def test_score_counts_only_correct_answers(self):
+        response = self.submit(self.quiz, self.answers(self.quiz, correct=1))
+        self.assertEqual(response.json()["score"], 1)
+
+    def test_missing_answers_count_as_wrong(self):
+        first = self.quiz.questions.first()
+        wrong = first.choices.get(is_correct=False)
+
+        response = self.submit(self.quiz, {str(first.id): wrong.id})
+
+        self.assertEqual(response.json()["score"], 0)
+        self.assertEqual(response.json()["max_score"], 4)
+
+    def test_choice_from_another_question_is_ignored(self):
+        first, second = list(self.quiz.questions.all())[:2]
+        foreign_choice = second.choices.get(is_correct=True)
+        wrong = second.choices.get(is_correct=False)
+
+        response = self.submit(
+            self.quiz,
+            {str(first.id): foreign_choice.id, str(second.id): wrong.id},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["score"], 0)
+
+    def test_an_empty_submission_is_refused(self):
+        response = self.submit(self.quiz, {})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            {
+                "status": "error",
+                "message": "Réponds à au moins une question avant d'envoyer le quiz.",
+            },
+        )
+        self.assertEqual(Result.objects.count(), 0)
+
+    def test_a_choice_from_another_question_alone_is_refused(self):
+        first, second = list(self.quiz.questions.all())[:2]
+        foreign_choice = second.choices.get(is_correct=True)
+
+        response = self.submit(self.quiz, {str(first.id): foreign_choice.id})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Result.objects.exists())
+
+    def test_result_is_saved_for_the_student(self):
+        self.submit(self.quiz, self.answers(self.quiz, correct=3))
+        result = Result.objects.get()
+        self.assertEqual(
+            (result.student, result.activity, result.score, result.max_score),
+            (self.student, self.quiz, 3, 4),
+        )
+
+    def test_get_request_is_refused(self):
+        response = self.client.get(reverse("api_submit_quiz", args=[self.quiz.id]))
+        self.assertEqual(response.status_code, 405)
+
+    def test_anonymous_user_cannot_submit(self):
+        self.client.logout()
+        response = self.submit(self.quiz, self.answers(self.quiz))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Result.objects.count(), 0)
+
+    def test_correct_answers_are_not_sent_to_the_browser(self):
+        response = self.client.get(reverse("activity_detail", args=[self.quiz.id]))
+        self.assertEqual(response.status_code, 200)
+        for question in response.context["quiz_data"]:
+            for choice in question["choices"]:
+                self.assertEqual(set(choice), {"id", "text"})
+        self.assertNotContains(response, "is_correct")
+
+
+
+class OrderWordsQuizTests(QuizApiMixin, RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence, self.session, _ = self.make_published_quiz()
+        self.quiz = Activity.objects.create(
+            title="Remets la phrase",
+            activity_type="QUIZ",
+        )
+        self.quiz.sessions.add(self.session)
+        SessionActivity.objects.filter(
+            session=self.session,
+            activity=self.quiz,
+        ).update(is_validated=True)
+        ActivitySelection.objects.get_or_create(
+            classe=self.classe,
+            activity=self.quiz,
+            defaults={"is_used": True},
+        )
+        self.words = ["le", "chat", "dort"]
+        self.question = Question.objects.create(
+            activity=self.quiz,
+            text="Remets les mots dans le bon ordre.",
+            order=1,
+            question_type="ORDER_WORDS",
+            payload={"words": self.words},
+        )
+        self.login(self.student)
+
+    def test_the_api_returns_shuffled_items_without_the_answer(self):
+        response = self.client.get(
+            reverse("api_get_quiz", args=[self.quiz.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        question = response.json()["questions"][0]
+        self.assertEqual(sorted(question["items"]), sorted(self.words))
+        self.assertNotEqual(question["items"], self.words)
+        self.assertNotIn("payload", question)
+
+    def test_the_correct_order_gives_one_point(self):
+        response = self.submit(
+            self.quiz,
+            {str(self.question.id): self.words},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["score"], 1)
+        self.assertEqual(response.json()["max_score"], 1)
+
+    def test_a_wrong_order_gives_zero(self):
+        response = self.submit(
+            self.quiz,
+            {str(self.question.id): list(reversed(self.words))},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["score"], 0)
+        self.assertEqual(response.json()["max_score"], 1)
+
+
+
+class FillBlankQuizTests(QuizApiMixin, RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence, self.session, _ = self.make_published_quiz()
+        self.quiz = Activity.objects.create(
+            title="Texte à trous",
+            activity_type="QUIZ",
+        )
+        self.quiz.sessions.add(self.session)
+        SessionActivity.objects.filter(
+            session=self.session,
+            activity=self.quiz,
+        ).update(is_validated=True)
+        ActivitySelection.objects.get_or_create(
+            classe=self.classe,
+            activity=self.quiz,
+            defaults={"is_used": True},
+        )
+        self.question = Question.objects.create(
+            activity=self.quiz,
+            text="Le ___ dort sur le ___.",
+            order=1,
+            question_type="FILL_BLANK",
+            payload={"answers": ["chat", "canapé"]},
+        )
+        self.login(self.student)
+
+    def test_the_api_exposes_the_blank_count_without_the_answers(self):
+        response = self.client.get(
+            reverse("api_get_quiz", args=[self.quiz.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        question = response.json()["questions"][0]
+        self.assertEqual(question["blank_count"], 2)
+        self.assertNotIn("answers", question)
+        self.assertNotIn("payload", question)
+
+    def test_the_correct_blanks_give_one_point(self):
+        response = self.submit(
+            self.quiz,
+            {str(self.question.id): [" CHAT ", "Canapé"]},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["score"], 1)
+        self.assertEqual(response.json()["max_score"], 1)
+
+    def test_a_wrong_blank_gives_zero(self):
+        response = self.submit(
+            self.quiz,
+            {str(self.question.id): ["chien", "canapé"]},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["score"], 0)
+        self.assertEqual(response.json()["max_score"], 1)
+
+
+
+class WrittenQuestionTests(RevisetechTestCase):
+    def test_a_written_question_never_exposes_its_answer(self):
+        _, _, quiz = self.make_published_quiz(questions=0)
+        question = quiz.questions.create(
+            text="Que fait une porte ET à deux entrées ?",
+            question_type="WRITTEN",
+            expected_answer="Sa sortie vaut 1 seulement si les deux entrées valent 1.",
+            keywords="ET, porte logique, sortie",
+        )
+
+        payload = QuizSerializer(quiz).data
+
+        served = payload["questions"][0]
+        self.assertEqual(served["question_type"], "WRITTEN")
+        self.assertNotIn("expected_answer", served)
+        self.assertNotIn("keywords", served)
+        self.assertNotIn(question.expected_answer, str(payload))
+
+
+
+@override_settings(AI_WRITTEN_GRADING_ENABLED=True)
+class WrittenAnswerScoringTests(RevisetechTestCase):
+    class FakeService:
+        def __init__(self, raw):
+            self.raw = raw
+            self.calls = []
+
+        def complete(self, system, user, max_tokens=300):
+            self.calls.append((system, user))
+            return self.raw
+
+    def setUp(self):
+        super().setUp()
+        _, _, self.quiz = self.make_published_quiz()
+
+    def question(self):
+        return Question.objects.create(
+            activity=self.quiz,
+            text="Que fait une porte ET à deux entrées ?",
+            expected_answer="Sa sortie vaut 1 si les deux entrées valent 1.",
+            keywords="ET, porte logique, sortie",
+            question_type="WRITTEN",
+        )
+
+    def test_the_score_and_feedback_are_read_from_the_model_json(self):
+        service = self.FakeService('{"score": 0.75, "feedback": "Presque."}')
+
+        score, feedback = score_written_answer(
+            self.question(), "ma réponse", service=service
+        )
+
+        self.assertEqual((score, feedback), (0.75, "Presque."))
+
+    def test_the_message_carries_the_question_the_answer_and_the_keywords(self):
+        service = self.FakeService('{"score": 1, "feedback": ""}')
+
+        score_written_answer(self.question(), "la sortie vaut 1", service=service)
+
+        _, user_message = service.calls[0]
+        self.assertIn("porte ET", user_message)
+        self.assertIn("deux entrées valent 1", user_message)
+        self.assertIn("ET, porte logique, sortie", user_message)
+        self.assertIn("la sortie vaut 1", user_message)
+
+    def test_the_score_stays_between_zero_and_one(self):
+        service = self.FakeService('{"score": 1.6, "feedback": ""}')
+
+        score, _ = score_written_answer(self.question(), "x", service=service)
+
+        self.assertEqual(score, 1.0)
+
+    def test_a_malformed_answer_raises(self):
+        service = self.FakeService("pas du JSON")
+
+        with self.assertRaises(WrittenAnswerError):
+            score_written_answer(self.question(), "x", service=service)
+
+    def test_an_oversized_answer_is_refused_before_calling_the_model(self):
+        service = self.FakeService('{"score": 1, "feedback": ""}')
+
+        with self.assertRaises(WrittenAnswerError):
+            score_written_answer(
+                self.question(), "x" * (MAX_WRITTEN_ANSWER_LENGTH + 1), service=service
+            )
+
+        self.assertEqual(service.calls, [])
+
+    def test_a_model_failure_becomes_a_written_answer_error(self):
+        class FailingService:
+            def complete(self, system, user, max_tokens=300):
+                raise OpenAIError("panne")
+
+        with self.assertRaises(WrittenAnswerError):
+            score_written_answer(self.question(), "x", service=FailingService())
+
+    @override_settings(DEEPSEEK_API_KEY="")
+    def test_without_a_key_the_service_refuses_to_start(self):
+        with self.assertRaises(WrittenAnswerError):
+            DeepSeekService()
+
+    @override_settings(DEEPSEEK_API_KEY="cle")
+    def test_the_deepseek_client_call_is_bounded(self):
+        with patch("ai_services.services.OpenAI") as client:
+            DeepSeekService()
+
+        client.assert_called_once_with(
+            api_key="cle",
+            base_url="https://api.deepseek.com",
+            timeout=DEEPSEEK_TIMEOUT_SECONDS,
+            max_retries=0,
+        )
+
+    @override_settings(AI_WRITTEN_GRADING_ENABLED=False)
+    def test_the_model_is_not_called_when_grading_is_disabled(self):
+        service = self.FakeService('{"score": 1, "feedback": ""}')
+
+        with self.assertRaises(WrittenAnswerError):
+            score_written_answer(
+                self.question(), "ma réponse", service=service
+            )
+
+        self.assertEqual(service.calls, [])
+

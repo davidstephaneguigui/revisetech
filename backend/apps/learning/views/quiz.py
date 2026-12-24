@@ -2,6 +2,7 @@ import json
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -27,6 +28,8 @@ from apps.pedagogy.views.activities import can_view_unpublished
 
 from ..models import Result
 from .challenges import is_challenge_locked, started_sequence_ids
+
+WRITTEN_GRADING_CACHE_KEY = "written_grading_last_attempt:{}"
 
 
 @require_POST
@@ -116,7 +119,7 @@ def api_submit_quiz(request, activity_id):
             continue
         try:
             graded.append((question, question.choices.get(id=answer)))
-        except (Choice.DoesNotExist, ValueError):
+        except (Choice.DoesNotExist, ValueError, TypeError):
             continue
 
     if not graded:
@@ -129,12 +132,13 @@ def api_submit_quiz(request, activity_id):
         )
 
     if any(question.question_type == "WRITTEN" for question, _ in graded):
-        threshold = timezone.now() - timedelta(seconds=WRITTEN_GRADING_COOLDOWN_SECONDS)
-        if Result.objects.filter(
-            student=request.user,
-            date_attempt__gte=threshold,
-            activity__questions__question_type="WRITTEN",
-        ).exists():
+        now = timezone.now()
+        cache_key = WRITTEN_GRADING_CACHE_KEY.format(request.user.pk)
+        last_attempt = cache.get(cache_key)
+        if last_attempt is not None and (
+            now - last_attempt
+            < timedelta(seconds=WRITTEN_GRADING_COOLDOWN_SECONDS)
+        ):
             return JsonResponse(
                 {
                     "status": "error",
@@ -142,6 +146,11 @@ def api_submit_quiz(request, activity_id):
                 },
                 status=429,
             )
+        cache.set(
+            cache_key,
+            now,
+            timeout=WRITTEN_GRADING_COOLDOWN_SECONDS,
+        )
 
     points = 0.0
     feedbacks = []

@@ -193,7 +193,7 @@ mcp_server.build_server(FakeUser()).run(transport="stdio")
             command=sys.executable,
             args=["-c", self.SNIPPET],
             cwd=str(settings.BASE_DIR),
-            env={"DJANGO_SETTINGS_MODULE": "config.settings_test"},
+            env={**os.environ, "DJANGO_SETTINGS_MODULE": "config.settings_test"},
         )
 
         async def names():

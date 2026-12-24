@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 
 ALLOWED_DOCUMENT_EXTENSIONS = (".docx", ".pptx", ".tex", ".xml")
 MAX_DOCUMENT_BYTES = 512 * 1024
+MAX_DECOMPRESSED_DOCUMENT_BYTES = 5 * 1024 * 1024
 FALLBACK_ENCODINGS = ("utf-8-sig", "cp1252", "latin-1")
 WORD_NAMESPACE = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 DRAWING_NAMESPACE = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
@@ -50,10 +51,20 @@ def _paragraphs(root, namespace):
     return parts
 
 
+def _check_archive_size(archive):
+    """Refuse an Office archive whose decompressed content is too large."""
+    total_size = sum(info.file_size for info in archive.infolist())
+    if total_size > MAX_DECOMPRESSED_DOCUMENT_BYTES:
+        raise ValidationError(
+            "Le document est trop volumineux une fois décompressé."
+        )
+
+
 def _read_word(raw):
     """Return the text of a Word document."""
     try:
         with zipfile.ZipFile(BytesIO(raw)) as archive:
+            _check_archive_size(archive)
             root = ElementTree.fromstring(archive.read("word/document.xml"))
     except OFFICE_ERRORS as error:
         raise ValidationError("Le document Word n’est pas lisible.") from error

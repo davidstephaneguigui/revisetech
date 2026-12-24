@@ -7,7 +7,10 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 
-from apps.authoring.documents import read_editable_document
+from apps.authoring.documents import (
+    MAX_DECOMPRESSED_DOCUMENT_BYTES,
+    read_editable_document,
+)
 
 
 class EditableDocumentTests(SimpleTestCase):
@@ -104,13 +107,22 @@ class EditableDocumentTests(SimpleTestCase):
         with self.assertRaisesMessage(ValidationError, "Word"):
             read_editable_document(upload)
 
+    def test_an_office_archive_that_expands_too_much_is_refused(self):
+        document = _office_zip({
+            "word/document.xml": " " * (MAX_DECOMPRESSED_DOCUMENT_BYTES + 1),
+        })
+        upload = SimpleUploadedFile("cours.docx", document)
+        with self.assertRaisesMessage(ValidationError, "décompressé"):
+            read_editable_document(upload)
 
 
 def _office_zip(members):
-        """Build a minimal Office archive for document reader tests."""
-        buffer = BytesIO()
-        with zipfile.ZipFile(buffer, "w") as archive:
-            for name, content in members.items():
-                archive.writestr(name, content)
-        return buffer.getvalue()
+    """Build a minimal Office archive for document reader tests."""
+    buffer = BytesIO()
+    with zipfile.ZipFile(
+        buffer, "w", compression=zipfile.ZIP_DEFLATED
+    ) as archive:
+        for name, content in members.items():
+            archive.writestr(name, content)
+    return buffer.getvalue()
 

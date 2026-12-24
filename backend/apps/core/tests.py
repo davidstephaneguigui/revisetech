@@ -332,6 +332,8 @@ class VisibilitySnapshotTests(RevisetechTestCase):
     def test_snapshot_covers_every_role(self):
         """The five columns of the visibility table are captured."""
         sequence, _, _ = self.make_published_quiz()
+        draft = self.make_sequence(name="Brouillon")
+        submitted = self.make_sequence(name="Soumise", status="SOUMISE")
 
         with TemporaryDirectory() as directory:
             _, snapshot = self.make_snapshot(directory)
@@ -344,7 +346,9 @@ class VisibilitySnapshotTests(RevisetechTestCase):
             snapshot["personas"]["designer"],
             snapshot["personas"]["other_designer"],
         )
-        self.assertIn(sequence.id, snapshot["designer"]["mine"])
+        self.assertIn(draft.id, snapshot["designer"]["mine"])
+        self.assertIn(submitted.id, snapshot["designer"]["mine"])
+        self.assertNotIn(sequence.id, snapshot["designer"]["mine"])
         self.assertIn(
             sequence.id, snapshot["teacher"]["classes"][0]["assigned_sequences"]
         )

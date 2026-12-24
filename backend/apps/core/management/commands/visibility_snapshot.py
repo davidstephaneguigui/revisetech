@@ -271,6 +271,14 @@ class Command(BaseCommand):
             target = mine if section["key"] == "mine" else others
             for block in section["chapters"]:
                 target.extend(sequence.pk for sequence in block["sequences"])
+        context = self.get_context(client, reverse("designer_dashboard"))
+        mine, others = [], []
+        for section in context["sequence_sections"]:
+            target = mine if section["key"] == "mine" else others
+            for block in section["chapters"]:
+                target.extend(sequence.pk for sequence in block["sequences"])
+        for sequence in context.get("submitted_sequences", []):
+            mine.append(sequence.pk)
 
         return {
             "mine": sorted(mine),

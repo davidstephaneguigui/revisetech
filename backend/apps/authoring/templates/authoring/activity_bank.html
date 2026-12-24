@@ -32,14 +32,14 @@
                 </h2>
                 <div id="clonedActivities" class="accordion-collapse collapse">
                     <div class="accordion-body">
-                        <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-2">
+                        <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-2">
                             {% for activity in clones %}
                                 {% include 'authoring/_cloned_activity_card.html' %}
                             {% endfor %}
                         </div>
                         {% if more_clones %}
                             <div class="collapse mt-2" id="moreClonedActivities">
-                                <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-2">
+                                <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-2">
                                     {% for activity in more_clones %}
                                         {% include 'authoring/_cloned_activity_card.html' %}
                                     {% endfor %}
@@ -95,7 +95,7 @@
                     role="tabpanel"
                 >
                     {% if tab.activities %}
-                        <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-2">
+                        <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-2">
                             {% for activity in tab.activities %}
                                 <div class="col">
                                     <article class="card h-100 border-0 shadow-sm rounded-4 position-relative">

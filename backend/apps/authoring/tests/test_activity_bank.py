@@ -33,7 +33,8 @@ class ActivityBankTests(RevisetechTestCase):
         )
         self.assertContains(response, quiz.title)
         self.assertContains(response, accepted.title)
-        self.assertContains(response, "row-cols-lg-6")
+        self.assertContains(response, "row-cols-lg-4")
+        self.assertNotContains(response, "row-cols-lg-6")
         self.assertNotContains(response, 'name="class_id"')
 
     def test_challenges_live_in_the_purple_tab_and_not_in_type_tabs(self):
@@ -158,6 +159,7 @@ class ActivityBankTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["bank_mode"], "teacher")
         self.assertContains(response, quiz.title)
+        self.assertContains(response, "row-cols-lg-4")
         self.assertContains(response, 'name="class_id"')
 
     def test_teacher_cannot_open_the_designer_bank(self):

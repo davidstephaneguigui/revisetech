@@ -211,7 +211,7 @@ def session_detail(request, subject_id, chapter_id, sequence_id, session_id):
 @require_POST
 @is_teacher
 def assign_sequence(request, subject_id, chapter_id, sequence_id):
-    """Affecte une séquence prescriptible à une classe de l'enseignant."""
+    """Assign an assignable sequence to one of the teacher's classes."""
     sequence = get_object_or_404(
         get_assignable_sequences(request.user),
         id=sequence_id,

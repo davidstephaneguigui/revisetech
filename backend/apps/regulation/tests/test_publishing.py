@@ -1,4 +1,4 @@
-"""Cycle de vie côté régulateur : visibilité du chapitre, second avis, dévalidation."""
+"""Lifecycle on the regulator side: chapter visibility, second review, invalidation."""
 from django.urls import reverse
 
 from apps.classroom.models import ActivitySelection, SessionCompletion
@@ -128,7 +128,7 @@ class RegulatorPagesTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_student_cannot_read_a_draft_through_the_exam_page(self):
-        """Rapport 2.2 : regulator_sequence_exam n'a pas de contrôle de rôle."""
+        """Report 2.2: regulator_sequence_exam has no role check."""
         self.login(self.student)
         response = self.client.get(reverse("regulator_sequence_exam", args=[self.draft.id]))
         self.assertEqual(response.status_code, 403)

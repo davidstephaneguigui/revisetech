@@ -1,4 +1,4 @@
-"""Consultation des contenus : ce que l'élève voit, intégrité des données."""
+"""Content browsing: what the student sees, data integrity."""
 from datetime import timedelta
 from io import StringIO
 
@@ -42,7 +42,7 @@ class StudentVisibilityTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_posting_to_the_activity_page_creates_no_result(self):
-        """Rapport 3.2 : l'ancienne page ne doit plus enregistrer de résultat."""
+        """Report 3.2: the old page must no longer record a result."""
         self.client.post(reverse("activity_detail", args=[self.quiz.id]), {})
 
         self.assertFalse(
@@ -162,7 +162,7 @@ class DataIntegrityTests(RevisetechTestCase):
         self.assertEqual(self.make_sequence().status, "EN_COURS")
 
     def test_deleting_a_designer_keeps_the_sequences(self):
-        """Rapport 1 (point du 7 novembre) : CASCADE sur le créateur supprime ses contenus."""
+        """Report 1 (item from 7 November): CASCADE on the creator deletes their content."""
         sequence = self.make_sequence(status="VALIDEE")
 
         self.designer.delete()

@@ -1,4 +1,4 @@
-"""Espace élève : accueil, correction des quiz par l'API, badges."""
+"""Student space: home, quiz grading API, badges."""
 import json
 
 from django.contrib.sessions.middleware import SessionMiddleware

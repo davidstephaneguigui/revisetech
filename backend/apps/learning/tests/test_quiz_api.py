@@ -1,4 +1,4 @@
-"""Espace élève : accueil, correction des quiz par l'API, badges."""
+"""Student space: home, quiz grading API, badges."""
 import json
 from datetime import timedelta
 from unittest.mock import patch
@@ -185,7 +185,7 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
 
 class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
     def test_student_cannot_submit_a_draft_quiz(self):
-        """Rapport 2.3 : l'API n'applique pas les règles d'accès de la page du quiz."""
+        """Report 2.3: the API does not apply the access rules of the quiz page."""
         draft = self.make_sequence(status="EN_COURS")
         quiz = self.make_quiz(self.make_session(draft))
         self.login(self.student)
@@ -194,14 +194,14 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
         self.assertIn(response.status_code, (403, 404))
 
     def test_student_cannot_submit_a_quiz_of_another_class(self):
-        """Rapport 2.3 : un élève hors de la classe peut enregistrer un résultat."""
+        """Report 2.3: a student outside the class can record a result."""
         _, _, quiz = self.make_published_quiz()
         self.login(self.outsider)
         self.submit(quiz, self.answers(quiz))
         self.assertEqual(Result.objects.count(), 0)
 
     def test_the_author_cannot_submit_a_draft_quiz(self):
-        """Rapport 3.5 : un quiz en brouillon ne s'écrit pas au nom de son auteur."""
+        """Report 3.5: a draft quiz is not recorded under its author's name."""
         draft = self.make_sequence(status="EN_COURS")
         quiz = self.make_quiz(self.make_session(draft))
 
@@ -216,7 +216,7 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
         self.assertFalse(Result.objects.filter(student=self.designer).exists())
 
     def test_an_enrolled_teacher_cannot_submit_a_quiz(self):
-        """Rapport 3.5 : un enseignant inscrit dans une classe ne signe pas un résultat."""
+        """Report 3.5: a teacher enrolled in a class does not sign a result."""
         _, _, quiz = self.make_published_quiz()
         self.classe.students.add(self.teacher)
 
@@ -305,7 +305,7 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
                 )
 
     def test_error_response_does_not_leak_python_messages(self):
-        """Rapport 2.3 : le message d'exception brut est renvoyé au navigateur."""
+        """Report 2.3: the raw exception message is returned to the browser."""
         _, _, quiz = self.make_published_quiz()
         self.login(self.student)
         response = self.client.post(

@@ -23,12 +23,12 @@ def reject_sequence(request, sequence_id):
     
     form = DevalidationForm(request.POST)
     if form.is_valid():
-        # On récupère les données du formulaire sans le sauvegarder
+        # Read the form data without saving it
         reason = form.cleaned_data.get('reason', 'OTHER')
         comment = form.cleaned_data.get('comment', '')
         
         try:
-            # On utilise le workflow centralisé (qui gère le statut + l'historique)
+            # Use the centralised workflow (handles status + history)
             workflow.apply(sequence, "reject_content", request.user, comment, reason)
             messages.warning(request, f"La séquence '{sequence.name}' a été rejetée.")
         except (ValueError, PermissionDenied) as e:
@@ -123,7 +123,7 @@ def submit_content(request, sequence_id):
     sequence = get_object_or_404(Sequence, id=sequence_id, creator=request.user)
 
     try:
-        # Utilisation du workflow centralisé (gère la vérification du statut EN_COURS -> SOUMISE)
+        # Use the centralised workflow (checks the EN_COURS -> SOUMISE status)
         workflow.apply(sequence, "submit_content", request.user)
         messages.success(request, "Le contenu de la séquence a été soumis au régulateur pour validation.")
     except (ValueError, PermissionDenied) as e:

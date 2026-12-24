@@ -1,4 +1,4 @@
-"""Validation par le régulateur : contenu, rejet, second avis."""
+"""Regulator validation: content, rejection, second review."""
 
 from django.urls import reverse
 
@@ -205,7 +205,7 @@ class RegulatorPagesTests(RevisetechTestCase):
         self.assertEqual(list(response.context["other_sequences"]), [other])
 
     def test_chapter_detail_page_opens(self):
-        """Rapport 3.10 : le template regulator_chapter_detail.html n'existe pas."""
+        """Report 3.10: the regulator_chapter_detail.html template does not exist."""
         self.login(self.regulator2)
         response = self.client.get(reverse("regulator_chapter_detail", args=[self.chapter.id]))
         self.assertEqual(response.status_code, 200)

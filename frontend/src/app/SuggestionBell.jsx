@@ -27,7 +27,7 @@ async function fetchSuggestions(signal) {
   return response.json();
 }
 
-/** La cloche des suggestions de l'arène, avec son reste à lire. */
+/** The arena suggestion bell, with its unread count. */
 export default function SuggestionBell() {
   const [suggestions, setSuggestions] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -89,7 +89,7 @@ export default function SuggestionBell() {
 
       setSuggestions((current) => current.filter((item) => !item.is_read));
     } catch {
-      // Le prochain chargement lira l'état du serveur.
+      // The next load will read the server state.
     }
   };
 

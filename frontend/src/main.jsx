@@ -6,7 +6,7 @@ import SlideViewer from './shared/players/SlideViewer';
 import WhiteboardPlayer from './shared/players/WhiteboardPlayer';
 import WhiteboardViewer from './shared/players/WhiteboardViewer';
 
-// --- 1. L'ARÈNE (SPA) : Gère le Hub, le Classeur, etc. ---
+// --- 1. THE ARENA (SPA): handles the Hub, the Notebook, etc. ---
 const arenaRoot = document.getElementById('arena-root');
 if (arenaRoot) {
   ReactDOM.createRoot(arenaRoot).render(
@@ -16,7 +16,7 @@ if (arenaRoot) {
   );
 }
 
-// --- 2. Les Îlots indépendants (pour l'instant) ---
+// --- 2. Standalone islands (for now) ---
 const quizRoot = document.getElementById('react-quiz-root');
 if (quizRoot) {
   ReactDOM.createRoot(quizRoot).render(

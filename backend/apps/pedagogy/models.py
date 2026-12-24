@@ -21,7 +21,7 @@ ALLOWED_ATTACHMENT_EXTENSIONS = [
 ]
 
 class SequenceStatus(models.TextChoices):
-    """Les quatre états du cycle de vie d'une séquence."""
+    """The four lifecycle states of a sequence."""
 
     EN_COURS = "EN_COURS", "En cours"
     SOUMISE = "SOUMISE", "Soumise"
@@ -30,7 +30,7 @@ class SequenceStatus(models.TextChoices):
 
 
 class ArchiveReason(models.TextChoices):
-    """Motif d'archivage d'une séquence."""
+    """Archive reason of a sequence."""
 
     REJETEE = "REJETEE", "Rejetée"
     ABANDONNEE = "ABANDONNEE", "Abandonnée"
@@ -197,7 +197,7 @@ class Session(models.Model):
         help_text="Si décoché, l'élève ne peut pas mettre cette séance en attente.",
     )
 
-    # Validation sélective (lot 1)
+    # Selective validation (batch 1)
     is_validated = models.BooleanField(default=False, verbose_name="Séance validée")
     validated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -222,7 +222,7 @@ class Session(models.Model):
 
 
 class ChallengeDifficulty(models.IntegerChoices):
-    """L'échelle à trois étoiles d'un défi."""
+    """The three-star scale of a challenge."""
 
     DISCOVERY = 1, "Une étoile — découverte"
     COURSE = 2, "Deux étoiles — dans le périmètre du cours"
@@ -315,10 +315,9 @@ class Activity(models.Model):
 
 
 class SessionActivity(models.Model):
-    """Lien entre une séance et une activité, avec sa validation.
+    """Link between a session and an activity, with its validation.
 
-    Une activité peut appartenir à plusieurs séances : la validation d'une
-    activité se décide donc séance par séance, pas sur l'activité elle-même.
+    An activity can belong to several sessions: validating an activity is therefore decided session by session, not on the activity itself.
     """
 
     session = models.ForeignKey(
@@ -393,7 +392,7 @@ class SessionPhase(models.Model):
 
 
 class QuestionType(models.TextChoices):
-    """Type de question du lecteur de quiz."""
+    """Question type for the quiz player."""
 
     CHOICE = "CHOICE", "Choix multiple"
     WRITTEN = "WRITTEN", "Réponse écrite"

@@ -1,4 +1,4 @@
-"""Consultation des contenus : ce que l'élève voit, intégrité des données."""
+"""Content browsing: what the student sees, data integrity."""
 import tempfile
 
 from django.core.files.uploadedfile import SimpleUploadedFile

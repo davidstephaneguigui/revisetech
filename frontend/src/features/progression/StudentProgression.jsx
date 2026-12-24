@@ -31,7 +31,7 @@ async function fetchProgram(signal) {
   return fetchJson('/eleve/api/progression/', signal);
 }
 
-/** Affiche la progression de l'élève : séquences ordonnées, séances dépliables. */
+/** Display the student's progress: ordered sequences, collapsible sessions. */
 export default function StudentProgression() {
   const [sequences, setSequences] = useState(null);
   const [error, setError] = useState('');
@@ -197,7 +197,7 @@ export default function StudentProgression() {
           [sequenceId]: sessions,
         }));
       } catch {
-        // L'erreur d'ordre est déjà affichée.
+        // The order error is already displayed.
       }
     } finally {
       setIsSaving(false);

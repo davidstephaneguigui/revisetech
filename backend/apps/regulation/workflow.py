@@ -5,9 +5,9 @@ from django.utils.translation import gettext as _
 from apps.pedagogy.models import ArchiveReason, SequenceStatus, SessionActivity
 from apps.regulation.models import ReviewAction
 
-# Dictionnaire des transitions autorisées
+# Allowed transitions dictionary
 # Format : "action": (statuts_de_depart, statut_d_arrivee, role_requis)
-# Un role_requis a None designe une action automatique, sans utilisateur.
+# A role_requis of None means an automatic action, without a user.
 TRANSITIONS = {
     "submit_content": ({"EN_COURS"}, "SOUMISE", "Concepteur"),
     "cancel_submission": ({"SOUMISE"}, "EN_COURS", "Concepteur"),
@@ -18,9 +18,9 @@ TRANSITIONS = {
     "abandon": ({"VALIDEE"}, "ARCHIVEE", "Régulateur"),
     "auto_archive": ({"SOUMISE"}, "ARCHIVEE", None),
 }
-# Motif d'archivage, déduit de l'action.
-# À ne pas confondre avec le paramètre `reason` de apply(), qui décrit
-# pourquoi le régulateur a refusé (ReviewAction.reason).
+# Archive reason, derived from the action.
+# Do not confuse with the `reason` parameter of apply(), which describes
+# why the regulator refused (ReviewAction.reason).
 ARCHIVE_REASONS = {
     "reject_content": ArchiveReason.REJETEE,
     "abandon": ArchiveReason.ABANDONNEE,
@@ -44,8 +44,8 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
 
     sources, target, required_role = TRANSITIONS[action]
 
-    # 1. Vérification du rôle (en tenant compte de la hiérarchie)
-    # Une action automatique n'a pas de rôle : sa ligne vaut None.
+    # 1. Check the role (accounting for the hierarchy)
+    # An automatic action has no role: its row is None.
     from apps.accounts.decorators import get_user_roles
 
     if required_role is not None:
@@ -53,7 +53,7 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
         if required_role not in user_roles:
             raise PermissionDenied(_("Vous n’avez pas le rôle requis pour cette action."))
 
-    # 2. Vérification du statut actuel
+    # 2. Check the current status
     if sequence.status not in sources:
         raise ValueError(
             _("Transition impossible depuis le statut « %(status)s ».")
@@ -82,7 +82,7 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
         if sequence.needs_second_review and sequence.first_regulator_id == user.pk:
             raise PermissionDenied(_("Un autre régulateur doit donner le second avis."))
 
-    # 3. Mise à jour du statut de la séquence
+    # 3. Update the sequence status
     previous = sequence.status
     sequence.status = target
     if comment and action in ["validate_content"]:

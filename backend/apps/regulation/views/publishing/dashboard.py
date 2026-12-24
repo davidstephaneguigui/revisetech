@@ -8,7 +8,7 @@ from apps.pedagogy.models import Chapter, Sequence
 @login_required
 @is_regulator
 def regulator_publishing_dashboard(request):
-    # On met 'second_reviews' par défaut
+    # Default to 'second_reviews'
     open_section = request.GET.get('section', 'second_reviews')
     
     chapters = Chapter.objects.all().order_by('name')
@@ -17,7 +17,7 @@ def regulator_publishing_dashboard(request):
     for chapter in chapters:
         seqs = Sequence.objects.filter(chapter=chapter)
         
-        # Préparation des listes selon la section
+        # Prepare lists according to the section
         in_preparation = seqs.filter(status='EN_COURS') if open_section in ['', 'in_preparation'] else []
         to_publish = seqs.filter(status='VALIDEE', needs_second_review=False) if open_section in ['', 'to_publish'] else []
         second_reviews = seqs.filter(status='VALIDEE', needs_second_review=True) if open_section in ['', 'second_reviews'] else []

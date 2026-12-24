@@ -152,7 +152,7 @@ def api_mark_suggestion_read(request, suggestion_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def api_clear_read_suggestions(request):
-    """Efface les suggestions que l'élève a déjà lues."""
+    """Clear the suggestions the student has already read."""
     if is_catalogue(request):
         return Response(
             {"error": "L'aperçu du catalogue est en lecture seule."}, status=403

@@ -16,7 +16,7 @@ from apps.pedagogy.models import Sequence, Session
 def sequence_stats(request, sequence_id):
     sequence = get_object_or_404(Sequence, id=sequence_id)
     
-    # Sécurité : accessible aux Enseignants, Régulateurs et aux Administrateurs uniquement
+    # Safety: accessible to Teachers, Regulators and Administrators only
     user = request.user
     is_regulator = user.groups.filter(name__in=['Régulateur', 'Administrateur']).exists()
     is_teacher = user.groups.filter(name='Enseignant').exists()
@@ -24,16 +24,16 @@ def sequence_stats(request, sequence_id):
     if not (is_regulator or is_teacher):
         return redirect('dashboard_home')
 
-    # --- SÉCURITÉ 3.6 : Un enseignant ne voit que ses propres classes ---
+    # --- SECURITY 3.6: A teacher only sees their own classes ---
     if is_regulator:
         classes = sequence.classes.all()
     else:
         classes = sequence.classes.filter(main_teacher=user)
 
-    # Stats globales (attention : si un prof, ce sera la globale de la séquence, on pourrait aussi la limiter à ses classes si on voulait)
+    # Global stats (note: for a teacher this is the sequence-wide total; it could be limited to their classes if desired)
     global_avg, global_min, global_max, global_count = compute_sequence_stats(sequence)
 
-    # Stats par classe (uniquement les classes autorisées)
+    # Stats per class (authorized classes only)
     classes_stats = []
     for classe in classes:
         avg, min_s, max_s, count = compute_sequence_stats(sequence, classe)
@@ -68,8 +68,8 @@ def regulator_sequence_exam(request, sequence_id):
         {'label': sequence.name, 'url': None}
     ]
 
-    # On récupère les régulateurs pour la demande de second avis
-    # (On exclut le premier régulateur si possible, sinon on prend tous les régulateurs)
+    # Fetch regulators for the second-review request
+    # (Exclude the first regulator if possible, otherwise take every regulator)
     User = get_user_model()
     available_regulators = User.objects.filter(groups__name='Régulateur')
     if sequence.first_regulator:

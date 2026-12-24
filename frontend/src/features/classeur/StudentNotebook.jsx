@@ -157,7 +157,7 @@ export default function StudentNotebook() {
             })}
           </ul>
 
-          {/* 4. Séquences du chapitre */}
+          {/* 4. Chapter sequences */}
           {visibleSequences.length === 0 ? (
             <div className="text-center text-muted mt-4">
               Aucune séquence dans ce chapitre.

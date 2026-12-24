@@ -22,7 +22,7 @@ export default function SlideViewer({ slides: propsSlides, onComplete }) {
   const handleComplete = () => {
     alert("Félicitations, tu as terminé cette lecture !");
     
-    // On déclenche la redirection passée par le parent
+    // Trigger the redirect passed by the parent
     if (onComplete) {
       onComplete();
     }

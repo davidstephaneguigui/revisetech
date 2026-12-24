@@ -29,7 +29,7 @@ CATALOGUE_IDENTITY = {
 
 
 def arena_data(student):
-    """Les données que la SPA attend dans #student-hub-data."""
+    """The data the SPA expects in #student-hub-data."""
     return {
         'firstName': student.first_name or student.get_username(),
         'lastName': student.last_name,

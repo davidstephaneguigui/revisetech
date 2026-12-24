@@ -1,4 +1,4 @@
-"""Espace élève : accueil, correction des quiz par l'API, badges."""
+"""Student space: home, quiz grading API, badges."""
 from unittest.mock import patch
 
 from django.test import override_settings

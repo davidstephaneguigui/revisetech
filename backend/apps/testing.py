@@ -48,7 +48,7 @@ class RevisetechTestCase(TestCase):
         if not hasattr(self, 'admin'): self.admin = make_user("admin", "Administrateur")
 
     def setUp(self):
-        # On crée les utilisateurs ET les objets de base (matière, chapitre, classe)
+        # Create the users AND the base objects (subject, chapter, class)
         self._ensure_base_objects()
 
     def _ensure_base_objects(self):
@@ -72,7 +72,7 @@ class RevisetechTestCase(TestCase):
 
     def make_session(self, sequence, order=1, name="Séance", **kwargs):
         self._ensure_users()
-        # Si le nom par défaut est utilisé, on ajoute l'ordre pour qu'ils soient uniques
+        # If the default name is used, append the order to keep them unique
         if name == "Séance":
             name = f"Séance {order}"
         return Session.objects.create(sequence=sequence, order=order, name=name, objective="Objectif", **kwargs)

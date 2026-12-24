@@ -15,7 +15,7 @@ export default function ArenaHeader({ student = {} }) {
   const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
   const closeMenu = () => setIsMenuOpen(false);
 
-  // Récupération du CSRF Token
+  // Retrieve the CSRF token
   const getCookie = (name) => {
     let cookieValue = null;
     if (document.cookie && document.cookie !== '') {
@@ -31,13 +31,13 @@ export default function ArenaHeader({ student = {} }) {
     return cookieValue;
   };
 
-  // Déconnexion sécurisée (POST)
+  // Secure logout (POST)
   const handleLogout = async (e) => {
     e.preventDefault();
     const csrfToken = getCookie('csrftoken');
     
     try {
-      // On envoie le POST vers la bonne URL
+      // Send the POST to the correct URL
       await fetch('/logout/', {
         method: 'POST',
         headers: {
@@ -45,7 +45,7 @@ export default function ArenaHeader({ student = {} }) {
           'Content-Type': 'application/json'
         }
       });
-      // On redirige vers la page de login qui existe (sans le /accounts/)
+      // Redirect to the existing login page (without /accounts/)
       window.location.href = '/login/'; 
     } catch (error) {
       console.error("Erreur lors de la déconnexion", error);
@@ -140,7 +140,7 @@ export default function ArenaHeader({ student = {} }) {
               <span className="btn btn-light rounded-circle p-2 fs-5"><Icon name="help" /></span>
             </a>
 
-            {/* Déconnexion */}
+            {/* Logout */}
             <a
               href="/accounts/logout/"
               onClick={handleLogout}

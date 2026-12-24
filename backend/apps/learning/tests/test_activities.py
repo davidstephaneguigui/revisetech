@@ -1,4 +1,4 @@
-"""Espace élève : accueil, correction des quiz par l'API, badges."""
+"""Student space: home, quiz grading API, badges."""
 
 from django.urls import reverse
 
@@ -21,7 +21,7 @@ from apps.testing import RevisetechTestCase
 
 class SequenceActivitiesTests(RevisetechTestCase):
     def test_listing_keeps_activities_of_included_sessions(self):
-        """Une activité publiée d'une séance incluse reste visible pour l'élève."""
+        """A published activity in an included session remains visible to the student."""
         sequence, _, quiz = self.make_published_quiz()
         self.login(self.student)
 
@@ -33,10 +33,9 @@ class SequenceActivitiesTests(RevisetechTestCase):
         self.assertEqual([item["id"] for item in response.json()], [quiz.id])
 
     def test_listing_hides_activities_of_sessions_excluded_from_the_class(self):
-        """Masque les activités d'une séance retirée du programme de la classe.
+        """Hide activities from a session removed from the class programme.
 
-        La liste doit appliquer la même règle que `can_student_access_activity`,
-        sinon l'élève voit une activité qu'il ne peut pas ouvrir.
+        The list must apply the same rule as `can_student_access_activity`, otherwise the student sees an activity they cannot open.
         """
         sequence, session, _ = self.make_published_quiz()
         SessionCompletion.objects.filter(

@@ -1,4 +1,4 @@
-"""Matrice des transitions du cycle de vie d'une séquence."""
+"""Transition matrix of a sequence lifecycle."""
 from datetime import timedelta
 
 from django.utils import timezone

@@ -1,4 +1,4 @@
-"""Consultation des contenus : ce que l'élève voit, intégrité des données."""
+"""Content browsing: what the student sees, data integrity."""
 
 from django.urls import reverse
 
@@ -13,7 +13,7 @@ from apps.testing import RevisetechTestCase
 
 
 class HierarchicalPathTests(RevisetechTestCase):
-    """L'adresse porte ses parents, et l'ancienne adresse renvoie."""
+    """The address carries its parents, and the old address redirects."""
 
     def test_chapter_is_served_under_its_own_subject(self):
         self.login(self.designer)
@@ -83,7 +83,7 @@ class HierarchicalPathTests(RevisetechTestCase):
 
 
 class ContentsPagesTests(RevisetechTestCase):
-    """Mes contenus : de la matière à la séance, un niveau par page."""
+    """My content: from subject to session, one level per page."""
 
     def test_catalogue_is_closed_to_a_teacher_and_a_student(self):
         sequence = self.make_sequence()
@@ -183,7 +183,7 @@ class ContentsPagesTests(RevisetechTestCase):
 
 
 class TeacherCatalogueTests(RevisetechTestCase):
-    """La pile enseignant ne montre que les séquences affectables."""
+    """The teacher stack only shows assignable sequences."""
 
     def setUp(self):
         super().setUp()
@@ -353,7 +353,7 @@ class TeacherCatalogueTests(RevisetechTestCase):
 
 
 class LegacyAddressTests(RevisetechTestCase):
-    """Les anciennes adresses mènent au catalogue en un seul saut."""
+    """Old addresses lead to the catalogue in a single hop."""
 
     def setUp(self):
         super().setUp()
@@ -407,7 +407,7 @@ class LegacyAddressTests(RevisetechTestCase):
         )
 
     def test_a_double_account_keeps_the_designer_catalogue(self):
-        """Un concepteur porte aussi Enseignant ; l'ancienne adresse reste concepteur."""
+        """A designer also holds Enseignant; the old address remains designer."""
         self.login(self.designer)
         self.assertPermanentRedirect(
             "/mes-contenus/",

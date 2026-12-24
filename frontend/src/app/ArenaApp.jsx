@@ -21,7 +21,7 @@ export default function ArenaApp() {
 
   return (
     <BrowserRouter basename="/eleve">
-      {/* Le Header est là, visible sur toutes les pages */}
+      {/* The Header is here, visible on every page */}
       <ArenaHeader student={student} />
       
       <Routes>

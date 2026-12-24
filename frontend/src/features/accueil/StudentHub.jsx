@@ -89,7 +89,7 @@ export default function StudentHub() {
                   aspectRatio: '4 / 3'
                 }}
               >
-                {/* Icône : Taille fluide */}
+                {/* Icon: fluid size */}
                 <div className="mb-2" style={{ fontSize: 'clamp(1.5rem, 4vw, 3rem)' }}>
                   {card.icon}
                 </div>

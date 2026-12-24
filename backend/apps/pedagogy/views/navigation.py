@@ -12,7 +12,7 @@ from .activities import can_view_unpublished
 
 
 def _catalogue_context(prefix, label):
-    """Routes et libellé du catalogue pour un espace donné."""
+    """Catalogue routes and label for a given space."""
     return {
         "index": f"{prefix}_index",
         "subject": f"{prefix}_subject",
@@ -28,13 +28,13 @@ TEACHER_CATALOGUE = _catalogue_context("teacher_catalogue", "Bibliothèque de s�
 
 
 def _class_query(request):
-    """Chaîne de requête qui garde la classe choisie à travers les niveaux."""
+    """Query string that keeps the selected class across levels."""
     class_id = request.GET.get("classe", "")
     return f"?classe={class_id}" if class_id.isdigit() else ""
 
 
 def _content_trail(subject, chapter=None, sequence=None, session=None, catalogue=DESIGNER_CATALOGUE):
-    """Fil d'Ariane des contenus, construit depuis la donnée."""
+    """Content breadcrumbs, built from data."""
     trail = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
         {"label": catalogue["label"], "url": reverse(catalogue["index"])},
@@ -75,7 +75,7 @@ def _content_trail(subject, chapter=None, sequence=None, session=None, catalogue
 
 
 def _contents_index(request, sequence_scope=None, catalogue=DESIGNER_CATALOGUE):
-    """Liste les matières qui portent du contenu."""
+    """List subjects that carry content."""
     subjects = Matiere.objects.filter(chapters__isnull=False)
     if sequence_scope is not None:
         subjects = subjects.filter(chapters__sequences__in=sequence_scope)
@@ -238,7 +238,7 @@ def session_detail(request, subject_id, chapter_id, sequence_id, session_id):
 
 
 def activity_detail(request, activity_id):
-    """Affiche le contenu d'une activité."""
+    """Display an activity's content."""
     activity = get_object_or_404(Activity, id=activity_id)
 
     if not can_view_unpublished(request.user) and not can_student_access_activity(request.user, activity):
@@ -267,7 +267,7 @@ def activity_detail(request, activity_id):
 
 
 def _catalogue_route(name, user):
-    """Route du catalogue ouverte à ce compte, selon son espace."""
+    """Catalogue route open to this account, depending on its space."""
     roles = get_user_roles(user)
     if "Concepteur" in roles:
         return f"catalogue_{name}"
@@ -280,13 +280,13 @@ def _catalogue_route(name, user):
 
 @login_required
 def contents_index_legacy(request):
-    """Renvoie l'ancienne entrée vers le catalogue."""
+    """Redirect the old entry to the catalogue."""
     return redirect(_catalogue_route("index", request.user), permanent=True)
 
 
 @login_required
 def subject_detail_legacy(request, subject_id):
-    """Renvoie l'ancienne adresse de matière vers le catalogue."""
+    """Redirect the old subject address to the catalogue."""
     get_object_or_404(Matiere, id=subject_id)
     target = _catalogue_route("subject", request.user)
     if target == "teacher_catalogue_index":
@@ -299,7 +299,7 @@ def subject_detail_legacy(request, subject_id):
 
 @login_required
 def chapter_detail_legacy(request, chapter_id, subject_id=None):
-    """Renvoie une ancienne adresse de chapitre vers le catalogue."""
+    """Redirect an old chapter address to the catalogue."""
     filters = {"id": chapter_id}
     if subject_id is not None:
         filters["matiere_id"] = subject_id
@@ -321,7 +321,7 @@ def chapter_detail_legacy(request, chapter_id, subject_id=None):
 @login_required
 def sequence_detail_legacy(request, sequence_id, subject_id=None,
                            chapter_id=None):
-    """Renvoie une ancienne adresse de séquence vers le catalogue."""
+    """Redirect an old sequence address to the catalogue."""
     filters = {"id": sequence_id}
     if chapter_id is not None:
         filters["chapter_id"] = chapter_id
@@ -340,7 +340,7 @@ def sequence_detail_legacy(request, sequence_id, subject_id=None,
 @login_required
 def session_detail_legacy(request, session_id, subject_id=None,
                           chapter_id=None, sequence_id=None):
-    """Renvoie une ancienne adresse de séance vers le catalogue."""
+    """Redirect an old session address to the catalogue."""
     filters = {"id": session_id}
     if sequence_id is not None:
         filters["sequence_id"] = sequence_id

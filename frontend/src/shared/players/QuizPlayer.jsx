@@ -179,7 +179,7 @@ export default function QuizPlayer({
         
         <div className="d-flex justify-content-center gap-3">
            <button 
-             onClick={onComplete} // <-- Utilisation de la prop onComplete
+             onClick={onComplete} // <-- Uses the onComplete prop
              className="btn btn-primary rounded-pill px-4"
              style={{ backgroundColor: '#6a1b9a', borderColor: '#6a1b9a' }}
            >

@@ -18,7 +18,7 @@ class ReviewAction(models.Model):
         ('ABANDON', "Abandon"),
         ('AUTO_ARCHIVE', "Archivage automatique"),
         ('ADJUST_VALIDATION', "Ajustement de la validation"),
-        # Hérités du cycle de vie précédent, conservés jusqu'au lot 8.
+        # Inherited from the previous lifecycle, kept until batch 8.
         ('INVALIDATE_INTENT', "Annulation de l'intention"),
         ('PUBLISH', "Publication"),
         ('UNPUBLISH', "Dépublication"),

@@ -1,4 +1,4 @@
-"""Services du domaine pédagogique."""
+"""Pedagogy domain services."""
 
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -18,11 +18,9 @@ from .models import (
 
 @transaction.atomic
 def fork_sequence(original, author, comment=""):
-    """Crée une variante modifiable de `original`, prête à être retravaillée.
+    """Create an editable copy of `original`, ready to be reworked.
 
-    Les séances et le plan prévisionnel sont copiés ; les activités sont
-    seulement référencées, car une activité appartient au catalogue et peut
-    servir plusieurs séquences.
+    Sessions and the planned schedule are copied; activities are only referenced, because an activity belongs to the catalogue and can serve several sequences.
     """
     variant = Sequence.objects.create(
         name=original.name,

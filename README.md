@@ -157,6 +157,11 @@ join its JSON schema and paste the model's answer into the matching "Schéma et
 prompt" page. Designer generation creates draft content; teacher generation
 prefills the local activity form before saving.
 
+AI use is governed by [docs/ai.md](docs/ai.md). Written-answer grading is
+disabled by default (`AI_WRITTEN_GRADING_ENABLED=False`) and must remain off
+until the data protection officer has given an opinion and students and their
+families have been informed.
+
 
 ## Tests and checks
 

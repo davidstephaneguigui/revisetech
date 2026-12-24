@@ -10,7 +10,8 @@ see [Branches](#branches) for how the two are kept in sync.
 | `build.sh` | `podman build` wrapper, run from the repository root |
 | `entrypoint.sh` | Waits for PostgreSQL, applies migrations, starts Gunicorn |
 | `wait_for_db.py` | psycopg poll used by the entrypoint |
-| `ec2-demo.sh` | EC2 demo: Quadlet units, linger, EC2 metadata, security-group hint |
+| `ec2-demo.sh` | EC2 deployment: Quadlet, Caddy/TLS, linger, S3 backups, security-group hint |
+| `backup.sh` | Daily verified PostgreSQL and media backup, local rotation, S3 upload |
 | `debian-demo.sh` | Debian/Ubuntu rehearsal: network fallback, smoke tests |
 | `alma-linux.sh` | AlmaLinux/Rocky/RHEL install: dnf, firewalld, smoke tests |
 | `compose.public.yaml` | Server deployment: PostgreSQL + web + Caddy/TLS, named volumes |
@@ -62,39 +63,63 @@ The build has two stages: Node 24 builds the SPA, Python 3.13 installs the
 runtime requirements and collects static files. The final image runs as UID
 10001 and exposes port 8000.
 
-## Demo on EC2 (POC)
+## Deploy on EC2
 
-`ec2-demo.sh` installs Podman, builds the image, creates two named volumes
-(`revisetech-demo-pgdata` for PostgreSQL, `revisetech-demo-media` for uploads),
-writes three Quadlet units, enables `linger`, lets systemd start the pod,
-creates `admin`, and prints the security-group rule to open. No Caddy, no TLS.
+`ec2-demo.sh` installs Podman and AWS CLI when missing, builds the image,
+creates named volumes for PostgreSQL, media and Caddy, writes the Quadlet
+units, enables `linger`, starts the stack with systemd, creates `admin`,
+installs the daily backup timer, and prints the DNS record and security-group
+rules to open. Caddy terminates HTTPS with Let's Encrypt for `DEMO_DOMAIN`
+(default `revisetech.palneo.fr`).
+
+Before running the script:
+
+- point the `DEMO_DOMAIN` DNS `A` record at the instance's public IPv4;
+- allow inbound TCP 80 and 443 in the security group (keep SSH 22 limited to
+  your own IP);
+- attach an EC2 instance profile allowed to write to
+  `s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/` (see [Backups](#backups)).
+
+The script persists `net.ipv4.ip_unprivileged_port_start = 80` in
+`/etc/sysctl.d/99-revisetech.conf` so rootless Podman can publish 80 and 443
+across reboots. Django's port 8000 is published only on `127.0.0.1` for local
+health checks. Override `DEMO_DOMAIN`, `ACME_EMAIL`, `BACKUP_S3_BUCKET`,
+`BACKUP_S3_PREFIX`, `BACKUP_KEEP`, `BACKUP_DIR`, `DEMO_ADMIN_USER`,
+`DEMO_ADMIN_PASSWORD` or `DEMO_STATE_DIR` through the environment.
 
 systemd owns the containers, not the script. It writes:
 
 - `~/.config/containers/systemd/revisetech-demo.pod` — the pod and its
-  published port;
+  published ports;
 - `~/.config/containers/systemd/revisetech-db.container` — PostgreSQL, with
   `Volume=revisetech-demo-pgdata:/var/lib/postgresql/data`;
 - `~/.config/containers/systemd/revisetech-web.container` — Django, with
-  `Volume=revisetech-demo-media:/app/backend/media`.
+  `Volume=revisetech-demo-media:/app/backend/media`;
+- `~/.config/containers/systemd/revisetech-caddy.container` — Caddy, with the
+  TLS volumes and `revisetech-demo-media` mounted read-only at `/srv/media`.
 
 So the management surface is `systemctl --user status revisetech-web`,
-`journalctl --user -u revisetech-web` and
-`systemctl --user restart revisetech-web`, and `linger` makes the stack come
+`journalctl --user -u revisetech-web`, `journalctl --user -u revisetech-caddy`
+and `systemctl --user restart revisetech-web`; `linger` makes the stack come
 back by itself after a reboot. Quadlet needs Podman 4.4: Amazon Linux 2023
 ships 4.9, Amazon Linux 2 is too old and the script says so.
 
-The database and the media survive a restart of the units and a stop/start of
-the instance: the volumes live on the root EBS volume. Terminating the
-instance, or removing the volumes, is what loses the data. To start over:
+The database, media and Caddy certificates survive a restart of the units and
+a stop/start of the instance: the volumes live on the root EBS volume.
+Terminating the instance, or removing the volumes, is what loses the data.
+Take regular EBS snapshots as well. To start over:
 
 ```bash
-systemctl --user disable --now revisetech-web revisetech-db
-podman volume rm revisetech-demo-pgdata revisetech-demo-media
-rm -rf ~/.local/state/revisetech-demo ~/.config/revisetech-demo
+systemctl --user disable --now revisetech-web revisetech-db revisetech-caddy revisetech-backup.timer
+podman volume rm revisetech-demo-pgdata revisetech-demo-media \
+  revisetech-demo-caddy-data revisetech-demo-caddy-config
+rm -rf ~/.local/state/revisetech-demo ~/.config/revisetech-demo ~/backups/revisetech
 rm -f ~/.config/containers/systemd/revisetech-demo.pod \
       ~/.config/containers/systemd/revisetech-db.container \
-      ~/.config/containers/systemd/revisetech-web.container
+      ~/.config/containers/systemd/revisetech-web.container \
+      ~/.config/containers/systemd/revisetech-caddy.container \
+      ~/.config/systemd/user/revisetech-backup.service \
+      ~/.config/systemd/user/revisetech-backup.timer
 ```
 
 Three secrets are drawn once and kept in `~/.local/state/revisetech-demo`
@@ -107,26 +132,63 @@ password instead. The runtime environment lives in
 `~/.config/revisetech-demo/*.env` and is read by the units.
 
 ```bash
-# on your machine
-scp -r revisetech ec2-user@<public-ip>:~/
+# on your machine, from the rebuild branch
+git fetch origin rebuild
+git reset --hard origin/rebuild
+scp -r . ec2-user@<public-ip>:~/revisetech
 
 # on the instance
 cd ~/revisetech && bash deploy/ec2-demo.sh
 ```
 
-Then allow TCP 80 or 8000 — the port the script settled on, printed as
-`port publié` — from `0.0.0.0/0` in the instance's security group and open
-`http://<public-ip>:<port>`. Rootless Podman cannot publish a port below 1024
-unless `net.ipv4.ip_unprivileged_port_start` is lowered: the script tests it
-and falls back to 8000 on its own, so a fresh Amazon Linux 2023 usually runs
-the demo on 8000. Pass `DEMO_PORT` explicitly to make the choice yours; a port
-that cannot be bound then stops the script with the `sysctl` line to run.
-Amazon Linux 2023, t3.small and a 16 GiB root volume are comfortable; the
-script warns below that. Keep `DEBUG` false: the image has no Vite dev server,
-so `DEBUG=1` would break the assets.
+The instance needs outbound HTTPS access for Let's Encrypt and S3. Amazon
+Linux 2023, t3.small and a 16 GiB root volume are comfortable; the script
+warns below that. Keep `DEBUG` false: the image has no Vite dev server, so
+`DEBUG=1` would break the assets.
 
-The admin password and session cookie travel in clear text over HTTP, and the
-admin carries every role. Close the port when the demo ends.
+### Backups
+
+`backup.sh` runs each night through the user timer `revisetech-backup.timer`
+(enabled by the install; `linger` keeps user timers running without a
+session). It runs `pg_dump`, verifies the custom archive with
+`pg_restore --list`, archives the media volume, writes `SHA256SUMS`, keeps the
+last `BACKUP_KEEP` local copies in `~/backups/revisetech`, and uploads each
+copy to `s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/<timestamp>/`. Run it
+manually with `bash deploy/backup.sh`; list the timer with
+`systemctl --user list-timers revisetech-backup.timer`.
+
+Create the S3 bucket and attach an instance profile with a least-privilege
+policy, for example:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::palneo-revisetech-backups",
+      "Condition": {"StringLike": {"s3:prefix": ["revisetech/*"]}}
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::palneo-revisetech-backups/revisetech/*"
+    }
+  ]
+}
+```
+
+Add a lifecycle rule on the bucket prefix to expire old backups if needed.
+To restore, download a timestamp directory from S3 and load the dump into a
+fresh database, for example:
+
+```bash
+podman exec -i revisetech-db pg_restore --clean --if-exists -U revisetech \
+  -d revisetech < postgres.dump
+```
+
+Test the restore on a temporary database before relying on it.
 
 To rehearse the whole install away from AWS, `debian-demo.sh` runs the same
 sequence on a Debian/Ubuntu machine, as root, with no cloud metadata, on the

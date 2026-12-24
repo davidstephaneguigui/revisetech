@@ -1,46 +1,53 @@
 #!/usr/bin/env bash
 #
-# Démonstration Revisetech sur une instance EC2, en une commande.
+# Déploiement Revisetech sur une instance EC2, en une commande.
 #
 #   cd revisetech && bash deploy/ec2-demo.sh
 #
 # Ce que fait le script, sans aucune question :
-#   1. vérifie la machine (OS, disque, RAM, port publiable en rootless) ;
+#   1. vérifie la machine (OS, disque, RAM, ports 80/443 en rootless) ;
 #   2. installe Podman si besoin et vérifie que Quadlet est disponible ;
 #   3. construit l'image de l'application ;
-#   4. crée deux volumes nommés (base PostgreSQL, médias) et écrit les unités
-#      Quadlet : ce n'est plus le script qui lance les conteneurs, c'est
+#   4. crée les volumes nommés (base PostgreSQL, médias, Caddy) et écrit les
+#      unités Quadlet : ce n'est plus le script qui lance les conteneurs, c'est
 #      systemd ;
 #   5. active linger puis démarre la pile, qui redémarre donc seule au boot ;
 #   6. crée le compte d'administration ;
-#   7. affiche l'URL, le mot de passe et la règle de sécurité à ouvrir.
+#   7. configure la sauvegarde quotidienne locale et S3 ;
+#   8. affiche l'URL HTTPS, le mot de passe et la règle de sécurité à ouvrir.
 #
-# Caddy et TLS sont volontairement absents : Django écoute directement sur
-# DEMO_PORT, ce qui suffit pour une démonstration. Ne pas mettre DEBUG=1 :
-# les assets passeraient par le serveur Vite, absent de l'image.
+# Caddy termine TLS avec Let's Encrypt pour DEMO_DOMAIN. Ne pas mettre
+# DEBUG=1 : les assets passeraient par le serveur Vite, absent de l'image.
 
 set -Eeuo pipefail
 
 # --- Réglages (surchargables par variable d'environnement) -------------------
 
-if [ -n "${DEMO_PORT:-}" ]; then DEMO_PORT_EXPLICIT=1; else DEMO_PORT_EXPLICIT=0; fi
-DEMO_PORT="${DEMO_PORT:-80}"
+DEMO_DOMAIN="${DEMO_DOMAIN:-revisetech.palneo.fr}"
+ACME_EMAIL="${ACME_EMAIL:-david.stephane.guigui@gmail.com}"
+BACKUP_S3_BUCKET="${BACKUP_S3_BUCKET:-palneo-revisetech-backups}"
+BACKUP_S3_PREFIX="${BACKUP_S3_PREFIX:-revisetech}"
+BACKUP_DIR="${BACKUP_DIR:-$HOME/backups/revisetech}"
+BACKUP_KEEP="${BACKUP_KEEP:-7}"
 DEMO_ADMIN_USER="${DEMO_ADMIN_USER:-admin}"
 
 POD=revisetech-demo
 WEB=revisetech-web
 DB=revisetech-db
+CADDY=revisetech-caddy
 IMAGE=localhost/revisetech:demo
 DB_NAME=revisetech
 DB_USER=revisetech
 PGVOL=revisetech-demo-pgdata
 MEDIAVOL=revisetech-demo-media
+CADDY_DATA_VOL=revisetech-demo-caddy-data
+CADDY_CONFIG_VOL=revisetech-demo-caddy-config
 STATE_DIR="${DEMO_STATE_DIR:-$HOME/.local/state/revisetech-demo}"
 # Quadlet lit les unités ici ; les secrets d'exécution vivent à côté.
 QUADLET_DIR="$HOME/.config/containers/systemd"
 ENV_DIR="$HOME/.config/revisetech-demo"
 
-TOTAL=7
+TOTAL=8
 STEP=0
 
 # --- Sortie ------------------------------------------------------------------
@@ -64,14 +71,21 @@ on_error() {
     if systemctl --user is-failed --quiet "$WEB.service" 2>/dev/null; then
         printf '%sjournalctl --user -u %s -n 30 :%s\n' "$D" "$WEB" "$N" >&2
         journalctl --user -u "$WEB" -n 30 --no-pager 2>/dev/null | sed 's/^/    /' >&2 || true
+    elif systemctl --user is-failed --quiet "$CADDY.service" 2>/dev/null; then
+        printf '%sjournalctl --user -u %s -n 30 :%s\n' "$D" "$CADDY" "$N" >&2
+        journalctl --user -u "$CADDY" -n 30 --no-pager 2>/dev/null | sed 's/^/    /' >&2 || true
     elif command -v podman >/dev/null 2>&1 && podman container exists "$WEB" >/dev/null 2>&1; then
         printf '%sDernières lignes du conteneur web :%s\n' "$D" "$N" >&2
         podman logs --tail 30 "$WEB" 2>&1 | sed 's/^/    /' >&2 || true
     fi
-    printf '\nDonnées conservées dans les volumes %s et %s.\n' "$PGVOL" "$MEDIAVOL" >&2
+    printf '\nDonnées conservées dans les volumes %s, %s, %s et %s.\n' \
+        "$PGVOL" "$MEDIAVOL" "$CADDY_DATA_VOL" "$CADDY_CONFIG_VOL" >&2
     printf 'Remise à zéro :\n' >&2
-    printf '  systemctl --user disable --now %s %s\n' "$WEB" "$DB" >&2
-    printf '  podman volume rm %s %s && rm -rf %s %s\n' "$PGVOL" "$MEDIAVOL" "$STATE_DIR" "$ENV_DIR" >&2
+    printf '  systemctl --user disable --now %s %s %s revisetech-backup.timer\n' \
+        "$WEB" "$DB" "$CADDY" >&2
+    printf '  podman volume rm %s %s %s %s && rm -rf %s %s\n' \
+        "$PGVOL" "$MEDIAVOL" "$CADDY_DATA_VOL" "$CADDY_CONFIG_VOL" \
+        "$STATE_DIR" "$ENV_DIR" >&2
 }
 trap on_error ERR
 
@@ -183,19 +197,20 @@ else
     ok "mémoire : ${ram_mb} Mo"
 fi
 
-# systemd publie le port à la place de l'utilisateur : sous 1024, le noyau
-# refuse en rootless tant que ip_unprivileged_port_start n'est pas baissé.
-if can_publish_port "$DEMO_PORT"; then
-    ok "port publié : ${DEMO_PORT}"
-elif [ "$DEMO_PORT_EXPLICIT" -eq 1 ]; then
-    die "port ${DEMO_PORT} refusé en rootless (limite $(cat /proc/sys/net/ipv4/ip_unprivileged_port_start 2>/dev/null || echo 1024)).
-Relancez avec DEMO_PORT=8000, ou baissez la limite en root :
-  sudo sysctl -w net.ipv4.ip_unprivileged_port_start=${DEMO_PORT}"
-else
-    warn "port ${DEMO_PORT} refusé en rootless (limite $(cat /proc/sys/net/ipv4/ip_unprivileged_port_start 2>/dev/null || echo 1024)) : bascule sur 8000"
-    DEMO_PORT=8000
-    ok "port publié : ${DEMO_PORT}"
+# systemd publie les ports à la place de l'utilisateur : sous 1024, le noyau
+# refuse en rootless tant que ip_unprivileged_port_start n'est pas abaissé.
+# Le réglage est rendu persistant pour que la pile redémarre au boot.
+if ! can_publish_port 80 || ! can_publish_port 443; then
+    info "autorisation des ports 80 et 443 en rootless (persistante)…"
+    echo 'net.ipv4.ip_unprivileged_port_start = 80' \
+        | sudo tee /etc/sysctl.d/99-revisetech.conf >/dev/null \
+        || die "Impossible d'écrire /etc/sysctl.d/99-revisetech.conf."
+    sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80 >/dev/null \
+        || die "Impossible d'abaisser net.ipv4.ip_unprivileged_port_start à 80."
 fi
+can_publish_port 80 && can_publish_port 443 \
+    || die "Les ports 80 et 443 restent interdits en rootless."
+ok "ports 80 et 443 publiables en rootless"
 
 # --- 2. Podman ---------------------------------------------------------------
 
@@ -237,7 +252,10 @@ step "Localisation du code"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_DIR=$(dirname "$SCRIPT_DIR")
 
-if [ ! -f "$REPO_DIR/backend/manage.py" ] || [ ! -f "$REPO_DIR/deploy/Containerfile" ]; then
+if [ ! -f "$REPO_DIR/backend/manage.py" ] \
+    || [ ! -f "$REPO_DIR/deploy/Containerfile" ] \
+    || [ ! -f "$REPO_DIR/deploy/Caddyfile" ] \
+    || [ ! -x "$REPO_DIR/deploy/backup.sh" ]; then
     die "Code introuvable à côté du script. Depuis votre poste :
     scp -r revisetech ec2-user@<ip-publique>:~/
 puis sur l'instance :
@@ -265,7 +283,7 @@ step "Volumes, unités Quadlet et secrets"
 
 # systemd possède désormais les conteneurs : on arrête l'installation
 # précédente avant de réécrire les unités. Les volumes ne bougent pas.
-systemctl --user stop "$WEB.service" "$DB.service" "$POD-pod.service" >/dev/null 2>&1 || true
+systemctl --user stop "$CADDY.service" "$WEB.service" "$DB.service" "$POD-pod.service" >/dev/null 2>&1 || true
 
 # Un pod créé à la main par une version antérieure du script n'est pas connu
 # de systemd : `podman pod create` refuserait de le recréer.
@@ -276,7 +294,9 @@ fi
 
 ensure_volume "$PGVOL"
 ensure_volume "$MEDIAVOL"
-ok "volumes prêts : $PGVOL (base), $MEDIAVOL (médias)"
+ensure_volume "$CADDY_DATA_VOL"
+ensure_volume "$CADDY_CONFIG_VOL"
+ok "volumes prêts : $PGVOL (base), $MEDIAVOL (médias), Caddy (TLS)"
 
 mkdir -p "$QUADLET_DIR" "$ENV_DIR"
 chmod 700 "$ENV_DIR"
@@ -299,11 +319,11 @@ EOF
 write_env "$ENV_DIR/web.env" <<EOF
 SECRET_KEY=$secret_key
 DEBUG=False
-DJANGO_ALLOWED_HOSTS=*
-DJANGO_CSRF_TRUSTED_ORIGINS=
-DJANGO_BEHIND_PROXY=0
-DJANGO_SECURE_COOKIES=0
-SERVE_MEDIA=1
+DJANGO_ALLOWED_HOSTS=$DEMO_DOMAIN
+DJANGO_CSRF_TRUSTED_ORIGINS=https://$DEMO_DOMAIN
+DJANGO_BEHIND_PROXY=1
+DJANGO_SECURE_COOKIES=1
+SERVE_MEDIA=0
 RUN_MIGRATIONS=1
 WAIT_FOR_DB=1
 DB_WAIT_SECONDS=180
@@ -316,13 +336,21 @@ PORT=8000
 GUNICORN_WORKERS=3
 FORWARDED_ALLOW_IPS=127.0.0.1
 EOF
-chmod 600 "$ENV_DIR/db.env" "$ENV_DIR/web.env"
+
+write_env "$ENV_DIR/caddy.env" <<EOF
+DOMAIN=$DEMO_DOMAIN
+ACME_EMAIL=$ACME_EMAIL
+UPSTREAM=127.0.0.1:8000
+EOF
+chmod 600 "$ENV_DIR/db.env" "$ENV_DIR/web.env" "$ENV_DIR/caddy.env"
 ok "secrets dans $STATE_DIR, environnement dans $ENV_DIR (0600)"
 
 cat >"$QUADLET_DIR/$POD.pod" <<EOF
 [Pod]
 PodName=$POD
-PublishPort=${DEMO_PORT}:8000
+PublishPort=127.0.0.1:8000:8000
+PublishPort=80:80
+PublishPort=443:443
 EOF
 
 cat >"$QUADLET_DIR/$DB.container" <<EOF
@@ -356,6 +384,26 @@ Volume=$MEDIAVOL:/app/backend/media
 [Install]
 WantedBy=default.target
 EOF
+
+cat >"$QUADLET_DIR/$CADDY.container" <<EOF
+[Unit]
+Description=Revisetech Caddy (TLS)
+Wants=$WEB.service
+After=$WEB.service
+
+[Container]
+Image=docker.io/library/caddy:2-alpine
+ContainerName=$CADDY
+Pod=$POD.pod
+EnvironmentFile=%h/.config/revisetech-demo/caddy.env
+Volume=$REPO_DIR/deploy/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+Volume=$CADDY_DATA_VOL:/data
+Volume=$CADDY_CONFIG_VOL:/config
+Volume=$MEDIAVOL:/srv/media:ro
+
+[Install]
+WantedBy=default.target
+EOF
 ok "unités écrites dans $QUADLET_DIR"
 
 # --- 6. Démarrage par systemd ------------------------------------------------
@@ -380,7 +428,7 @@ systemctl --user enable --now "$WEB.service" >/dev/null 2>&1 \
 info "attente de la réponse de /healthz (jusqu'à 3 minutes)…"
 ready=0
 for i in $(seq 1 90); do
-    if curl -fsS --max-time 2 "http://127.0.0.1:${DEMO_PORT}/healthz" >/dev/null 2>&1; then
+    if curl -fsS --max-time 2 "http://127.0.0.1:8000/healthz" >/dev/null 2>&1; then
         ready=1
         break
     fi
@@ -396,7 +444,17 @@ if [ -t 1 ]; then
     printf '\r\033[K'
 fi
 [ "$ready" -eq 1 ] || die "Django n'a pas répondu. Journal : journalctl --user -u $WEB -n 50"
-ok "Django répond sur le port ${DEMO_PORT}"
+ok "Django répond sur 127.0.0.1:8000"
+
+systemctl --user enable --now "$CADDY.service" >/dev/null 2>&1 \
+    || die "systemd n'a pas démarré $CADDY. Journal : journalctl --user -u $CADDY -n 50"
+info "Caddy démarre ; l'émission du certificat Let's Encrypt peut prendre quelques instants."
+if curl -fsS --max-time 5 --resolve "$DEMO_DOMAIN:443:127.0.0.1" \
+    "https://$DEMO_DOMAIN/healthz" >/dev/null 2>&1; then
+    ok "HTTPS répond pour $DEMO_DOMAIN"
+else
+    warn "HTTPS pas encore prêt : vérifiez le DNS et les ports 80/443, Caddy réessaie automatiquement."
+fi
 
 # --- 7. Compte de démonstration ----------------------------------------------
 
@@ -442,6 +500,71 @@ PY
 
 ok "compte prêt, tous les rôles attribués (il arrive sur /admin/)"
 
+# --- 8. Sauvegarde quotidienne -----------------------------------------------
+
+step "Sauvegarde quotidienne (locale et S3)"
+
+if ! command -v aws >/dev/null 2>&1; then
+    info "installation d'AWS CLI via $PM…"
+    case "$PM" in
+        dnf) sudo dnf install -y awscli >/dev/null ;;
+        yum) sudo yum install -y awscli >/dev/null ;;
+        apt-get) sudo apt-get update -qq && sudo apt-get install -y -qq awscli >/dev/null ;;
+    esac
+fi
+command -v aws >/dev/null 2>&1 \
+    || die "AWS CLI est requis pour la sauvegarde S3 (installez awscli)."
+ok "AWS CLI présent ($(aws --version 2>&1 | awk '{print $1}'))"
+
+mkdir -p "$BACKUP_DIR" "$HOME/.config/systemd/user"
+chmod 700 "$BACKUP_DIR"
+
+write_env "$ENV_DIR/backup.env" <<EOF
+BACKUP_DIR=$BACKUP_DIR
+BACKUP_KEEP=$BACKUP_KEEP
+BACKUP_S3_BUCKET=$BACKUP_S3_BUCKET
+BACKUP_S3_PREFIX=$BACKUP_S3_PREFIX
+EOF
+chmod 600 "$ENV_DIR/backup.env"
+
+cat >"$HOME/.config/systemd/user/revisetech-backup.service" <<EOF
+[Unit]
+Description=Sauvegarde Revisetech (PostgreSQL, médias, S3)
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/revisetech-demo/backup.env
+ExecStart=$REPO_DIR/deploy/backup.sh
+EOF
+
+cat >"$HOME/.config/systemd/user/revisetech-backup.timer" <<EOF
+[Unit]
+Description=Sauvegarde quotidienne Revisetech
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target
+EOF
+
+systemctl --user daemon-reload
+systemctl --user enable --now revisetech-backup.timer >/dev/null 2>&1 \
+    || die "Le timer revisetech-backup.timer n'a pas démarré."
+ok "timer revisetech-backup.timer actif (sauvegarde quotidienne)"
+
+if aws sts get-caller-identity >/dev/null 2>&1; then
+    if aws s3 ls "s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/" >/dev/null 2>&1; then
+        ok "accès S3 vérifié : s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/"
+    else
+        warn "bucket S3 inaccessible : vérifiez son nom et le rôle IAM de l'instance."
+    fi
+else
+    warn "identité AWS indisponible : attachez un rôle IAM S3 à l'instance."
+fi
+
 # --- Résultat ----------------------------------------------------------------
 
 public_ip=$(meta public-ipv4)
@@ -453,16 +576,13 @@ if [ -z "$public_ip" ]; then
     warn "IP publique introuvable : utilisez celle de la console EC2."
 fi
 
-if [ "$DEMO_PORT" = "80" ]; then
-    base_url="http://$public_ip"
-else
-    base_url="http://$public_ip:$DEMO_PORT"
-fi
+base_url="https://$DEMO_DOMAIN"
 
 printf '\n%s════════════════════════════════════════════════════════════════%s\n' "$B" "$N"
-printf '  %sDémonstration prête%s\n' "$B" "$N"
+printf '  %sDéploiement prêt%s\n' "$B" "$N"
 printf '%s════════════════════════════════════════════════════════════════%s\n' "$B" "$N"
 printf '  Adresse      : %s%s%s\n' "$G" "$base_url" "$N"
+printf '  DNS          : %s → %s\n' "$DEMO_DOMAIN" "$public_ip"
 printf '  Identifiant  : %s%s%s\n' "$B" "$DEMO_ADMIN_USER" "$N"
 printf '  Mot de passe : %s%s%s\n' "$B" "$admin_password" "$N"
 printf '  Page de login: %s/login/\n' "$base_url"
@@ -473,7 +593,8 @@ printf '    /designer/     atelier concepteur\n'
 printf '    /regulation/   espace régulateur\n'
 printf '    /eleve/        arena élève (interface React)\n'
 
-printf '\n%s── À FAIRE : ouvrir le port %s dans le groupe de sécurité ──%s\n' "$Y" "$DEMO_PORT" "$N"
+printf '\n%s── À FAIRE : DNS et ports 80/443 dans le groupe de sécurité ──%s\n' "$Y" "$N"
+printf '  Enregistrement DNS : A %s → %s\n' "$DEMO_DOMAIN" "$public_ip"
 
 group_ids=''
 instance_id=$(meta instance-id)
@@ -486,24 +607,35 @@ fi
 if [ -n "$group_ids" ]; then
     first_group=$(echo "$group_ids" | awk '{print $1}')
     printf '  Depuis la console (EC2 → Instances → %s → Security → Security groups) :\n' "${instance_id}"
-    printf '    Edit inbound rules → Add rule → Custom TCP, port %s, source 0.0.0.0/0\n\n' "$DEMO_PORT"
+    printf '    Edit inbound rules → Add rule → HTTPS (TCP 443), source 0.0.0.0/0\n'
+    printf '    Edit inbound rules → Add rule → HTTP (TCP 80), source 0.0.0.0/0\n\n'
     printf '  Ou en ligne de commande :\n'
     printf '    aws ec2 authorize-security-group-ingress --group-id %s \\\n' "$first_group"
-    printf '      --protocol tcp --port %s --cidr 0.0.0.0/0\n' "$DEMO_PORT"
+    printf '      --protocol tcp --port 443 --cidr 0.0.0.0/0\n'
+    printf '    aws ec2 authorize-security-group-ingress --group-id %s \\\n' "$first_group"
+    printf '      --protocol tcp --port 80 --cidr 0.0.0.0/0\n'
 else
     printf '  Console AWS : EC2 → Instances → votre instance → Security → Security groups\n'
-    printf '    → Edit inbound rules → Add rule → Custom TCP, port %s, source 0.0.0.0/0\n' "$DEMO_PORT"
-    printf '  (Source 0.0.0.0/0 ouvre le port à tout Internet : acceptable pour une démo,\n'
-    printf '   à restreindre à votre adresse IP pour la suite.)\n'
+    printf '    → Edit inbound rules → Add rule → HTTPS (TCP 443), source 0.0.0.0/0\n'
+    printf '    → Add rule → HTTP (TCP 80), source 0.0.0.0/0\n'
+    printf '  (SSH 22 doit rester restreint à votre adresse IP.)\n'
 fi
 
-printf '\n  Si la page ne charge pas, la règle ci-dessus est la cause dans 9 cas sur 10.\n'
-printf '\n%sDonnées :%s volumes %s (base) et %s (médias).\n' "$B" "$N" "$PGVOL" "$MEDIAVOL"
-printf '  Services : systemctl --user status %s %s\n' "$WEB" "$DB"
+printf '\n  Si le certificat n’est pas encore émis, vérifiez le DNS %s → %s\n' \
+    "$DEMO_DOMAIN" "$public_ip"
+printf '  et les ports 80/443 ; Caddy réessaie automatiquement.\n'
+printf '\n%sDonnées :%s volumes %s (base), %s (médias), %s et %s (Caddy).\n' \
+    "$B" "$N" "$PGVOL" "$MEDIAVOL" "$CADDY_DATA_VOL" "$CADDY_CONFIG_VOL"
+printf '  Services : systemctl --user status %s %s %s\n' "$WEB" "$DB" "$CADDY"
 printf '  Journaux : journalctl --user -u %s -f\n' "$WEB"
+printf '  TLS      : journalctl --user -u %s -f\n' "$CADDY"
+printf '  Sauvegarde : bash %s/deploy/backup.sh\n' "$REPO_DIR"
+printf '               systemctl --user list-timers revisetech-backup.timer\n'
 printf '  Boot     : linger activé, unités Quadlet → la pile redémarre seule\n'
-printf '  Arrêt    : systemctl --user disable --now %s %s\n' "$WEB" "$DB"
-printf '  Remise à zéro : systemctl --user disable --now %s %s\n' "$WEB" "$DB"
-printf '                  podman volume rm %s %s && rm -rf %s %s\n' \
-    "$PGVOL" "$MEDIAVOL" "$STATE_DIR" "$ENV_DIR"
+printf '  Arrêt    : systemctl --user disable --now %s %s %s\n' "$WEB" "$DB" "$CADDY"
+printf '  Remise à zéro : systemctl --user disable --now %s %s %s revisetech-backup.timer\n' \
+    "$WEB" "$DB" "$CADDY"
+printf '                  podman volume rm %s %s %s %s && rm -rf %s %s %s\n' \
+    "$PGVOL" "$MEDIAVOL" "$CADDY_DATA_VOL" "$CADDY_CONFIG_VOL" \
+    "$STATE_DIR" "$ENV_DIR" "$BACKUP_DIR"
 printf '  Terminer l’instance perd les volumes : ils vivent sur le volume EBS racine.\n'

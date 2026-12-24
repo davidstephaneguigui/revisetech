@@ -22,7 +22,6 @@ set -Eeuo pipefail
 
 DEMO_PORT="${DEMO_PORT:-8000}"
 DEMO_ADMIN_USER="${DEMO_ADMIN_USER:-admin}"
-DEMO_ADMIN_PASSWORD="${DEMO_ADMIN_PASSWORD:-revisetechdemo2026}"
 
 POD=revisetech-demo
 WEB=revisetech-web
@@ -63,17 +62,19 @@ on_error() {
     printf '\nNettoyage : podman pod rm -f %s\n' "$POD" >&2
     printf 'Données conservées dans les volumes.\n' >&2
     printf 'Si l’échec vient de l’authentification PostgreSQL, réinitialisez :\n' >&2
-    printf '  podman volume rm %s %s && rm -f %s/db_password\n' "$PGVOL" "$MEDIAVOL" "$STATE_DIR" >&2
+    printf '  podman volume rm %s %s && rm -f %s/db_password %s/admin_password\n' \
+        "$PGVOL" "$MEDIAVOL" "$STATE_DIR" "$STATE_DIR" >&2
 }
 trap on_error ERR
 
 # --- Utilitaires -------------------------------------------------------------
 
 random_hex() {
+    local bytes=${1:-24}
     if command -v openssl >/dev/null 2>&1; then
-        openssl rand -hex 24
+        openssl rand -hex "$bytes"
     else
-        od -An -tx1 -N 24 /dev/urandom | tr -d ' \n'
+        od -An -tx1 -N "$bytes" /dev/urandom | tr -d ' \n'
     fi
 }
 
@@ -89,17 +90,19 @@ ensure_volume() {
     fi
 }
 
+# Les secrets sont tirés une seule fois et gardés hors du dépôt, en 0600.
 # POSTGRES_PASSWORD ne s'applique qu'au premier initdb : sur un volume déjà
-# initialisé, un mot de passe retiré au hasard à chaque exécution ne
-# correspondrait plus au rôle stocké. On le conserve hors du dépôt.
-db_password_file() {
+# initialisé, un mot de passe régénéré à chaque exécution ne correspondrait
+# plus au rôle stocké.
+secret_file() {
+    local name=$1 bytes=${2:-24}
     mkdir -p "$STATE_DIR"
     chmod 700 "$STATE_DIR"
-    if [ ! -s "$STATE_DIR/db_password" ]; then
-        random_hex >"$STATE_DIR/db_password"
+    if [ ! -s "$STATE_DIR/$name" ]; then
+        random_hex "$bytes" >"$STATE_DIR/$name"
     fi
-    chmod 600 "$STATE_DIR/db_password"
-    cat "$STATE_DIR/db_password"
+    chmod 600 "$STATE_DIR/$name"
+    cat "$STATE_DIR/$name"
 }
 
 check_url() {
@@ -242,7 +245,13 @@ ok "image prête : $IMAGE ($revision)"
 step "Démarrage de PostgreSQL et de Django"
 
 secret_key=$(random_hex)
-db_password=$(db_password_file)
+db_password=$(secret_file db_password)
+if [ -n "${DEMO_ADMIN_PASSWORD:-}" ]; then
+    admin_password=$DEMO_ADMIN_PASSWORD
+    info "mot de passe administrateur imposé par DEMO_ADMIN_PASSWORD"
+else
+    admin_password=$(secret_file admin_password 12)
+fi
 
 # Les volumes sont créés avant le pod : le repli réseau peut recréer le pod,
 # pas les données.
@@ -364,7 +373,7 @@ step "Création du compte ${DEMO_ADMIN_USER}"
 
 podman exec -i \
     -e "DEMO_ADMIN_USER=$DEMO_ADMIN_USER" \
-    -e "DEMO_ADMIN_PASSWORD=$DEMO_ADMIN_PASSWORD" \
+    -e "DEMO_ADMIN_PASSWORD=$admin_password" \
     "$WEB" python - <<'PY'
 import os
 
@@ -436,12 +445,13 @@ if [ -n "${lan_ip:-}" ] && [ "$lan_ip" != "127.0.0.1" ]; then
     printf '                 http://%s:%s\n' "$lan_ip" "$DEMO_PORT"
 fi
 printf '  Identifiant  : %s%s%s\n' "$B" "$DEMO_ADMIN_USER" "$N"
-printf '  Mot de passe : %s%s%s\n' "$B" "$DEMO_ADMIN_PASSWORD" "$N"
+printf '  Mot de passe : %s%s%s\n' "$B" "$admin_password" "$N"
 printf '\n  À essayer : /login/ · /admin/ · /teacher/ · /designer/ · /regulation/ · /eleve/\n'
 printf '\n  Journaux : podman logs -f %s\n' "$WEB"
 printf '  Arrêt    : podman pod rm -f %s   (relancer le script repart sur les mêmes données)\n' "$POD"
 printf '  Données  : volumes %s (base) et %s (médias)\n' "$PGVOL" "$MEDIAVOL"
-printf '  Remise à zéro : podman volume rm %s %s && rm -f %s/db_password\n' "$PGVOL" "$MEDIAVOL" "$STATE_DIR"
+printf '  Remise à zéro : podman volume rm %s %s && rm -f %s/db_password %s/admin_password\n' \
+    "$PGVOL" "$MEDIAVOL" "$STATE_DIR" "$STATE_DIR"
 if [ "${NET_MODE:-}" = "host" ]; then
     printf '\n  Réseau hôte (environnement sans /dev/net/tun) : PostgreSQL écoute aussi\n'
     printf '  sur le port 5432 de cette machine. Ne pas exposer ce port au réseau.\n'

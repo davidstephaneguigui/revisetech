@@ -13,12 +13,13 @@
 	}
 
 	handle /media/* {
+		header Content-Disposition "attachment"
 		root * /srv
 		file_server
 	}
 
 	handle {
-		reverse_proxy web:8000 {
+		reverse_proxy {$UPSTREAM:web:8000} {
 			header_up Host {host}
 			header_up X-Forwarded-Host {host}
 		}

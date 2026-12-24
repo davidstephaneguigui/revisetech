@@ -231,11 +231,17 @@ class WhiteboardTests(RevisetechTestCase):
 
     def snapshot(self):
         return {
-            "document": {
-                "store": {
-                    "shape:1": {"typeName": "shape", "type": "geo"}
+            "type": "excalidraw",
+            "version": 2,
+            "elements": [
+                {
+                    "id": "shape-1",
+                    "type": "rectangle",
+                    "isDeleted": False,
                 }
-            }
+            ],
+            "appState": {},
+            "files": {},
         }
 
     def test_get_returns_an_empty_whiteboard_before_submission(self):
@@ -281,7 +287,15 @@ class WhiteboardTests(RevisetechTestCase):
     def test_submit_refuses_an_empty_whiteboard(self):
         response = self.client.post(
             reverse("api_submit_whiteboard", args=[self.whiteboard.id]),
-            data=json.dumps({"snapshot": {"document": {"store": {}}}}),
+            data=json.dumps({
+                "snapshot": {
+                    "type": "excalidraw",
+                    "version": 2,
+                    "elements": [],
+                    "appState": {},
+                    "files": {},
+                }
+            }),
             content_type="application/json",
         )
 

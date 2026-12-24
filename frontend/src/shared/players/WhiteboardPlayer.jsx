@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Tldraw } from 'tldraw';
-import 'tldraw/tldraw.css';
+import { Excalidraw, serializeAsJSON } from '@excalidraw/excalidraw';
+import '@excalidraw/excalidraw/index.css';
 
 function getCookie(name) {
   let cookieValue = null;
@@ -17,9 +17,9 @@ function getCookie(name) {
   return cookieValue;
 }
 
-/** Editable tldraw whiteboard with snapshot loading and submission. */
+/** Editable Excalidraw whiteboard with snapshot loading and submission. */
 export default function WhiteboardPlayer() {
-  const editorRef = useRef(null);
+  const excalidrawRef = useRef(null);
   const [activityId, setActivityId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [initialSnapshot, setInitialSnapshot] = useState(null);
@@ -67,17 +67,17 @@ export default function WhiteboardPlayer() {
     return () => controller.abort();
   }, []);
 
-  const handleMount = (editor) => {
-    editorRef.current = editor;
-    if (initialSnapshot) {
-      editor.loadSnapshot(initialSnapshot);
-    }
-    setEditorReady(true);
-  };
+  const initialData = initialSnapshot?.elements
+    ? {
+        elements: initialSnapshot.elements,
+        appState: initialSnapshot.appState ?? {},
+        files: initialSnapshot.files ?? {},
+      }
+    : { scrollToContent: true };
 
   const handleSubmit = async () => {
-    const editor = editorRef.current;
-    if (!editor || !activityId || saving) {
+    const api = excalidrawRef.current;
+    if (!api || !activityId || saving) {
       return;
     }
 
@@ -94,7 +94,16 @@ export default function WhiteboardPlayer() {
             'Content-Type': 'application/json',
             'X-CSRFToken': getCookie('csrftoken'),
           },
-          body: JSON.stringify({ snapshot: editor.getSnapshot() }),
+          body: JSON.stringify({
+            snapshot: JSON.parse(
+              serializeAsJSON(
+                api.getSceneElements(),
+                api.getAppState(),
+                api.getFiles(),
+                'local',
+              ),
+            ),
+          }),
         },
       );
       const data = await response.json();
@@ -162,7 +171,14 @@ export default function WhiteboardPlayer() {
             maxHeight: 'calc(100dvh - 230px)',
           }}
         >
-          <Tldraw onMount={handleMount} />
+          <Excalidraw
+            excalidrawAPI={(api) => {
+              excalidrawRef.current = api;
+              setEditorReady(true);
+            }}
+            initialData={initialData}
+            langCode="fr-FR"
+          />
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Tldraw } from 'tldraw';
-import 'tldraw/tldraw.css';
+import { Excalidraw } from '@excalidraw/excalidraw';
+import '@excalidraw/excalidraw/index.css';
 
 function readSnapshot() {
   const script = document.getElementById('whiteboard-snapshot-data');
@@ -14,16 +14,16 @@ function readSnapshot() {
   }
 }
 
-/** Read-only tldraw viewer for a submitted whiteboard. */
+/** Read-only Excalidraw viewer for a submitted whiteboard. */
 export default function WhiteboardViewer() {
   const [snapshot] = useState(readSnapshot);
-
-  const handleMount = (editor) => {
-    if (snapshot) {
-      editor.loadSnapshot(snapshot);
-    }
-    editor.updateInstanceState({ isReadonly: true });
-  };
+  const initialData = snapshot?.elements
+    ? {
+        elements: snapshot.elements,
+        appState: snapshot.appState ?? {},
+        files: snapshot.files ?? {},
+      }
+    : null;
 
   return (
     <div
@@ -38,7 +38,11 @@ export default function WhiteboardViewer() {
       }}
     >
       <div style={{ height: '100%', width: '100%' }}>
-        <Tldraw onMount={handleMount} />
+        <Excalidraw
+          initialData={initialData}
+          viewModeEnabled
+          langCode="fr-FR"
+        />
       </div>
     </div>
   );

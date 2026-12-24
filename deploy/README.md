@@ -101,8 +101,10 @@ systemd owns the containers, not the script. It writes:
 So the management surface is `systemctl --user status revisetech-web`,
 `journalctl --user -u revisetech-web`, `journalctl --user -u revisetech-caddy`
 and `systemctl --user restart revisetech-web`; `linger` makes the stack come
-back by itself after a reboot. Quadlet needs Podman 4.4: Amazon Linux 2023
-ships 4.9, Amazon Linux 2 is too old and the script says so.
+back by itself after a reboot. Quadlet needs Podman 4.4 or later; this
+deployment was validated on Ubuntu 24.04 with Podman 4.9.3. Podman 4.9 does
+not accept `Pod=` in Quadlet container units, so the three containers share a
+`revisetech.network` unit instead of a `.pod` unit.
 
 The database, media and Caddy certificates survive a restart of the units and
 a stop/start of the instance: the volumes live on the root EBS volume.
@@ -110,11 +112,13 @@ Terminating the instance, or removing the volumes, is what loses the data.
 Take regular EBS snapshots as well. To start over:
 
 ```bash
-systemctl --user disable --now revisetech-web revisetech-db revisetech-caddy revisetech-backup.timer
+systemctl --user stop revisetech-web revisetech-db revisetech-caddy
+systemctl --user disable --now revisetech-backup.timer
 podman volume rm revisetech-demo-pgdata revisetech-demo-media \
   revisetech-demo-caddy-data revisetech-demo-caddy-config
 rm -rf ~/.local/state/revisetech-demo ~/.config/revisetech-demo ~/backups/revisetech
 rm -f ~/.config/containers/systemd/revisetech-demo.pod \
+      ~/.config/containers/systemd/revisetech.network \
       ~/.config/containers/systemd/revisetech-db.container \
       ~/.config/containers/systemd/revisetech-web.container \
       ~/.config/containers/systemd/revisetech-caddy.container \
@@ -134,17 +138,20 @@ password instead. The runtime environment lives in
 ```bash
 # on your machine, from the rebuild branch
 git fetch origin rebuild
-git reset --hard origin/rebuild
-scp -r . ec2-user@<public-ip>:~/revisetech
+git archive origin/rebuild | ssh ubuntu@<public-ip> \
+  'mkdir -p ~/revisetech && tar -x -C ~/revisetech'
 
 # on the instance
 cd ~/revisetech && bash deploy/ec2-demo.sh
 ```
 
-The instance needs outbound HTTPS access for Let's Encrypt and S3. Amazon
-Linux 2023, t3.small and a 16 GiB root volume are comfortable; the script
-warns below that. Keep `DEBUG` false: the image has no Vite dev server, so
-`DEBUG=1` would break the assets.
+Use `ubuntu` on Ubuntu AMIs (`ec2-user` on Amazon Linux). A fresh install
+creates the database schema and the `admin` account only; no course content
+is loaded. The instance needs outbound HTTPS access for Let's Encrypt and S3.
+A `t3.small` with a 16 GiB root volume is comfortable; `t3.micro` works if
+2 GiB of swap is added manually, since the script only warns below 1800 MB. 
+Keep `DEBUG` false: the image has no Vite dev server, so `DEBUG=1` 
+would break the assets.
 
 ### Backups
 
@@ -156,6 +163,10 @@ last `BACKUP_KEEP` local copies in `~/backups/revisetech`, and uploads each
 copy to `s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/<timestamp>/`. Run it
 manually with `bash deploy/backup.sh`; list the timer with
 `systemctl --user list-timers revisetech-backup.timer`.
+
+On Ubuntu, `ec2-demo.sh` installs AWS CLI with `snap install aws-cli --classic`
+and links it to `/usr/local/bin/aws`; systems without snap use the `dnf` or
+`apt` package instead.
 
 Create the S3 bucket and attach an instance profile with a least-privilege
 policy, for example:

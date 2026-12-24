@@ -4,8 +4,6 @@
 {% block title %}Suivi des apprentissages - Revisetech{% endblock %}
 
 {% block content %}
-    <h3 class="mb-4 fw-bold text-muted">Suivi des apprentissages</h3>
-
     <!-- Cartes de chiffres clés -->
     <div class="row g-3 mb-4">
 
@@ -14,8 +12,9 @@
             <div class="card shadow-sm border-0 h-100 px-3 py-2" style="border-radius: 16px;">
                 <div class="d-flex align-items-center justify-content-center gap-2">
                     <span class="fs-4">{% icon "rocket" %}</span>
-                    <h5 class="h6 fw-bold text-dark mb-0">Séquences</h5>
-                    <h2 class="h4 fw-bold text-published mb-0">{{ total_sequences }}</h2>
+                    <h2 class="h5 fw-bold text-published mb-0">
+                        {{ total_sequences }} séquence{% if total_sequences >= 2 %}s{% endif %}
+                    </h2>
                 </div>
                 <p class="text-muted small mb-0 text-center">Actuellement en ligne</p>
             </div>
@@ -26,8 +25,9 @@
             <div class="card shadow-sm border-0 h-100 px-3 py-2" style="border-radius: 16px;">
                 <div class="d-flex align-items-center justify-content-center gap-2">
                     <span class="fs-4">{% icon "student" %}</span>
-                    <h5 class="h6 fw-bold text-dark mb-0">Élèves actifs</h5>
-                    <h2 class="h4 fw-bold text-primary mb-0">{{ active_students }}</h2>
+                    <h2 class="h5 fw-bold text-primary mb-0">
+                        {{ active_students }} élève{% if active_students >= 2 %}s{% endif %} actif{% if active_students >= 2 %}s{% endif %}
+                    </h2>
                 </div>
                 <p class="text-muted small mb-0 text-center">Ont réalisé au moins un quiz</p>
             </div>
@@ -38,8 +38,9 @@
             <div class="card shadow-sm border-0 h-100 px-3 py-2" style="border-radius: 16px;">
                 <div class="d-flex align-items-center justify-content-center gap-2">
                     <span class="fs-4">{% icon "note" %}</span>
-                    <h5 class="h6 fw-bold text-dark mb-0">Quiz réalisés</h5>
-                    <h2 class="h4 fw-bold text-info mb-0">{{ total_results }}</h2>
+                    <h2 class="h5 fw-bold text-info mb-0">
+                        {{ total_results }} quiz réalisé{% if total_results >= 2 %}s{% endif %}
+                    </h2>
                 </div>
                 <p class="text-muted small mb-0 text-center">Total des soumissions</p>
             </div>
@@ -50,16 +51,9 @@
             <div class="card shadow-sm border-0 h-100 px-3 py-2" style="border-radius: 16px;">
                 <div class="d-flex align-items-center justify-content-center gap-2">
                     <span class="fs-4">{% icon "chart" %}</span>
-                    <h5 class="h6 fw-bold text-dark mb-0">Progression globale</h5>
-                    {% if global_progress >= 70 %}
-                        <h2 class="h4 fw-bold text-success mb-0">{{ global_progress|floatformat:"-1" }} %</h2>
-                    {% elif global_progress >= 50 %}
-                        <h2 class="h4 fw-bold text-warning mb-0">{{ global_progress|floatformat:"-1" }} %</h2>
-                    {% elif global_progress > 0 %}
-                        <h2 class="h4 fw-bold text-danger mb-0">{{ global_progress|floatformat:"-1" }} %</h2>
-                    {% else %}
-                        <h2 class="h4 fw-bold text-secondary mb-0">-</h2>
-                    {% endif %}
+                    <h2 class="h5 fw-bold mb-0 {% if global_progress >= 70 %}text-success{% elif global_progress >= 50 %}text-warning{% elif global_progress > 0 %}text-danger{% else %}text-secondary{% endif %}">
+                        {{ global_progress|floatformat:"-1" }} % du parcours
+                    </h2>
                 </div>
                 <p class="text-muted small mb-0 text-center">Sur l'ensemble des quiz</p>
             </div>

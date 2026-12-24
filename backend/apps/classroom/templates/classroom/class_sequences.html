@@ -4,8 +4,6 @@
     {% include 'classroom/_class_tabs.html' %}
 
     <div class="col-12 col-lg-12 mx-auto py-2">
-        <h2 class="h3 fw-bold mb-4">Séquences</h2>
-
         {% regroup sequence_cards by chapter as assigned_chapters %}
 
         {% for chapter in assigned_chapters %}

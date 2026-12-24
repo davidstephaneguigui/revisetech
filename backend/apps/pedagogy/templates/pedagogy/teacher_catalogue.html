@@ -3,10 +3,6 @@
 {% block title %}{{ catalogue.label }} - Revisetech{% endblock %}
 
 {% block content %}
-    <header class="d-flex flex-wrap align-items-baseline gap-2 mb-4">
-        <h3 class="mb-0 fw-bold text-muted">{{ catalogue.label }}</h3>
-    </header>
-
     {% if subject_tabs %}
         <ul class="nav nav-pills flex-wrap gap-2 mb-3" style="font-size: 0.8rem;">
             {% for tab in subject_tabs %}

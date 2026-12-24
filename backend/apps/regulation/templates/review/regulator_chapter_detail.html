@@ -6,8 +6,7 @@
 {% block content %}
 <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1>{{ chapter.name }}</h1>
-        <a href="{% url 'regulator_dashboard' %}" class="btn btn-outline-secondary">Retour</a>
+        <a href="{% url 'regulator_dashboard' %}" class="btn btn-outline-secondary ms-auto">Retour</a>
     </div>
     
     <p class="text-muted">Matière : {{ chapter.matiere.name }}</p>

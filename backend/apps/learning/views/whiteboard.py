@@ -18,9 +18,16 @@ from ..models import Result, WhiteboardSubmission
 
 
 def _whiteboard_shape_count(snapshot):
-    """Count the shapes inside a tldraw snapshot."""
+    """Count the visible elements inside a whiteboard snapshot."""
     if not isinstance(snapshot, dict):
         return 0
+    elements = snapshot.get("elements")
+    if isinstance(elements, list):
+        return sum(
+            1
+            for element in elements
+            if isinstance(element, dict) and not element.get("isDeleted")
+        )
     document = snapshot.get("document", snapshot)
     if not isinstance(document, dict):
         return 0

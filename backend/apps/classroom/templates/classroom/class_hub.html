@@ -16,7 +16,6 @@
 
     {% if classe %}
         <div class="mb-4">
-            <h2 class="fw-bold mb-0">{{ classe.name }}</h2>
             <p class="text-muted small mb-0">
                 {{ classe.level }} - {{ classe.specialty }}
                 &middot; {{ classe.students.count }} élève{{ classe.students.count|pluralize }}
@@ -53,7 +52,6 @@
         </div>
     {% else %}
         <div class="mb-4">
-            <h2 class="fw-bold mb-0">Mes classes</h2>
             <p class="text-muted small mb-0">
                 Vue globale des séquences, des élèves et des résultats de toutes vos classes.
             </p>

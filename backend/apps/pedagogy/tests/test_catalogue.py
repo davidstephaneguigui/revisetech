@@ -175,10 +175,10 @@ class ContentsPagesTests(RevisetechTestCase):
         )
         self.assertIsNone(urls[5])
 
-    def test_the_designer_index_keeps_its_title(self):
+    def test_the_designer_index_does_not_repeat_its_breadcrumb_title(self):
         self.login(self.designer)
         response = self.client.get(reverse("catalogue_index"))
-        self.assertContains(response, '<h2 class="mb-3">Mes contenus</h2>')
+        self.assertNotContains(response, '<h2 class="mb-3">Mes contenus</h2>')
 
 
 
@@ -340,9 +340,9 @@ class TeacherCatalogueTests(RevisetechTestCase):
             fetch_redirect_response=False,
         )
 
-    def test_the_teacher_index_has_its_own_title(self):
+    def test_the_teacher_index_does_not_repeat_its_breadcrumb_title(self):
         response = self.client.get(reverse("teacher_catalogue_index"))
-        self.assertContains(
+        self.assertNotContains(
             response,
             '<h3 class="mb-0 fw-bold text-muted">'
             'Bibliothèque de séquences</h3>',

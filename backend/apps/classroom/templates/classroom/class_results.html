@@ -5,8 +5,6 @@
 {% block content %}
     {% include 'classroom/_class_tabs.html' %}
 
-    <h3 class="mb-3 fw-bold text-muted">Résultats de la classe {{ classe.name }}</h3>
-
 {% include 'classroom/_result_stats.html' with stats=stats %}
 
     <section class="card border-0 shadow-sm rounded-4 mt-4 mb-4" id="detail-charts" style="min-height: 320px;">

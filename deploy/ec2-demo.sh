@@ -32,6 +32,7 @@ BACKUP_KEEP="${BACKUP_KEEP:-7}"
 DEMO_ADMIN_USER="${DEMO_ADMIN_USER:-admin}"
 
 POD=revisetech-demo
+NETWORK=revisetech.network
 WEB=revisetech-web
 DB=revisetech-db
 CADDY=revisetech-caddy
@@ -284,6 +285,7 @@ step "Volumes, unités Quadlet et secrets"
 # systemd possède désormais les conteneurs : on arrête l'installation
 # précédente avant de réécrire les unités. Les volumes ne bougent pas.
 systemctl --user stop "$CADDY.service" "$WEB.service" "$DB.service" "$POD-pod.service" >/dev/null 2>&1 || true
+rm -f "$QUADLET_DIR/$POD.pod"
 
 # Un pod créé à la main par une version antérieure du script n'est pas connu
 # de systemd : `podman pod create` refuserait de le recréer.
@@ -330,27 +332,24 @@ DB_WAIT_SECONDS=180
 DB_NAME=$DB_NAME
 DB_USER=$DB_USER
 DB_PASSWORD=$db_password
-DB_HOST=127.0.0.1
+DB_HOST=$DB
 DB_PORT=5432
 PORT=8000
 GUNICORN_WORKERS=3
-FORWARDED_ALLOW_IPS=127.0.0.1
+FORWARDED_ALLOW_IPS=*
 EOF
 
 write_env "$ENV_DIR/caddy.env" <<EOF
 DOMAIN=$DEMO_DOMAIN
 ACME_EMAIL=$ACME_EMAIL
-UPSTREAM=127.0.0.1:8000
+UPSTREAM=$WEB:8000
 EOF
 chmod 600 "$ENV_DIR/db.env" "$ENV_DIR/web.env" "$ENV_DIR/caddy.env"
 ok "secrets dans $STATE_DIR, environnement dans $ENV_DIR (0600)"
 
-cat >"$QUADLET_DIR/$POD.pod" <<EOF
-[Pod]
-PodName=$POD
-PublishPort=127.0.0.1:8000:8000
-PublishPort=80:80
-PublishPort=443:443
+cat >"$QUADLET_DIR/$NETWORK" <<EOF
+[Network]
+Driver=bridge
 EOF
 
 cat >"$QUADLET_DIR/$DB.container" <<EOF
@@ -360,9 +359,12 @@ Description=Revisetech PostgreSQL
 [Container]
 Image=docker.io/library/postgres:17-alpine
 ContainerName=$DB
-Pod=$POD.pod
+Network=$NETWORK
 EnvironmentFile=%h/.config/revisetech-demo/db.env
 Volume=$PGVOL:/var/lib/postgresql/data
+
+[Service]
+Restart=always
 
 [Install]
 WantedBy=default.target
@@ -377,9 +379,13 @@ After=$DB.service
 [Container]
 Image=$IMAGE
 ContainerName=$WEB
-Pod=$POD.pod
+Network=$NETWORK
+PublishPort=127.0.0.1:8000:8000
 EnvironmentFile=%h/.config/revisetech-demo/web.env
 Volume=$MEDIAVOL:/app/backend/media
+
+[Service]
+Restart=always
 
 [Install]
 WantedBy=default.target
@@ -394,12 +400,17 @@ After=$WEB.service
 [Container]
 Image=docker.io/library/caddy:2-alpine
 ContainerName=$CADDY
-Pod=$POD.pod
+Network=$NETWORK
+PublishPort=80:80
+PublishPort=443:443
 EnvironmentFile=%h/.config/revisetech-demo/caddy.env
-Volume=$REPO_DIR/deploy/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+Volume=$REPO_DIR/deploy/Caddyfile:/etc/caddy/Caddyfile:ro
 Volume=$CADDY_DATA_VOL:/data
 Volume=$CADDY_CONFIG_VOL:/config
 Volume=$MEDIAVOL:/srv/media:ro
+
+[Service]
+Restart=always
 
 [Install]
 WantedBy=default.target

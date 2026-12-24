@@ -19,6 +19,11 @@ urlpatterns = [
     ),
     path('sequences/', views.designer_dashboard, name='designer_dashboard'),
     path('validees/', views.designer_validated, name='designer_validated'),
+    path(
+        'autres/',
+        views.designer_other_sequences,
+        name='designer_other_sequences',
+    ),
     path('prompts/', views.prompt_library, name='prompt_library'),
     path(
         'prompts/schema/<str:kind>/',

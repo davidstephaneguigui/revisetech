@@ -156,7 +156,11 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
 
     def test_a_designer_opens_the_teacher_home(self):
         self.login(self.designer)
-        self.assertEqual(self.client.get(reverse("teacher_space_home")).status_code, 200)
+        response = self.client.get(reverse("teacher_space_home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Mes Classes")
+        self.assertContains(response, "Préparation")
+        self.assertNotContains(response, "Atelier de conception")
 
     def test_the_student_space_home_leads_to_the_arena(self):
         self.login(self.student)
@@ -328,6 +332,8 @@ class VisibilitySnapshotTests(RevisetechTestCase):
     def test_snapshot_covers_every_role(self):
         """The five columns of the visibility table are captured."""
         sequence, _, _ = self.make_published_quiz()
+        draft = self.make_sequence(name="Brouillon")
+        submitted = self.make_sequence(name="Soumise", status="SOUMISE")
 
         with TemporaryDirectory() as directory:
             _, snapshot = self.make_snapshot(directory)
@@ -340,7 +346,9 @@ class VisibilitySnapshotTests(RevisetechTestCase):
             snapshot["personas"]["designer"],
             snapshot["personas"]["other_designer"],
         )
-        self.assertIn(sequence.id, snapshot["designer"]["mine"])
+        self.assertIn(draft.id, snapshot["designer"]["mine"])
+        self.assertIn(submitted.id, snapshot["designer"]["mine"])
+        self.assertNotIn(sequence.id, snapshot["designer"]["mine"])
         self.assertIn(
             sequence.id, snapshot["teacher"]["classes"][0]["assigned_sequences"]
         )

@@ -8,8 +8,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Revisetech{% endblock %}</title>
 
-    {% user_role user as role %}
-    <link rel="manifest" href="{% if user.is_authenticated and role == 'Élève' %}{% static 'pwa/manifest-eleve.webmanifest' %}{% else %}{% static 'pwa/manifest.webmanifest' %}{% endif %}">
+    {% user_role user as pwa_role %}
+    <link rel="manifest" href="{% if user.is_authenticated and pwa_role == 'Élève' %}{% static 'pwa/manifest-eleve.webmanifest' %}{% else %}{% static 'pwa/manifest.webmanifest' %}{% endif %}">
     <meta name="theme-color" content="#6a1b9a">
     <link rel="icon" type="image/svg+xml" href="{% static 'pwa/favicon.svg' %}">
     <link rel="apple-touch-icon" href="{% static 'pwa/apple-touch-icon.png' %}">

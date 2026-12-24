@@ -73,7 +73,6 @@ class SequenceTests(RevisetechTestCase):
         self.assertTrue(Sequence.objects.filter(id=sequence.id).exists())
 
 
-
 class SessionTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
@@ -159,7 +158,6 @@ class SessionTests(RevisetechTestCase):
         self.assertContains(response, 'id="id_is_postponable"')
         self.assertContains(response, "Séance déplaçable")
         self.assertContains(response, "Séance reportable")
-
 
 
 class ValidatedSequenceReadOnlyTests(RevisetechTestCase):
@@ -260,7 +258,6 @@ class ValidatedSequenceReadOnlyTests(RevisetechTestCase):
         )   
 
 
-
 class ForkViewTests(RevisetechTestCase):
     def test_designer_forks_a_validated_sequence(self):
         original = self.make_sequence(status="VALIDEE")
@@ -308,7 +305,6 @@ class ForkViewTests(RevisetechTestCase):
         response = self.client.get(reverse("manage_sequence", args=[original.id]))
 
         self.assertNotContains(response, reverse("create_variant", args=[original.id]))
-
 
 
 class DesignerValidatedTests(RevisetechTestCase):
@@ -395,6 +391,12 @@ class DesignerValidatedTests(RevisetechTestCase):
             f'href="{reverse("designer_dashboard")}"',
         )
 
+    def test_validated_page_links_to_the_other_sequences_page(self):
+        self.login(self.designer)
+
+        response = self.client.get(reverse("designer_validated"))
+
+        self.assertContains(response, reverse("designer_other_sequences"))
 
 
 class DesignerAtelierTests(RevisetechTestCase):
@@ -449,7 +451,7 @@ class DesignerAtelierTests(RevisetechTestCase):
         self.assertContains(response, "Chapitre 2")
         self.assertContains(response, "tab-content")
 
-    def test_the_atelier_hides_other_designers_sequences_and_section_titles(self):
+    def test_the_atelier_hides_other_designers_sequences_and_links_the_other_page(self):
         self.make_sequence(name="Ma séquence")
         self.make_sequence(name="Séquence voisine", creator=self.other_designer)
         self.login(self.designer)
@@ -459,5 +461,52 @@ class DesignerAtelierTests(RevisetechTestCase):
         self.assertContains(response, "Ma séquence")
         self.assertNotContains(response, "Séquence voisine")
         self.assertNotContains(response, "Mes séquences")
-        self.assertNotContains(response, "Séquences des autres concepteurs")
+        self.assertContains(response, reverse("designer_other_sequences"))
 
+    def test_the_atelier_hides_validated_sequences(self):
+        self.make_sequence(name="Séquence validée", status="VALIDEE")
+        self.login(self.designer)
+
+        response = self.client.get(reverse("designer_dashboard"))
+
+        self.assertNotContains(response, "Séquence validée")
+
+    def test_the_atelier_shows_submitted_sequences_in_a_separate_accordion(self):
+        self.make_sequence(name="Séquence soumise", status="SOUMISE")
+        self.make_sequence(name="Séquence en cours", status="EN_COURS")
+        self.login(self.designer)
+
+        response = self.client.get(reverse("designer_dashboard"))
+
+        self.assertContains(response, "Séquence soumise")
+        self.assertContains(response, "Séquence en cours")
+        self.assertContains(response, "Séquences soumises")
+        self.assertContains(response, 'data-bs-target="#submitted-sequences-body"')
+
+
+class DesignerOtherSequencesTests(RevisetechTestCase):
+    def test_other_page_lists_submitted_and_in_progress_from_others(self):
+        self.make_sequence(
+            name="Soumise autre",
+            status="SOUMISE",
+            creator=self.other_designer,
+        )
+        self.make_sequence(
+            name="En cours autre",
+            status="EN_COURS",
+            creator=self.other_designer,
+        )
+        self.make_sequence(
+            name="Validée autre",
+            status="VALIDEE",
+            creator=self.other_designer,
+        )
+        self.make_sequence(name="Ma séquence", status="EN_COURS")
+        self.login(self.designer)
+
+        response = self.client.get(reverse("designer_other_sequences"))
+
+        self.assertContains(response, "Soumise autre")
+        self.assertContains(response, "En cours autre")
+        self.assertNotContains(response, "Validée autre")
+        self.assertNotContains(response, "Ma séquence")

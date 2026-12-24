@@ -6,8 +6,14 @@
     <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <h1 class="h3 mb-0">Séquences validées</h1>
         <a
+            href="{% url 'designer_other_sequences' %}"
+            class="btn btn-outline-primary rounded-pill ms-auto"
+        >
+            Séquences des autres concepteurs
+        </a>
+        <a
             href="{% url 'dashboard_home' %}"
-            class="btn btn-outline-secondary rounded-pill ms-auto"
+            class="btn btn-outline-secondary rounded-pill"
         >
             Retour à l’accueil
         </a>
@@ -62,20 +68,8 @@
                                         <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
                                             {% for seq in group.mine %}
                                                 <div class="col">
-                                                    <article class="card h-100 border-0 shadow-sm rounded-4">
-                                                        <div class="card-body">
-                                                            <h3 class="h6 mb-1">
-                                                                <a
-                                                                    class="text-body text-decoration-none stretched-link"
-                                                                    href="{% url 'manage_sequence' seq.pk %}"
-                                                                >{{ seq.name }}</a>
-                                                            </h3>
-                                                            <p class="small text-muted mb-2">
-                                                                {{ seq.sessions.all|length }}
-                                                                séance{{ seq.sessions.all|length|pluralize:"s" }}
-                                                            </p>
-                                                        </div>
-                                                    </article>
+                                                    {% url 'manage_sequence' seq.pk as sequence_url %}
+                                                    {% include "authoring/_sequence_card.html" with seq=seq card_url=sequence_url %}
                                                 </div>
                                             {% endfor %}
                                         </div>
@@ -110,24 +104,8 @@
                                         <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
                                             {% for seq in group.others %}
                                                 <div class="col">
-                                                    <article class="card h-100 border-0 shadow-sm rounded-4">
-                                                        <div class="card-body">
-                                                            <h3 class="h6 mb-1">
-                                                                <a
-                                                                    class="text-body text-decoration-none stretched-link"
-                                                                    href="{% url 'catalogue_sequence' seq.chapter.matiere_id seq.chapter_id seq.pk %}"
-                                                                >{{ seq.name }}</a>
-                                                            </h3>
-                                                            {% if seq.creator %}
-                                                                <span class="badge rounded-pill bg-light text-body border">
-                                                                    {% icon "user" %}
-                                                                    {{ seq.creator.get_full_name|default:seq.creator.username }}
-                                                                </span>
-                                                            {% else %}
-                                                                <span class="badge rounded-pill bg-light text-body border">—</span>
-                                                            {% endif %}
-                                                        </div>
-                                                    </article>
+                                                    {% url 'catalogue_sequence' seq.chapter.matiere_id seq.chapter_id seq.pk as sequence_url %}
+                                                    {% include "authoring/_sequence_card.html" with seq=seq card_url=sequence_url show_author=True %}
                                                 </div>
                                             {% endfor %}
                                         </div>

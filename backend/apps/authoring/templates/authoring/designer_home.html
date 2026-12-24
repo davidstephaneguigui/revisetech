@@ -20,6 +20,9 @@
                     {% endif %}
                 </form>
             {% endif %}
+            <a href="{% url 'designer_other_sequences' %}" class="btn btn-outline-primary rounded-pill px-3">
+                Séquences des autres concepteurs
+            </a>            
             <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#addSequenceModal">
                 + Nouvelle séquence
             </button>
@@ -70,72 +73,13 @@
                             <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
                                 {% for seq in group.sequences %}
                                     <div class="col">
-                                        <article class="card h-100 border-0 shadow-sm rounded-4">
-                                            <div class="card-body d-flex flex-column">
-                                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                                    <h4 class="h6 mb-0">
-                                                        {% if is_regulator %}
-                                                            <a
-                                                                class="text-body text-decoration-none stretched-link"
-                                                                href="{% url 'regulator_sequence_exam' seq.pk %}?type=content"
-                                                            >{{ seq.name }}</a>
-                                                        {% elif section.key == "mine" %}
-                                                            <a
-                                                                class="text-body text-decoration-none stretched-link"
-                                                                href="{% url 'manage_sequence' seq.pk %}{% if open_status %}?from_status={{ open_status|urlencode }}{% endif %}"
-                                                            >{{ seq.name }}</a>
-                                                        {% else %}
-                                                            {{ seq.name }}
-                                                        {% endif %}
-                                                    </h4>
-                                                    <span class="badge {% if seq.status == 'EN_COURS' %}bg-secondary{% elif seq.status == 'SOUMISE' %}bg-intention{% elif seq.status == 'VALIDEE' %}bg-validated{% else %}bg-dark{% endif %}">
-                                                        {{ seq.get_status_display }}
-                                                    </span>
-                                                </div>
-                                                <p class="small text-muted mb-2">
-                                                    {{ group.chapter.matiere.name }} —
-                                                    {{ group.chapter.name }}
-                                                </p>
-                                                {% if is_regulator %}
-                                                    <p class="small text-muted mb-2">
-                                                        {% if seq.creator %}
-                                                            Par {{ seq.creator.get_full_name|default:seq.creator.username }}
-                                                        {% else %}
-                                                            —
-                                                        {% endif %}
-                                                    </p>
-                                                {% endif %}
-
-                                                {% if seq.work_progress.session_count %}
-                                                    <p class="small mb-2">
-                                                        <span class="fw-semibold" style="color: {{ seq.work_progress.color }};">
-                                                            {{ seq.work_progress.filled_count }}/{{ seq.work_progress.session_count }}
-                                                        </span>
-                                                        séance{{ seq.work_progress.filled_count|pluralize }} prête{{ seq.work_progress.filled_count|pluralize }}
-                                                        <span class="text-muted">({{ seq.work_progress.percent }} %)</span>
-                                                        {% if seq.work_progress.ready %}
-                                                            <span class="badge bg-success rounded-pill ms-1">Terminé</span>
-                                                        {% endif %}
-                                                    </p>
-                                                    <div class="progress mb-2" style="height: 6px;" role="progressbar"
-                                                         aria-label="Avancement du travail"
-                                                         aria-valuenow="{{ seq.work_progress.percent }}"
-                                                         aria-valuemin="0" aria-valuemax="100">
-                                                        <div class="progress-bar"
-                                                             style="width: {{ seq.work_progress.percent }}%; background-color: {{ seq.work_progress.color }};"></div>
-                                                    </div>
-                                                    <p class="small text-muted mb-0 mt-2">
-                                                        {% if seq.work_progress.current_session %}
-                                                            En cours : {{ seq.work_progress.current_session.name }}
-                                                        {% else %}
-                                                            Toutes les séances sont prêtes.
-                                                        {% endif %}
-                                                    </p>
-                                                {% else %}
-                                                    <p class="small text-muted mb-0">Aucune séance</p>
-                                                {% endif %}
-                                            </div>
-                                        </article>
+                                        {% if is_regulator %}
+                                            {% url 'regulator_sequence_exam' seq.pk as sequence_url %}
+                                            {% include "authoring/_sequence_card.html" with seq=seq card_url=sequence_url|add:"?type=content" %}
+                                        {% else %}
+                                            {% url 'manage_sequence' seq.pk as sequence_url %}
+                                            {% include "authoring/_sequence_card.html" with seq=seq card_url=sequence_url %}
+                                        {% endif %}
                                     </div>
                                 {% endfor %}
                             </div>
@@ -147,6 +91,41 @@
             {% endif %}
         </section>
     {% endfor %}
+    {% if not is_regulator and submitted_sequences %}
+        <section class="mt-4">
+            <div class="accordion" id="submitted-sequences-accordion">
+                <div class="accordion-item border-0 shadow-sm rounded-4 overflow-hidden">
+                    <h2 class="accordion-header">
+                        <button
+                            class="accordion-button collapsed fw-bold"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#submitted-sequences-body"
+                            aria-expanded="false"
+                            aria-controls="submitted-sequences-body"
+                        >
+                            Séquences soumises
+                            <span class="badge rounded-pill bg-light text-body border ms-2">
+                                {{ submitted_sequences|length }}
+                            </span>
+                        </button>
+                    </h2>
+                    <div id="submitted-sequences-body" class="accordion-collapse collapse">
+                        <div class="accordion-body">
+                            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+                                {% for seq in submitted_sequences %}
+                                    <div class="col">
+                                        {% url 'manage_sequence' seq.pk as sequence_url %}
+                                        {% include "authoring/_sequence_card.html" with seq=seq card_url=sequence_url %}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    {% endif %}
 
     <div class="modal fade" id="addSequenceModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">

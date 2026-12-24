@@ -50,7 +50,7 @@
                     <div class="card-header bg-white border-0 pt-3">
                         <h4 class="mb-1">{{ sequence1.name }}</h4>
                         <p class="text-muted small mb-0">{{ sequence1.chapter.name }} ({{ sequence1.chapter.matiere.name }})</p>
-                        <span class="badge {% if sequence1.status == 'EN_COURS' %}bg-secondary{% elif sequence1.status == 'SOUMISE' %}bg-warning text-dark{% elif sequence1.status == 'VALIDEE' %}bg-success{% else %}bg-dark{% endif %} mt-2">{{ sequence1.get_status_display }}</span>
+                        <span class="badge {% if sequence1.status == 'DRAFT' %}bg-secondary{% elif sequence1.status == 'SUBMITTED' %}bg-warning text-dark{% elif sequence1.status == 'VALIDATED' %}bg-success{% else %}bg-dark{% endif %} mt-2">{{ sequence1.get_status_display }}</span>
                     </div>
                     <div class="card-body">
                         <div class="mb-3">
@@ -89,7 +89,7 @@
                         <div class="card-header bg-white border-0 pt-3">
                             <h4 class="mb-1">{{ sequence2.name }}</h4>
                             <p class="text-muted small mb-0">{{ sequence2.chapter.name }} ({{ sequence2.chapter.matiere.name }})</p>
-                            <span class="badge {% if sequence2.status == 'EN_COURS' %}bg-secondary{% elif sequence2.status == 'SOUMISE' %}bg-warning text-dark{% elif sequence2.status == 'VALIDEE' %}bg-success{% else %}bg-dark{% endif %} mt-2">{{ sequence2.get_status_display }}</span>
+                            <span class="badge {% if sequence2.status == 'DRAFT' %}bg-secondary{% elif sequence2.status == 'SUBMITTED' %}bg-warning text-dark{% elif sequence2.status == 'VALIDATED' %}bg-success{% else %}bg-dark{% endif %} mt-2">{{ sequence2.get_status_display }}</span>
                         </div>
                         <div class="card-body">
                             <div class="mb-3">

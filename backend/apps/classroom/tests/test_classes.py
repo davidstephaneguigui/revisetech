@@ -90,7 +90,7 @@ class ClassTests(RevisetechTestCase):
         self.assertNotContains(response, 'name="add_sequences"')
 
     def test_sequence_assigned_to_the_class_appears_in_student_api(self):
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
         self.classe.sequences.add(sequence)
         self.login(self.student)
         response = self.client.get(reverse("api_student_sequences"))
@@ -366,7 +366,7 @@ class ClassTests(RevisetechTestCase):
                 )
 
     def test_a_class_sequence_card_carries_the_same_figures(self):
-        sequence = self.make_sequence(status="VALIDEE", name="Séquence de classe")
+        sequence = self.make_sequence(status="VALIDATED", name="Séquence de classe")
         self.make_session(sequence)
         self.classe.sequences.add(sequence)
         self.login(self.teacher)
@@ -410,7 +410,7 @@ class ClassTests(RevisetechTestCase):
         self.assertNotContains(response, "+ Nouvelle classe")
 
     def test_the_class_sequence_card_shows_who_worked(self):
-        sequence = self.make_sequence(status="VALIDEE", name="Séquence suivie")
+        sequence = self.make_sequence(status="VALIDATED", name="Séquence suivie")
         session = self.make_session(sequence)
         quiz = self.make_quiz(session, title="Quiz suivi")
         self.classe.sequences.add(sequence)

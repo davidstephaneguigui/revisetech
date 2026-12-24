@@ -118,7 +118,7 @@ class SequenceGenerationTests(RevisetechTestCase):
             reverse("manage_sequence", args=[sequence.pk]),
             fetch_redirect_response=False,
         )
-        self.assertEqual(sequence.status, "EN_COURS")
+        self.assertEqual(sequence.status, "DRAFT")
         self.assertEqual(sequence.sessions.count(), 2)
         generate.assert_called_once_with("sequence", "Cours sur le binaire.")
 
@@ -218,7 +218,7 @@ class ActivityGenerationTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
         self.sequence = self.make_sequence(
-            status="EN_COURS",
+            status="DRAFT",
             objectives="Compter en binaire.",
         )
         self.session = self.make_session(
@@ -369,7 +369,7 @@ class ActivityGenerationTests(RevisetechTestCase):
         self.assertFalse(Activity.objects.exists())
 
     def test_a_session_in_a_validated_sequence_is_not_reachable(self):
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
         session = self.make_session(sequence, order=1)
         response = self.client.get(
             reverse("activity_generation", args=[session.pk])

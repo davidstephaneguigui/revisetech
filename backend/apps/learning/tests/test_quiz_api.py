@@ -211,7 +211,7 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
 class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
     def test_student_cannot_submit_a_draft_quiz(self):
         """Report 2.3: the API does not apply the access rules of the quiz page."""
-        draft = self.make_sequence(status="EN_COURS")
+        draft = self.make_sequence(status="DRAFT")
         quiz = self.make_quiz(self.make_session(draft))
         self.login(self.student)
         response = self.submit(quiz, self.answers(quiz))
@@ -227,7 +227,7 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
 
     def test_the_author_cannot_submit_a_draft_quiz(self):
         """Report 3.5: a draft quiz is not recorded under its author's name."""
-        draft = self.make_sequence(status="EN_COURS")
+        draft = self.make_sequence(status="DRAFT")
         quiz = self.make_quiz(self.make_session(draft))
 
         self.login(self.designer)

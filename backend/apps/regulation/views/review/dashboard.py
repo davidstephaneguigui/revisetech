@@ -21,7 +21,7 @@ def regulator_dashboard(request):
         
         # Prepare the lists
         pending_contents = (
-            seqs.filter(status='SOUMISE')
+            seqs.filter(status='SUBMITTED')
             .annotate(
                 session_count=Count('sessions', distinct=True),
                 activity_count=Count('sessions__activities', distinct=True),
@@ -31,13 +31,13 @@ def regulator_dashboard(request):
             else []
         )
         second_reviews = (
-            seqs.filter(status='VALIDEE', needs_second_review=True)
+            seqs.filter(status='VALIDATED', needs_second_review=True)
             .order_by('created_at')
             if open_section in ['', 'second_review']
             else []
         )
         published = (
-            seqs.filter(status='VALIDEE')
+            seqs.filter(status='VALIDATED')
             .annotate(prescription_count=Count('classes', distinct=True))
             .order_by('-id')
             if open_section in ['', 'published']
@@ -97,9 +97,9 @@ def regulator_chapter_detail(request, chapter_id):
     chapter = get_object_or_404(Chapter, id=chapter_id)
     
     # Strict sort: Intentions (date), then Contenus (date), then second review
-    pending_contents = Sequence.objects.filter(chapter=chapter, status='SOUMISE').order_by('created_at')
-    second_reviews = Sequence.objects.filter(chapter=chapter, status='VALIDEE', needs_second_review=True).order_by('created_at')
-    published = Sequence.objects.filter(chapter=chapter, status='VALIDEE').order_by('-id')
+    pending_contents = Sequence.objects.filter(chapter=chapter, status='SUBMITTED').order_by('created_at')
+    second_reviews = Sequence.objects.filter(chapter=chapter, status='VALIDATED', needs_second_review=True).order_by('created_at')
+    published = Sequence.objects.filter(chapter=chapter, status='VALIDATED').order_by('-id')
 
     # Simple breadcrumbs for a specific chapter
     breadcrumbs = [

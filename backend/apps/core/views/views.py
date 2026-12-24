@@ -53,14 +53,14 @@ def space_home(request, space):
 
     # 1. Regulator
     if space == 'Régulateur':
-        context['pending_contents'] = Sequence.objects.filter(status='SOUMISE').count()
-        context['published'] = Sequence.objects.filter(status='VALIDEE').count()
+        context['pending_contents'] = Sequence.objects.filter(status='SUBMITTED').count()
+        context['published'] = Sequence.objects.filter(status='VALIDATED').count()
 
     # 2. Concepteur
     elif space == 'Concepteur':
         context['sequences_count'] = Sequence.objects.filter(creator=user).count()
         context['validated_count'] = Sequence.objects.filter(
-            creator=user, status='VALIDEE'
+            creator=user, status='VALIDATED'
         ).count()
         context['shared_activities_count'] = Activity.objects.filter(
             is_local=False,
@@ -121,7 +121,7 @@ def apprenticeship_stats(request):
         global_progress = 0
 
     # 4. Global statistics (already present)
-    total_sequences = Sequence.objects.filter(status='VALIDEE').count()
+    total_sequences = Sequence.objects.filter(status='VALIDATED').count()
     total_chapters = Chapter.objects.count()
 
     breadcrumbs = [

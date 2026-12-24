@@ -22,7 +22,7 @@ def sessions_available_to_student(subject, sequence):
     sequence is submitted by the teacher who can preview it.
     """
     student_classes = sequence.classes.filter(students=subject)
-    if sequence.status == "SOUMISE":
+    if sequence.status == "SUBMITTED":
         student_classes = student_classes.filter(
             main_teacher_id=sequence.creator_id
         )
@@ -32,7 +32,7 @@ def sessions_available_to_student(subject, sequence):
         "completions__classe__in": student_classes,
         "completions__is_included": True,
     }
-    if sequence.status != "SOUMISE":
+    if sequence.status != "SUBMITTED":
         filters["is_validated"] = True
 
     return Session.objects.filter(**filters).distinct()

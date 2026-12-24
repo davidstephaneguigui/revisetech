@@ -15,7 +15,7 @@ from .helpers import SESSION_DETAIL_PLAN, SESSION_PLAN
 class SessionGenerationTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
-        self.sequence = self.make_sequence(status="EN_COURS")
+        self.sequence = self.make_sequence(status="DRAFT")
         self.session = self.make_session(
             self.sequence, order=1, name="Portes logiques"
         )
@@ -140,7 +140,7 @@ class SessionGenerationTests(RevisetechTestCase):
         self.assertFalse(self.session.phases.exists())
 
     def test_a_session_in_a_validated_sequence_is_not_reachable(self):
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
         session = self.make_session(sequence, order=1)
         response = self.client.get(
             reverse("session_generation", args=[session.pk])
@@ -171,7 +171,7 @@ class SessionsGenerationTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
         self.sequence = self.make_sequence(
-            status="EN_COURS",
+            status="DRAFT",
             objectives="Compter en binaire.",
         )
         self.existing_session = self.make_session(
@@ -313,7 +313,7 @@ class SessionsGenerationTests(RevisetechTestCase):
         self.assertEqual(self.sequence.sessions.count(), 1)
 
     def test_a_validated_sequence_is_not_reachable(self):
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
         response = self.client.get(
             reverse("sessions_generation", args=[sequence.pk])
         )

@@ -10,7 +10,7 @@ from apps.testing import RevisetechTestCase
 class SequenceAutosaveTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
-        self.sequence = self.make_sequence(status="EN_COURS")
+        self.sequence = self.make_sequence(status="DRAFT")
         self.login(self.designer)
 
     def test_autosave_saves_all_characteristics(self):
@@ -72,7 +72,7 @@ class SequenceAutosaveTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_a_validated_sequence_is_not_reachable(self):
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
         response = self.client.post(
             reverse("save_sequence_characteristics", args=[sequence.pk]),
             {"tags": "x", "objectives": "", "modalities": ""},
@@ -129,7 +129,7 @@ class SequenceAutosaveTests(RevisetechTestCase):
 
         self.sequence.refresh_from_db()
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.sequence.status, "SOUMISE")
+        self.assertEqual(self.sequence.status, "SUBMITTED")
         self.assertEqual(self.sequence.tags, "binaire")
         self.assertEqual(self.sequence.objectives, "Compter en binaire.")
         self.assertEqual(self.sequence.modalities, "Deux séances.")
@@ -139,7 +139,7 @@ class SequenceAutosaveTests(RevisetechTestCase):
 class QuizQuestionEditingTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
-        self.sequence = self.make_sequence(status="EN_COURS")
+        self.sequence = self.make_sequence(status="DRAFT")
         self.session = self.make_session(self.sequence, order=1)
         self.quiz = self.make_quiz(self.session, questions=0)
         self.login(self.designer)
@@ -276,7 +276,7 @@ class QuizQuestionEditingTests(RevisetechTestCase):
         self.assertFalse(question.choices.exists())
 
     def test_editing_a_question_of_a_validated_activity_is_refused(self):
-        validated = self.make_sequence(status="VALIDEE")
+        validated = self.make_sequence(status="VALIDATED")
         session = self.make_session(validated, order=1)
         quiz = self.make_quiz(session, questions=0)
         question = Question.objects.create(
@@ -313,7 +313,7 @@ class QuizQuestionEditingTests(RevisetechTestCase):
 class AiModalAccessTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
-        self.sequence = self.make_sequence(status="EN_COURS")
+        self.sequence = self.make_sequence(status="DRAFT")
         self.session = self.make_session(self.sequence, order=1)
         self.login(self.designer)
 

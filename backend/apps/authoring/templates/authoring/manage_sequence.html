@@ -38,18 +38,18 @@
                 <!-- Partie droite : Badge, Bouton Supprimer et Bouton Retour -->
                 <div class="d-flex align-items-center gap-3">
                     <!-- Le badge de statut -->
-                    <span class="badge {% if sequence.status == 'EN_COURS' %}bg-secondary{% elif sequence.status == 'SOUMISE' %}bg-intention{% elif sequence.status == 'VALIDEE' %}bg-validated{% else %}bg-dark{% endif %} fs-6 rounded-pill px-3 py-2">
+                    <span class="badge {% if sequence.status == 'DRAFT' %}bg-secondary{% elif sequence.status == 'SUBMITTED' %}bg-intention{% elif sequence.status == 'VALIDATED' %}bg-validated{% else %}bg-dark{% endif %} fs-6 rounded-pill px-3 py-2">
                         {{ sequence.get_status_display }}
                     </span>
 
-                    {% if sequence.status == 'VALIDEE' and sequence.has_unreviewed_changes %}
+                    {% if sequence.status == 'VALIDATED' and sequence.has_unreviewed_changes %}
                         <span class="badge bg-warning text-dark fs-6 rounded-pill px-3 py-2">
                             Modifications à vérifier
                         </span>
                     {% endif %}
 
                     <!-- Bouton Supprimer (si brouillon) -->
-                    {% if sequence.status == 'EN_COURS' %}
+                    {% if sequence.status == 'DRAFT' %}
                         <form method="post" action="{% url 'delete_sequence' sequence.id %}" class="m-0" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer définitivement cette séquence ? Cette action est irréversible.');">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">Supprimer</button>
@@ -59,7 +59,7 @@
 
 
                     <!-- Bouton retour -->
-                    {% if sequence.status == 'VALIDEE' %}
+                    {% if sequence.status == 'VALIDATED' %}
                         <a href="{% url 'designer_validated' %}" class="btn btn-outline-secondary rounded-pill">
                             <i class="bi bi-arrow-left" aria-hidden="true"></i>
                             Retour
@@ -119,7 +119,7 @@
 
                         <div id="collapseCharacteristics" class="collapse{% if form_errors.tags or form_errors.objectives or form_errors.modalities %} show{% endif %}">
                             <div class="card-body">
-                                {% if sequence.status == 'EN_COURS' %}
+                                {% if sequence.status == 'DRAFT' %}
                                     <p id="sequence-autosave-status" class="small text-muted mb-3" role="status" aria-live="polite"></p>
                                     {% for field in intention_form %}
                                         <div class="mb-3">
@@ -180,7 +180,7 @@
                                                         </div>
 
                                                         <h4 class="h6 mb-2">
-                                                            {% if sequence.status == 'EN_COURS' %}
+                                                            {% if sequence.status == 'DRAFT' %}
                                                                 <a
                                                                     class="text-body text-decoration-none stretched-link"
                                                                     href="{% url 'edit_session' session.pk %}"
@@ -201,10 +201,10 @@
                                                                 href="{% url 'manage_session' session.pk %}"
                                                                 class="btn btn-sm btn-outline-primary rounded-pill"
                                                             >
-                                                                {% if status == 'EN_COURS' %}Gérer{% else %}Consulter{% endif %}
+                                                                {% if status == 'DRAFT' %}Gérer{% else %}Consulter{% endif %}
                                                             </a>
 
-                                                            {% if sequence.status == 'EN_COURS' %}
+                                                            {% if sequence.status == 'DRAFT' %}
                                                                 <a
                                                                     href="{% url 'edit_session' session.pk %}"
                                                                     class="btn btn-sm btn-outline-secondary rounded-pill"
@@ -238,7 +238,7 @@
                                                             {% endif %}
                                                         </div>
 
-                                                        {% if sequence.status == 'EN_COURS' %}
+                                                        {% if sequence.status == 'DRAFT' %}
                                                             <div class="form-check mt-3 position-relative" style="z-index: 2;">
                                                                 <input
                                                                     type="checkbox"
@@ -264,9 +264,9 @@
                                         {% endfor %}
                                     </div>
 
-                                    {% if sequence.status == 'EN_COURS' %}
+                                    {% if sequence.status == 'DRAFT' %}
                                         <div class="d-flex flex-wrap gap-2 mt-3">
-                                            {% if sequence.status == 'EN_COURS' %}
+                                            {% if sequence.status == 'DRAFT' %}
                                                 <button class="btn btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addSessionModal">+ Nouvelle séance</button>
                                                 <a
                                                     href="{% url 'session_construction_guide' sequence.id %}"
@@ -287,19 +287,19 @@
                         </div>
                     </section>
 
-                    {% if sequence.status == 'EN_COURS' %}
+                    {% if sequence.status == 'DRAFT' %}
                         <div class="d-flex justify-content-end">
                             <button type="submit" name="save_intention" class="btn btn-outline-secondary rounded-pill px-4">Enregistrer</button>
                             <button type="submit" name="submit_sequence" value="1" formnovalidate class="btn btn-success rounded-pill px-4 ms-2">Soumettre pour validation</button>
                         </div>
-                    {% elif sequence.status == 'SOUMISE' %}
+                    {% elif sequence.status == 'SUBMITTED' %}
                         <strong>Séquence soumise au régulateur.</strong>
                         La liste, l’ordre et les caractéristiques des séances sont verrouillés. Vous pouvez encore ajouter ou modifier leurs activités.
                     {% endif %}
                 </form>
             {% endwith %}
 
-            {% if sequence.status == 'VALIDEE' or sequence.status == 'ARCHIVEE' %}
+            {% if sequence.status == 'VALIDATED' or sequence.status == 'ARCHIVED' %}
                 <form method="post" action="{% url 'create_variant' sequence.id %}" class="mt-4">
                     {% csrf_token %}
                     <div class="mb-3">
@@ -316,7 +316,7 @@
     </div>
 
     <!-- Modal to add a new session -->
-    {% if sequence.status == 'EN_COURS' %}
+    {% if sequence.status == 'DRAFT' %}
         <div class="modal fade" id="addSessionModal" tabindex="-1" aria-labelledby="addSessionModalLabel" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content" style="border-radius: 16px;">
@@ -327,7 +327,7 @@
                     <form method="post">
                         {% csrf_token %}
                         <div class="modal-body">
-                            {% if sequence.status == 'EN_COURS' %}
+                            {% if sequence.status == 'DRAFT' %}
                                 <div class="alert alert-light border">
                                     Pour ajouter plusieurs séances d’un coup, vous pouvez
                                     aussi les générer à partir d’un document modifiable

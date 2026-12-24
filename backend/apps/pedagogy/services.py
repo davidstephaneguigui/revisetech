@@ -121,8 +121,8 @@ def create_activity_questions(activity, questions):
             ]
         )
 READ_ONLY_SEQUENCE_STATUSES = (
-    SequenceStatus.VALIDEE,
-    SequenceStatus.ARCHIVEE,
+    SequenceStatus.VALIDATED,
+    SequenceStatus.ARCHIVED,
 )
 
 

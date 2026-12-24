@@ -20,7 +20,7 @@ class SequenceTrackingTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
         self.assigned = self.make_sequence(
-            status="VALIDEE", name="Séquence suivie"
+            status="VALIDATED", name="Séquence suivie"
         )
         self.session = self.make_session(
             self.assigned, order=1, name="Séance suivie"
@@ -111,7 +111,7 @@ class SequenceTrackingTests(RevisetechTestCase):
 
     def test_another_teachers_sequence_is_not_reachable(self):
         foreign = self.make_sequence(
-            status="VALIDEE", name="Séquence d’autrui"
+            status="VALIDATED", name="Séquence d’autrui"
         )
         other = Classe.objects.create(
             name="2nde B", level="Seconde", specialty="SNT",
@@ -164,7 +164,7 @@ class SequenceTrackingTests(RevisetechTestCase):
         )
 
     def test_a_session_of_another_sequence_is_refused(self):
-        other = self.make_sequence(status="VALIDEE", name="Autre séquence")
+        other = self.make_sequence(status="VALIDATED", name="Autre séquence")
         self.classe.sequences.add(other)
         foreign = self.suggestable_session(other, name="Séance étrangère")
         self.login(self.teacher)

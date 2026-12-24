@@ -58,7 +58,7 @@ class McpToolTests(RevisetechTestCase):
         self.assertIn("à déduire du support", text)
 
     def test_a_validated_session_has_no_detail_prompt(self):
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
         session = self.make_session(sequence, order=1)
 
         with self.assertRaises(ToolError):
@@ -224,7 +224,7 @@ class McpImportToolTests(RevisetechTestCase):
         )
 
         sequence = Sequence.objects.get(pk=result["id"])
-        self.assertEqual(sequence.status, "EN_COURS")
+        self.assertEqual(sequence.status, "DRAFT")
         self.assertEqual(sequence.creator, self.designer)
         self.assertEqual(sequence.chapter, self.chapter)
         self.assertEqual(sequence.objectives, "Compter en binaire.")
@@ -235,7 +235,7 @@ class McpImportToolTests(RevisetechTestCase):
                 (2, "Travaux pratiques", "TP"),
             ],
         )
-        self.assertEqual(result["status"], "EN_COURS")
+        self.assertEqual(result["status"], "DRAFT")
         self.assertEqual(result["url"], reverse("manage_sequence", args=[sequence.pk]))
 
     def test_a_sequence_plan_outside_the_schema_is_refused(self):
@@ -271,7 +271,7 @@ class McpImportToolTests(RevisetechTestCase):
         self.assertEqual(result["url"], reverse("manage_sequence", args=[sequence.pk]))
 
     def test_sessions_are_refused_on_a_validated_sequence(self):
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
 
         with self.assertRaises(ToolError):
             mcp_server.append_sessions(self.designer, sequence.pk, SESSION_PLAN)
@@ -320,7 +320,7 @@ class McpImportToolTests(RevisetechTestCase):
         self.assertFalse(sequence.has_unreviewed_changes)
 
     def test_a_session_outline_is_refused_on_a_validated_sequence(self):
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
         session = self.make_session(sequence, order=1)
 
         with self.assertRaises(ToolError):

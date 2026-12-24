@@ -59,7 +59,7 @@ def progress_color(percent):
 def _validated_student_sequences(student):
     return Sequence.objects.filter(
         classes__students=student,
-        status="VALIDEE",
+        status="VALIDATED",
     ).distinct()
 
 
@@ -132,8 +132,8 @@ def compute_sequence_stats(sequence, classe=None):
 def get_assignable_sequences(teacher):
     """Return sequences this teacher can assign to a class."""
     return Sequence.objects.filter(
-        Q(status="VALIDEE", needs_second_review=False)
-        | Q(status="SOUMISE", creator=teacher)
+        Q(status="VALIDATED", needs_second_review=False)
+        | Q(status="SUBMITTED", creator=teacher)
     )
 
 
@@ -142,9 +142,9 @@ def can_student_access_sequence(student, sequence):
     assigned_classes = student.student_classes.filter(sequences=sequence)
     if not assigned_classes.exists():
         return False
-    if sequence.status == "VALIDEE":
+    if sequence.status == "VALIDATED":
         return True
-    if sequence.status == "SOUMISE":
+    if sequence.status == "SUBMITTED":
         return assigned_classes.filter(main_teacher_id=sequence.creator_id).exists()
     return False
 
@@ -155,8 +155,8 @@ def get_sequences_available_to_student(student):
     classes_taught_by_creator = assigned_classes.filter(main_teacher_id=OuterRef("creator_id"))
 
     return Sequence.objects.filter(
-        (Q(status="VALIDEE") & Exists(assigned_classes))
-        | (Q(status="SOUMISE") & Exists(classes_taught_by_creator))
+        (Q(status="VALIDATED") & Exists(assigned_classes))
+        | (Q(status="SUBMITTED") & Exists(classes_taught_by_creator))
     ).distinct()
 
 
@@ -186,7 +186,7 @@ def can_student_access_activity(student, activity):
         if not can_student_access_sequence(student, sequence):
             continue
         # A submitted sequence is a preview: nothing in it is validated yet.
-        if sequence.status != "SOUMISE":
+        if sequence.status != "SUBMITTED":
             if not session.is_validated:
                 continue
             if not SessionActivity.objects.filter(
@@ -209,7 +209,7 @@ def can_student_access_activity(student, activity):
 def student_sequence_activities(student, sequence):
     """Activities the student can open in this sequence."""
     student_classes = sequence.classes.filter(students=student)
-    submitted = sequence.status == "SOUMISE"
+    submitted = sequence.status == "SUBMITTED"
     if submitted:
         student_classes = student_classes.filter(main_teacher_id=sequence.creator_id)
 
@@ -257,7 +257,7 @@ def get_suggestable_sequences(student):
     ).values("sequence_id")
     return (
         get_sequences_available_to_student(student)
-        .filter(status="VALIDEE")
+        .filter(status="VALIDATED")
         .exclude(pk__in=postponed)
     )
 
@@ -322,7 +322,7 @@ def get_class_suggestable_sessions(classe):
     """
     return (
         Session.objects.filter(
-            sequence__in=classe.sequences.filter(status="VALIDEE"),
+            sequence__in=classe.sequences.filter(status="VALIDATED"),
             is_validated=True,
             completions__classe=classe,
             completions__is_included=True,

@@ -22,7 +22,7 @@
                     <p class="text-muted mb-0">{{ session.sequence.name }} ({{ session.sequence.chapter.name }})</p>
                 </div>
                 <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 ms-auto">
-                    {% if session.sequence.status == 'EN_COURS' %}
+                    {% if session.sequence.status == 'DRAFT' %}
                         <a
                             href="{% url 'session_generation' session.pk %}"
                             class="btn btn-outline-primary rounded-pill px-3"

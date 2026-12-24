@@ -15,7 +15,7 @@ from apps.testing import RevisetechTestCase
 class ActivityAndQuizTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
-        self.sequence = self.make_sequence(status="EN_COURS")
+        self.sequence = self.make_sequence(status="DRAFT")
         self.session = self.make_session(self.sequence)
         self.login(self.designer)
 

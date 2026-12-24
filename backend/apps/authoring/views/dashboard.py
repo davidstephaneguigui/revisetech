@@ -71,10 +71,10 @@ def designer_dashboard(request):
     )
 
     status_filters = {
-        "INTENTIONS": ("EN_COURS",),
-        "IN_PROGRESS": ("SOUMISE",),
-        "VALIDATED": ("VALIDEE",),
-        "PUBLISHED": ("VALIDEE",),
+        "INTENTIONS": ("DRAFT",),
+        "IN_PROGRESS": ("SUBMITTED",),
+        "VALIDATED": ("VALIDATED",),
+        "PUBLISHED": ("VALIDATED",),
     }
 
     submitted_sequences = []
@@ -91,7 +91,7 @@ def designer_dashboard(request):
     else:
         sequences = sequences.filter(
             creator=request.user,
-            status__in=("EN_COURS", "SOUMISE"),
+            status__in=("DRAFT", "SUBMITTED"),
         )
         sequence_sections = [
             {"key": "mine", "title": "", "chapters": []},
@@ -102,11 +102,11 @@ def designer_dashboard(request):
         else:
             visible_chapters = chapters.filter(
                 sequences__creator=request.user,
-                sequences__status="EN_COURS",
+                sequences__status="DRAFT",
             ).distinct()
 
         submitted_sequences = list(
-            sequences.filter(status="SOUMISE").order_by("name", "pk")
+            sequences.filter(status="SUBMITTED").order_by("name", "pk")
         )
         for sequence in submitted_sequences:
             sequence.work_progress = _work_progress(sequence)
@@ -124,7 +124,7 @@ def designer_dashboard(request):
                 visible_sequences = [
                     sequence for sequence in chapter_sequences
                     if sequence.creator_id == request.user.pk
-                    and sequence.status == "EN_COURS"
+                    and sequence.status == "DRAFT"
                 ]
 
             if visible_sequences:
@@ -167,7 +167,7 @@ def designer_dashboard(request):
 def designer_validated(request):
     """List validated sequences by chapter, mine first, then the others."""
     sequences = list(
-        Sequence.objects.filter(status="VALIDEE")
+        Sequence.objects.filter(status="VALIDATED")
         .select_related("chapter__matiere", "creator")
         .prefetch_related("sessions__activities")
         .order_by("name", "pk")
@@ -212,7 +212,7 @@ def designer_validated(request):
 def designer_other_sequences(request):
     """List other designers' submitted or in-progress sequences."""
     sequences = list(
-        Sequence.objects.filter(status__in=("SOUMISE", "EN_COURS"))
+        Sequence.objects.filter(status__in=("SUBMITTED", "DRAFT"))
         .exclude(creator=request.user)
         .select_related("chapter__matiere", "creator")
         .prefetch_related("sessions__activities")

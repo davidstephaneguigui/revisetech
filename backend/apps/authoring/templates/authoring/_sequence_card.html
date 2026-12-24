@@ -8,7 +8,7 @@
                     {{ seq.name }}
                 {% endif %}
             </h4>
-            <span class="badge {% if seq.status == 'EN_COURS' %}bg-secondary{% elif seq.status == 'SOUMISE' %}bg-intention{% elif seq.status == 'VALIDEE' %}bg-validated{% else %}bg-dark{% endif %}">
+            <span class="badge {% if seq.status == 'DRAFT' %}bg-secondary{% elif seq.status == 'SUBMITTED' %}bg-intention{% elif seq.status == 'VALIDATED' %}bg-validated{% else %}bg-dark{% endif %}">
                 {{ seq.get_status_display }}
             </span>
         </div>

@@ -100,8 +100,8 @@ class CatalogueViewTests(RevisetechTestCase):
 
     def test_the_catalogue_lists_every_validated_sequence(self):
         self.make_published_quiz()
-        self.make_sequence(status="VALIDEE", name="Séquence non assignée")
-        self.make_sequence(status="EN_COURS", name="Brouillon")
+        self.make_sequence(status="VALIDATED", name="Séquence non assignée")
+        self.make_sequence(status="DRAFT", name="Brouillon")
         self.open_catalogue()
         response = self.client.get(reverse("api_student_sequences"))
         names = {row["name"] for row in response.json()}
@@ -150,7 +150,7 @@ class CatalogueViewTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_the_catalogue_refuses_a_quiz_outside_the_reference(self):
-        seq = self.make_sequence(status="EN_COURS")
+        seq = self.make_sequence(status="DRAFT")
         session = self.make_session(seq, is_validated=True)
         quiz = self.make_quiz(session, title="Brouillon")
         SessionActivity.objects.filter(session=session, activity=quiz).update(

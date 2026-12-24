@@ -52,7 +52,7 @@ def users_with_role(role):
 
 # Statuses in which a designer can still change the structure.
 # This is the rule applied by `authoring.views.sequences.session_construction_guide`.
-EDITABLE_STATUSES = ("EN_COURS",)
+EDITABLE_STATUSES = ("DRAFT",)
 
 
 class Command(BaseCommand):

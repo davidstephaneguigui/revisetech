@@ -126,20 +126,20 @@ les cases à cocher, pour les exceptions.
 
 ### Cycle de vie d'une séquence
 
-Quatre états (`SequenceStatus`, `apps/pedagogy/models.py`) : `EN_COURS`,
-`SOUMISE`, `VALIDEE`, `ARCHIVEE`. Les huit transitions autorisées sont
+Quatre états (`SequenceStatus`, `apps/pedagogy/models.py`) : `DRAFT`,
+`SUBMITTED`, `VALIDATED`, `ARCHIVED`. Les huit transitions autorisées sont
 centralisées dans `TRANSITIONS` (`apps/regulation/workflow.py`) :
 
 | Action | De | Vers | Rôle requis |
 |---|---|---|---|
-| `submit_content` | EN_COURS | SOUMISE | Concepteur |
-| `cancel_submission` | SOUMISE | EN_COURS | Concepteur |
-| `request_second_review` | SOUMISE | SOUMISE | Régulateur |
-| `validate_content` | SOUMISE | VALIDEE | Régulateur |
-| `reject_content` | SOUMISE | ARCHIVEE | Régulateur |
-| `invalidate_content` | VALIDEE | EN_COURS | Régulateur |
-| `abandon` | VALIDEE | ARCHIVEE | Régulateur |
-| `auto_archive` | SOUMISE | ARCHIVEE | aucun (`None`) |
+| `submit_content` | DRAFT | SUBMITTED | Concepteur |
+| `cancel_submission` | SUBMITTED | DRAFT | Concepteur |
+| `request_second_review` | SUBMITTED | SUBMITTED | Régulateur |
+| `validate_content` | SUBMITTED | VALIDATED | Régulateur |
+| `reject_content` | SUBMITTED | ARCHIVED | Régulateur |
+| `invalidate_content` | VALIDATED | DRAFT | Régulateur |
+| `abandon` | VALIDATED | ARCHIVED | Régulateur |
+| `auto_archive` | SUBMITTED | ARCHIVED | aucun (`None`) |
 
 
 Toujours passer par `workflow.apply(sequence, action, user, comment="",
@@ -149,8 +149,8 @@ horodatages et le motif d'archivage, puis écrit une ligne `ReviewAction`. Aucun
 statut de chapitre, de séance ou d'activité ne suit la séquence : ces modèles
 n'en ont plus.
 
-Chaque état atteint porte son horodatage : `SOUMISE` → `submitted_at`,
-`VALIDEE` → `validated_at`, `ARCHIVEE` → `archived_at` ; ceux des états quittés
+Chaque état atteint porte son horodatage : `SUBMITTED` → `submitted_at`,
+`VALIDATED` → `validated_at`, `ARCHIVED` → `archived_at` ; ceux des états quittés
 sont effacés. Une transition qui ne change pas d'état (`request_second_review`)
 ne touche à aucune date.
 
@@ -161,15 +161,15 @@ d'étape de publication ; valider une séquence la rend prescriptible.
 ### Visibilité des élèves
 
 Une séquence n'est visible que si elle est affectée à une classe de l'élève
-(`can_student_access_sequence`, `apps/classroom/utils.py`) : `VALIDEE` pour
-tous, `SOUMISE` seulement si l'enseignant principal de la classe en est le
+(`can_student_access_sequence`, `apps/classroom/utils.py`) : `VALIDATED` pour
+tous, `SUBMITTED` seulement si l'enseignant principal de la classe en est le
 créateur.
 
 Une activité n'est accessible que si elle est sélectionnée pour la classe
 (`ActivitySelection.is_used=True`) ou locale à la classe, que sa séquence est
 accessible et que la séance est retenue
 (`SessionCompletion.is_included=True`). Hors prévisualisation d'une séquence
-`SOUMISE`, la séance doit aussi être `is_validated` et le lien
+`SUBMITTED`, la séance doit aussi être `is_validated` et le lien
 `SessionActivity` validé.
 
 ### API élève

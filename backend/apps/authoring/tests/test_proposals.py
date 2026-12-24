@@ -220,7 +220,7 @@ class ActivityGuideTests(RevisetechTestCase):
 
     def setUp(self):
         super().setUp()
-        self.sequence = self.make_sequence(status="EN_COURS")
+        self.sequence = self.make_sequence(status="DRAFT")
         self.session = self.make_session(
             self.sequence,
             order=1,
@@ -348,7 +348,7 @@ class ActivityGuideTests(RevisetechTestCase):
         self.assertContains(response, "Méthode avancée")
 
     def test_a_validated_sequence_is_not_reachable(self):
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
         session = self.make_session(sequence, order=1)
         response = self.client.get(
             reverse("activity_construction_guide", args=[session.pk])
@@ -380,7 +380,7 @@ class ImportGuideTests(RevisetechTestCase):
         sequence = Sequence.objects.get(creator=self.designer)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], reverse("manage_sequence", args=[sequence.pk]))
-        self.assertEqual(sequence.status, "EN_COURS")
+        self.assertEqual(sequence.status, "DRAFT")
         self.assertEqual(sequence.sessions.count(), 2)
 
     def test_the_session_guide_still_appends_sessions(self):

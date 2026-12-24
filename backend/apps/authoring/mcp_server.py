@@ -47,7 +47,7 @@ def get_schema(kind):
 
 def editable_sessions(user):
     """Draft sessions of the account, the scope the web guides use."""
-    return Session.objects.filter(sequence__creator=user, sequence__status="EN_COURS")
+    return Session.objects.filter(sequence__creator=user, sequence__status="DRAFT")
 
 
 def get_prompt(user, kind, session_id=None):
@@ -155,7 +155,7 @@ def import_sequence_plan(user, chapter_id, plan):
 def append_sessions(user, sequence_id, plan):
     """Append sessions from a plan to one of the designer's draft sequences."""
     sequence = Sequence.objects.filter(
-        creator=user, status="EN_COURS", pk=sequence_id
+        creator=user, status="DRAFT", pk=sequence_id
     ).first()
     if sequence is None:
         raise ToolError(f"Draft sequence not found for this account: {sequence_id}.")

@@ -8,13 +8,13 @@ from apps.pedagogy.models import Activity, Sequence
 
 def catalogue_sequences():
     """Validated sequences in the catalogue."""
-    return Sequence.objects.filter(status="VALIDEE", needs_second_review=False)
+    return Sequence.objects.filter(status="VALIDATED", needs_second_review=False)
 
 
 def _validated_activities():
     return Activity.objects.filter(
         is_local=False,
-        session_activities__session__sequence__status="VALIDEE",
+        session_activities__session__sequence__status="VALIDATED",
         session_activities__session__sequence__needs_second_review=False,
         session_activities__session__is_validated=True,
         session_activities__is_validated=True,

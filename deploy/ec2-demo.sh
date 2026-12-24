@@ -431,9 +431,9 @@ fi
 
 systemctl --user daemon-reload
 info "le conteneur attend la base, applique les migrations, puis lance Gunicorn."
-systemctl --user enable --now "$DB.service" >/dev/null 2>&1 \
+systemctl --user start "$DB.service" >/dev/null 2>&1 \
     || die "systemd n'a pas démarré $DB. Journal : journalctl --user -u $DB -n 50"
-systemctl --user enable --now "$WEB.service" >/dev/null 2>&1 \
+systemctl --user start "$WEB.service" >/dev/null 2>&1 \
     || die "systemd n'a pas démarré $WEB. Journal : journalctl --user -u $WEB -n 50"
 
 info "attente de la réponse de /healthz (jusqu'à 3 minutes)…"
@@ -457,7 +457,7 @@ fi
 [ "$ready" -eq 1 ] || die "Django n'a pas répondu. Journal : journalctl --user -u $WEB -n 50"
 ok "Django répond sur 127.0.0.1:8000"
 
-systemctl --user enable --now "$CADDY.service" >/dev/null 2>&1 \
+systemctl --user start "$CADDY.service" >/dev/null 2>&1 \
     || die "systemd n'a pas démarré $CADDY. Journal : journalctl --user -u $CADDY -n 50"
 info "Caddy démarre ; l'émission du certificat Let's Encrypt peut prendre quelques instants."
 if curl -fsS --max-time 5 --resolve "$DEMO_DOMAIN:443:127.0.0.1" \

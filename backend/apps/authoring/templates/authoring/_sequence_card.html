@@ -1,0 +1,59 @@
+<article class="card h-100 border-0 shadow-sm rounded-4">
+    <div class="card-body d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <h4 class="h6 mb-0">
+                {% if card_url %}
+                    <a class="text-body text-decoration-none stretched-link" href="{{ card_url }}">{{ seq.name }}</a>
+                {% else %}
+                    {{ seq.name }}
+                {% endif %}
+            </h4>
+            <span class="badge {% if seq.status == 'EN_COURS' %}bg-secondary{% elif seq.status == 'SOUMISE' %}bg-intention{% elif seq.status == 'VALIDEE' %}bg-validated{% else %}bg-dark{% endif %}">
+                {{ seq.get_status_display }}
+            </span>
+        </div>
+        <p class="small text-muted mb-2">
+            {{ seq.chapter.matiere.name }} — {{ seq.chapter.name }}
+        </p>
+        {% if show_author %}
+            <p class="small text-muted mb-2">
+                {% if seq.creator %}
+                    <span class="badge rounded-pill bg-light text-body border">
+                        {% icon "user" %}
+                        {{ seq.creator.get_full_name|default:seq.creator.username }}
+                    </span>
+                {% else %}
+                    <span class="badge rounded-pill bg-light text-body border">—</span>
+                {% endif %}
+            </p>
+        {% endif %}
+        {% if seq.work_progress.session_count %}
+            <p class="small mb-2">
+                <span class="fw-semibold" style="color: {{ seq.work_progress.color }};">
+                    {{ seq.work_progress.filled_count }}/{{ seq.work_progress.session_count }}
+                </span>
+                séance{{ seq.work_progress.filled_count|pluralize }} prête{{ seq.work_progress.filled_count|pluralize }}
+                <span class="text-muted">({{ seq.work_progress.percent }} %)</span>
+                {% if seq.work_progress.ready %}
+                    <span class="badge bg-success rounded-pill ms-1">Terminé</span>
+                {% endif %}
+            </p>
+            <div class="progress mb-2" style="height: 6px;" role="progressbar"
+                 aria-label="Avancement du travail"
+                 aria-valuenow="{{ seq.work_progress.percent }}"
+                 aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar"
+                     style="width: {{ seq.work_progress.percent }}%; background-color: {{ seq.work_progress.color }};"></div>
+            </div>
+            <p class="small text-muted mb-0 mt-2">
+                {% if seq.work_progress.current_session %}
+                    En cours : {{ seq.work_progress.current_session.name }}
+                {% else %}
+                    Toutes les séances sont prêtes.
+                {% endif %}
+            </p>
+        {% else %}
+            <p class="small text-muted mb-0">Aucune séance</p>
+        {% endif %}
+    </div>
+</article>

@@ -39,11 +39,12 @@ def _work_progress(sequence):
         'ready': bool(total) and filled == total,
     }
 
+
 @login_required
 @is_designer
 def designer_dashboard(request):
     open_status = request.GET.get('status', '')
-    
+
     if open_status == "INTENTIONS" and request.method in ("GET", "HEAD"):
         return redirect("designer_dashboard")
 
@@ -64,7 +65,7 @@ def designer_dashboard(request):
     is_regulator = "Régulateur" in get_user_roles(request.user)
 
     sequences = (
-        Sequence.objects.select_related("creator")
+        Sequence.objects.select_related("creator", "chapter__matiere")
         .prefetch_related("sessions__activities")
         .order_by("name", "pk")
     )
@@ -75,31 +76,45 @@ def designer_dashboard(request):
         "VALIDATED": ("VALIDEE",),
         "PUBLISHED": ("VALIDEE",),
     }
-    selected_statuses = status_filters.get(open_status)
-    if selected_statuses:
-        sequences = sequences.filter(status__in=selected_statuses)
+
+    submitted_sequences = []
 
     if is_regulator:
+        selected_statuses = status_filters.get(open_status)
+        if selected_statuses:
+            sequences = sequences.filter(status__in=selected_statuses)
         sequence_sections = [
             {"key": "all", "title": "Toutes les séquences", "chapters": []},
         ]
+        show_all_chapters = True
+        visible_chapters = chapters
     else:
+        sequences = sequences.filter(
+            creator=request.user,
+            status__in=("EN_COURS", "SOUMISE"),
+        )
         sequence_sections = [
             {"key": "mine", "title": "", "chapters": []},
         ]
+        show_all_chapters = request.GET.get("chapters") == "all"
+        if show_all_chapters:
+            visible_chapters = chapters
+        else:
+            visible_chapters = chapters.filter(
+                sequences__creator=request.user,
+                sequences__status="EN_COURS",
+            ).distinct()
 
-    show_all_chapters = is_regulator or request.GET.get("chapters") == "all"
-    visible_chapters = chapters
-
-    if not show_all_chapters:
-        visible_chapters = chapters.filter(
-            sequences__creator=request.user,
-        ).distinct()
+        submitted_sequences = list(
+            sequences.filter(status="SOUMISE").order_by("name", "pk")
+        )
+        for sequence in submitted_sequences:
+            sequence.work_progress = _work_progress(sequence)
 
     for chapter in visible_chapters:
         chapter_sequences = list(sequences.filter(chapter_id=chapter.pk))
 
-        if open_status and not chapter_sequences:
+        if is_regulator and open_status and not chapter_sequences:
             continue
 
         for section in sequence_sections:
@@ -109,6 +124,7 @@ def designer_dashboard(request):
                 visible_sequences = [
                     sequence for sequence in chapter_sequences
                     if sequence.creator_id == request.user.pk
+                    and sequence.status == "EN_COURS"
                 ]
 
             if visible_sequences:
@@ -124,7 +140,6 @@ def designer_dashboard(request):
             len(group["sequences"]) for group in section["chapters"]
         )
 
-
     breadcrumbs = [
         {"label": "Accueil", "url": reverse("dashboard_home")},
         {"label": "Atelier de conception", "url": None},
@@ -132,32 +147,40 @@ def designer_dashboard(request):
 
     context = {
         "sequence_sections": sequence_sections,
-        "show_all_chapters": show_all_chapters,        
-        'is_regulator': is_regulator,
-        'form': form,
-        'chapters': Chapter.objects.all(),
-        'pending_proposals_count': ActivityProposal.objects.filter(status='PENDING').count(),
-        'open_status': open_status,
-        'breadcrumbs': breadcrumbs,
+        "submitted_sequences": submitted_sequences,
+        "show_all_chapters": show_all_chapters,
+        "is_regulator": is_regulator,
+        "form": form,
+        "chapters": Chapter.objects.all(),
+        "pending_proposals_count": ActivityProposal.objects.filter(
+            status="PENDING"
+        ).count(),
+        "open_status": open_status,
+        "breadcrumbs": breadcrumbs,
     }
-    
+
     return render(request, 'authoring/designer_home.html', context)
+
 
 @login_required
 @is_designer
 def designer_validated(request):
     """List validated sequences by chapter, mine first, then the others."""
-    sequences = (
+    sequences = list(
         Sequence.objects.filter(status="VALIDEE")
         .select_related("chapter__matiere", "creator")
-        .prefetch_related("sessions")
+        .prefetch_related("sessions__activities")
         .order_by("name", "pk")
     )
-    chapters = []
 
-    for chapter in Chapter.objects.order_by("name"):
+    for sequence in sequences:
+        sequence.work_progress = _work_progress(sequence)
+
+    chapters = []
+    for chapter in Chapter.objects.select_related("matiere").order_by("name"):
         chapter_sequences = [
-            sequence for sequence in sequences if sequence.chapter_id == chapter.pk
+            sequence for sequence in sequences
+            if sequence.chapter_id == chapter.pk
         ]
         if not chapter_sequences:
             continue
@@ -180,6 +203,44 @@ def designer_validated(request):
     return render(
         request,
         "authoring/designer_validated.html",
+        {"chapters": chapters, "breadcrumbs": breadcrumbs},
+    )
+
+
+@login_required
+@is_designer
+def designer_other_sequences(request):
+    """List other designers' submitted or in-progress sequences."""
+    sequences = list(
+        Sequence.objects.filter(status__in=("SOUMISE", "EN_COURS"))
+        .exclude(creator=request.user)
+        .select_related("chapter__matiere", "creator")
+        .prefetch_related("sessions__activities")
+        .order_by("name", "pk")
+    )
+
+    for sequence in sequences:
+        sequence.work_progress = _work_progress(sequence)
+
+    chapters = []
+    for chapter in Chapter.objects.select_related("matiere").order_by("name"):
+        chapter_sequences = [
+            sequence for sequence in sequences
+            if sequence.chapter_id == chapter.pk
+        ]
+        if chapter_sequences:
+            chapters.append({
+                "chapter": chapter,
+                "sequences": chapter_sequences,
+            })
+
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Séquences des autres concepteurs", "url": None},
+    ]
+    return render(
+        request,
+        "authoring/designer_other_sequences.html",
         {"chapters": chapters, "breadcrumbs": breadcrumbs},
     )
 

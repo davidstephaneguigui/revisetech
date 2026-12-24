@@ -156,7 +156,11 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
 
     def test_a_designer_opens_the_teacher_home(self):
         self.login(self.designer)
-        self.assertEqual(self.client.get(reverse("teacher_space_home")).status_code, 200)
+        response = self.client.get(reverse("teacher_space_home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Mes Classes")
+        self.assertContains(response, "Préparation")
+        self.assertNotContains(response, "Atelier de conception")
 
     def test_the_student_space_home_leads_to_the_arena(self):
         self.login(self.student)

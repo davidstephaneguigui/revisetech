@@ -3,12 +3,14 @@ import json
 from datetime import timedelta
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from ai_services.services import (
     MAX_WRITTEN_ANSWER_LENGTH,
+    WRITTEN_GRADING_COOLDOWN_SECONDS,
     WrittenAnswerError,
 )
 from apps.classroom.models import (
@@ -18,6 +20,7 @@ from apps.learning.models import (
     Badge,
     Result,
 )
+from apps.learning.views.quiz import WRITTEN_GRADING_CACHE_KEY
 from apps.pedagogy.models import Activity, SessionActivity
 from apps.testing import RevisetechTestCase
 
@@ -28,6 +31,8 @@ from .helpers import QuizApiMixin
 class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
     def setUp(self):
         super().setUp()
+        cache.clear()
+        self.addCleanup(cache.clear)
         _, self.session, _ = self.make_published_quiz(questions=0)
         self.exercise = Activity.objects.create(
             title="Portes logiques", activity_type="EXERCISE"
@@ -171,8 +176,10 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
             return_value=(1.0, "Bien"),
         ):
             self.submit(self.exercise, {str(self.question.id): "la sortie vaut 1"})
-            Result.objects.filter(activity=self.exercise).update(
-                date_attempt=timezone.now() - timedelta(seconds=31)
+            cache.set(
+                WRITTEN_GRADING_CACHE_KEY.format(self.student.pk),
+                timezone.now() - timedelta(seconds=31),
+                timeout=WRITTEN_GRADING_COOLDOWN_SECONDS,
             )
             second = self.submit(
                 self.exercise, {str(self.question.id): "la sortie vaut 1"}
@@ -181,6 +188,24 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
         self.assertEqual(second.status_code, 200)
         self.assertEqual(Result.objects.filter(activity=self.exercise).count(), 2)
 
+    def test_failed_written_submissions_share_the_cooldown(self):
+        with patch(
+            "apps.learning.views.quiz.score_written_answer",
+            side_effect=WrittenAnswerError("indisponible"),
+        ) as scorer:
+            responses = [
+                self.submit(
+                    self.exercise, {str(self.question.id): "la sortie vaut 1"}
+                )
+                for _ in range(3)
+            ]
+
+        self.assertEqual(responses[0].status_code, 503)
+        self.assertEqual(
+            [response.status_code for response in responses[1:]],
+            [429, 429],
+        )
+        scorer.assert_called_once()
 
 
 class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
@@ -278,6 +303,17 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
         )
         self.assertFalse(Result.objects.exists())
 
+    def test_a_malformed_choice_answer_is_refused_with_a_clean_400(self):
+        _, _, quiz = self.make_published_quiz()
+        self.login(self.student)
+        question = quiz.questions.first()
+
+        for malformed in (["choix"], {"id": 1}):
+            with self.subTest(answer=malformed):
+                response = self.submit(quiz, {str(question.id): malformed})
+                self.assertEqual(response.status_code, 400)
+                self.assertFalse(Result.objects.exists())
+
     def test_an_unknown_activity_returns_404(self):
         self.login(self.student)
 
@@ -314,7 +350,6 @@ class QuizAccessTests(QuizApiMixin, RevisetechTestCase):
             content_type="application/json",
         )
         self.assertNotIn("Expecting", response.json()["message"])
-
 
 
 class BadgeTests(QuizApiMixin, RevisetechTestCase):

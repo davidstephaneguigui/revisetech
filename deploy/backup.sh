@@ -10,6 +10,7 @@
 #   BACKUP_DIR, BACKUP_KEEP, BACKUP_S3_BUCKET, BACKUP_S3_PREFIX
 
 set -Eeuo pipefail
+export PATH="$PATH:/snap/bin"
 
 CONFIG="${BACKUP_ENV:-$HOME/.config/revisetech-demo/backup.env}"
 if [ -r "$CONFIG" ]; then

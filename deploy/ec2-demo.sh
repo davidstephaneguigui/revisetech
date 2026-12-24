@@ -515,13 +515,20 @@ ok "compte prêt, tous les rôles attribués (il arrive sur /admin/)"
 
 step "Sauvegarde quotidienne (locale et S3)"
 
-if ! command -v aws >/dev/null 2>&1; then
-    info "installation d'AWS CLI via $PM…"
-    case "$PM" in
-        dnf) sudo dnf install -y awscli >/dev/null ;;
-        yum) sudo yum install -y awscli >/dev/null ;;
-        apt-get) sudo apt-get update -qq && sudo apt-get install -y -qq awscli >/dev/null ;;
-    esac
+if ! command -v aws >/dev/null 2>&1 && [ ! -x /snap/bin/aws ]; then
+    info "installation d'AWS CLI…"
+    if command -v snap >/dev/null 2>&1; then
+        sudo snap install aws-cli --classic >/dev/null
+    else
+        case "$PM" in
+            dnf) sudo dnf install -y awscli >/dev/null ;;
+            yum) sudo yum install -y awscli >/dev/null ;;
+            apt-get) sudo apt-get update -qq && sudo apt-get install -y -qq awscli >/dev/null ;;
+        esac
+    fi
+fi
+if ! command -v aws >/dev/null 2>&1 && [ -x /snap/bin/aws ]; then
+    sudo ln -sf /snap/bin/aws /usr/local/bin/aws
 fi
 command -v aws >/dev/null 2>&1 \
     || die "AWS CLI est requis pour la sauvegarde S3 (installez awscli)."

@@ -5,7 +5,6 @@
 
 {% block content %}
     <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
-        <h1 class="h3 mb-0">Séquences : {{ chapter.name }}</h1>
         <a
             href="{% url 'designer_dashboard' %}"
             class="btn btn-outline-secondary rounded-pill ms-auto me-4"
@@ -40,11 +39,11 @@
                                             </a>
                                         </td>
                                         <td class="text-center">
-                                            {% if seq.status == 'EN_COURS' %}
+                                            {% if seq.status == 'DRAFT' %}
                                                 <span class="badge bg-secondary">En cours</span>
-                                            {% elif seq.status == 'SOUMISE' %}
+                                            {% elif seq.status == 'SUBMITTED' %}
                                                 <span class="badge bg-warning text-dark">Soumise</span>
-                                            {% elif seq.status == 'VALIDEE' %}
+                                            {% elif seq.status == 'VALIDATED' %}
                                                 <span class="badge bg-success">Validée</span>
                                             {% else %}
                                                 <span class="badge bg-dark">{{ seq.get_status_display }}</span>

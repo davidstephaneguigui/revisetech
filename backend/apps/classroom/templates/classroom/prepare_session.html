@@ -5,7 +5,6 @@
 
 {% block content %}
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
-        <h3 class="mb-0 fw-bold text-muted">Préparation : {{ session.name }}</h3>
         
         <div class="d-flex flex-wrap gap-2 justify-content-end ms-md-auto align-items-center">
             <!-- Bouton Masquer (qui agit comme un switch) -->
@@ -17,7 +16,7 @@
                 + Activité existante
             </button>
             
-            <a href="{% url 'create_local_activity' classe.id session.id %}" class="btn btn-primary rounded-pill">
+            <a href="{% url 'create_local_activity' classe.id session.id %}{{ origin_query }}" class="btn btn-primary rounded-pill">
                 + Activité locale
             </a>
         </div>
@@ -48,8 +47,11 @@
                         </div>
                         
                         <div class="d-flex align-items-center gap-3">
-                            <!-- Bouton Proposer (uniquement pour les activités locales) -->
+                            <!-- Actions des activités locales -->
                             {% if activity.is_local %}
+                                <a href="{% url 'edit_local_activity' classe.id session.id activity.id %}{{ origin_query }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3" title="Modifier l'activité locale">
+                                    <i class="bi bi-pencil" aria-hidden="true"></i> Modifier
+                                </a>
                                 <form method="post" action="{% url 'propose_activity' activity.id %}" class="m-0">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-3" title="Proposer au Concepteur">
@@ -60,11 +62,11 @@
 
                             <!-- Flèches de réordonnancement -->
                             <div class="d-flex gap-1">
-                                <form method="post" action="{% url 'move_activity' classe.id session.id activity.id 'up' %}" class="m-0">
+                                <form method="post" action="{% url 'move_activity' classe.id session.id activity.id 'up' %}{{ origin_query }}" class="m-0">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-sm btn-outline-secondary px-2 py-1 fw-bold" title="Monter">↑</button>
                                 </form>
-                                <form method="post" action="{% url 'move_activity' classe.id session.id activity.id 'down' %}" class="m-0">
+                                <form method="post" action="{% url 'move_activity' classe.id session.id activity.id 'down' %}{{ origin_query }}" class="m-0">
                                     {% csrf_token %}
                                     <button type="submit" class="btn btn-sm btn-outline-secondary px-2 py-1 fw-bold" title="Descendre">↓</button>
                                 </form>
@@ -89,7 +91,7 @@
     <div class="modal fade" id="addExistingModal" tabindex="-1" aria-labelledby="addExistingModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content" style="border-radius: 16px;">
-                <form method="post" action="{% url 'add_existing_activity' classe.id session.id %}">
+                <form method="post" action="{% url 'add_existing_activity' classe.id session.id %}{{ origin_query }}">
                     {% csrf_token %}
                     <div class="modal-header border-0">
                         <h5 class="modal-title fw-bold" id="addExistingModalLabel">Ajouter une activité du référentiel</h5>

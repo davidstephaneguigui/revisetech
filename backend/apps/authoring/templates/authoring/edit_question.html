@@ -1,0 +1,104 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Modifier : {{ question.text }} - Revisetech{% endblock %}
+
+{% block content %}
+    <div class="row justify-content-center mt-3">
+        <div class="col-12 col-lg-8">
+            <header class="d-flex flex-wrap align-items-center gap-2 mb-4">
+                <h2 class="mb-0">Modifier la question</h2>
+                <a
+                    href="{% url 'manage_quiz_questions' activity.id %}"
+                    class="btn btn-outline-secondary rounded-pill px-3 ms-auto"
+                >
+                    Retour aux questions
+                </a>
+            </header>
+
+            <div class="card shadow-sm border-0" style="border-radius: 12px;">
+                <div class="card-body p-4">
+                    <form method="post">
+                        {% csrf_token %}
+
+                        {% if form.errors %}
+                            <div class="alert alert-danger small">
+                                Vérifiez la question.
+                                {{ form.non_field_errors }}
+                                {{ form.order_words.errors }}
+                                {{ form.fill_answers.errors }}
+                            </div>
+                        {% endif %}
+
+                        <div class="row mb-3">
+                            <div class="col-md-2">
+                                <label for="{{ form.order.id_for_label }}" class="form-label fw-bold">{{ form.order.label }}</label>
+                                {{ form.order }}
+                            </div>
+                            <div class="col-md-10">
+                                <label for="{{ form.text.id_for_label }}" class="form-label fw-bold">{{ form.text.label }}</label>
+                                {{ form.text }}
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label for="{{ form.question_type.id_for_label }}" class="form-label fw-bold">{{ form.question_type.label }}</label>
+                                {{ form.question_type }}
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <label for="{{ form.expected_answer.id_for_label }}" class="form-label fw-bold">{{ form.expected_answer.label }}</label>
+                                {{ form.expected_answer }}
+                                <div class="form-text">Pour une réponse écrite uniquement.</div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <label for="{{ form.keywords.id_for_label }}" class="form-label fw-bold">{{ form.keywords.label }}</label>
+                                {{ form.keywords }}
+                                <div class="form-text">Mots-clés séparés par des virgules ; pour une réponse écrite uniquement.</div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <label for="{{ form.order_words.id_for_label }}" class="form-label fw-bold">{{ form.order_words.label }}</label>
+                                {{ form.order_words }}
+                                <div class="form-text">{{ form.order_words.help_text }}</div>
+                                {% for error in form.order_words.errors %}
+                                    <div class="text-danger small mt-1">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <label for="{{ form.fill_answers.id_for_label }}" class="form-label fw-bold">{{ form.fill_answers.label }}</label>
+                                {{ form.fill_answers }}
+                                <div class="form-text">{{ form.fill_answers.help_text }}</div>
+                                {% for error in form.fill_answers.errors %}
+                                    <div class="text-danger small mt-1">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        {% if question.question_type == 'CHOICE' %}
+                            <div class="alert alert-light border">
+                                Les choix de cette question se modifient dans
+                                <a href="{% url 'manage_question_choices' question.id %}">Gérer les choix</a>.
+                            </div>
+                        {% endif %}
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{% url 'manage_quiz_questions' activity.id %}" class="btn btn-outline-secondary rounded-pill px-4">Annuler</a>
+                            <button type="submit" class="btn btn-primary rounded-pill px-4">Enregistrer la question</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

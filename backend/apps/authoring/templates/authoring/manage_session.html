@@ -19,61 +19,90 @@
 
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <div>
-                    <h2 class="mb-1">{{ session.name }}</h2>
                     <p class="text-muted mb-0">{{ session.sequence.name }} ({{ session.sequence.chapter.name }})</p>
                 </div>
                 <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 ms-auto">
-                    {% if session.sequence.status == 'EN_COURS' %}
+                    {% if session.sequence.status == 'DRAFT' %}
                         <a
-                            href="{% url 'session_detail_construction_guide' session.pk %}"
+                            href="{% url 'session_generation' session.pk %}"
                             class="btn btn-outline-primary rounded-pill px-3"
                         >
-                            Schéma et prompt du rendu
+                            Générer avec l’IA
                         </a>
                     {% endif %}
 
-                    <button
-                        type="button"
-                        class="btn btn-primary rounded-pill px-3"
-                        data-bs-toggle="modal"
-                        data-bs-target="#addActivityModal"
-                    >
-                        + Nouvelle activité
-                    </button>
+                    {% if not read_only %}
+                        <button
+                            type="button"
+                            class="btn btn-primary rounded-pill px-3"
+                            data-bs-toggle="modal"
+                            data-bs-target="#addActivityModal"
+                        >
+                            + Nouvelle activité
+                        </button>
+                    {% endif %}
                     <a href="{% url 'manage_sequence' session.sequence.id %}" class="btn btn-outline-secondary rounded-pill px-3">
                         Retour
                     </a>
                 </div>
             </div>
 
-            <h4 class="mb-3">Activités</h4>
+            {% if read_only %}
+                <div class="alert alert-info">
+                    Séquence validée ou archivée : cette séance est en consultation seule.
+                </div>
+            {% endif %}
 
-            <div class="d-grid gap-2">
+            <h4 class="mb-3">Activités</h4>
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 activity-grid">
                 {% for activity in activities %}
-                    <div class="card py-3 px-3 shadow-sm border-0" style="border-radius: 12px; background-color: white; border-left: 5px solid {{ session.sequence.chapter.matiere.color_hex }} !important;">
-                        <div class="d-flex justify-content-between align-items-center">
-                            
-                            <!-- Partie gauche : Titre et Type -->
-                            <div>
-                                <div class="fw-bold text-dark">{{ activity.title }}</div>
-                                <div class="text-muted small">{{ activity.get_activity_type_display }}</div>
-                            </div>
-                            
-                            <!-- Partie droite : Boutons -->
-                            <div class="d-flex align-items-center gap-2">
-                                {% if activity.activity_type == 'QUIZ' %}
-                                    <a href="{% url 'manage_quiz_questions' activity.id %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">Gérer les questions</a>
+                    <div class="col">
+                        <article class="card h-100 border-0 shadow-sm rounded-4 position-relative" style="border-left: 5px solid {{ session.sequence.chapter.matiere.color_hex }} !important;">
+                            <div class="card-body d-flex flex-column">
+                                <h4 class="h6 fw-bold mb-2">
+                                    {% if not read_only %}
+                                        <a
+                                            href="{% url 'edit_activity' activity.id %}"
+                                            class="text-body text-decoration-none stretched-link"
+                                        >{{ activity.title }}</a>
+                                    {% else %}
+                                        {{ activity.title }}
+                                    {% endif %}
+                                </h4>
+
+                                <div class="d-flex flex-wrap gap-1 mb-2">
+                                    <span class="badge bg-info text-dark">{{ activity.get_activity_type_display }}</span>
+                                    {% if activity.is_challenge %}
+                                        <span class="badge rounded-pill" style="background-color: #6a1b9a;">Défi</span>
+                                    {% endif %}
+                                </div>
+
+                                {% if activity.objective %}
+                                    <p class="small text-muted mb-3">{{ activity.objective|linebreaksbr }}</p>
                                 {% endif %}
-                                
-                                <!-- Bouton Modifier -->
-                                <a href="{% url 'edit_activity' activity.id %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Modifier</a>
+
+                                {% if not read_only %}
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mt-auto position-relative" style="z-index: 2;">
+                                        {% if activity.activity_type == 'QUIZ' %}
+                                            <a
+                                                href="{% url 'manage_quiz_questions' activity.id %}"
+                                                class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                                            >Gérer les questions</a>
+                                        {% endif %}
+                                        <a
+                                            href="{% url 'edit_activity' activity.id %}"
+                                            class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                                        >Modifier</a>
+                                    </div>
+                                {% endif %}
                             </div>
-                            
-                        </div>
+                        </article>
                     </div>
                 {% empty %}
-                    <div class="alert alert-info">
-                        Aucune activité n'est disponible dans cette séance.
+                    <div class="col-12">
+                        <div class="alert alert-info mb-0">
+                            Aucune activité n'est disponible dans cette séance.
+                        </div>
                     </div>
                 {% endfor %}
             </div>
@@ -81,39 +110,48 @@
         </div>
     </div>
 
-    <!-- Fenêtre Modale pour ajouter une activité -->
-    <div class="modal fade" id="addActivityModal" tabindex="-1" aria-labelledby="addActivityModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-            <div class="modal-content" style="border-radius: 16px;">
-                <div class="modal-header border-0">
-                    <h5 class="modal-title fw-bold" id="addActivityModalLabel">Nouvelle activité</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    {% if not read_only %}
+        <!-- Fenêtre Modale pour ajouter une activité -->
+        <div class="modal fade" id="addActivityModal" tabindex="-1" aria-labelledby="addActivityModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content" style="border-radius: 16px;">
+                    <div class="modal-header border-0">
+                        <h5 class="modal-title fw-bold" id="addActivityModalLabel">Nouvelle activité</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <!-- ATTENTION: enctype is required for file uploads -->
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <div class="modal-body">
+                            <div class="alert alert-light border">
+                                Vous pouvez aussi générer cette activité à partir d’un
+                                document modifiable avec l’IA :
+                                <a href="{% url 'activity_generation' session.id %}">Générer avec l’IA</a>.
+                                Le document est envoyé à DeepSeek, hors de l’Union
+                                européenne ; n’y mettez aucune donnée personnelle d’élève.
+                            </div>
+                            {% for field in form %}
+                                {% if field.name != "difficulty" and field.name != "objective" %}
+                                    <div class="mb-3">
+                                        <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                                        {{ field }}
+                                        {% if field.errors %}
+                                            <div class="text-danger small">{{ field.errors.0 }}</div>
+                                        {% endif %}
+                                    </div>
+                                {% endif %}
+                                {% if field.name == "is_challenge" %}
+                                    {% include "authoring/_challenge_fields.html" %}
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                        <div class="modal-footer border-0">
+                            <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Annuler</button>
+                            <button type="submit" class="btn btn-primary rounded-pill px-4">Créer</button>
+                        </div>
+                    </form>
                 </div>
-                <!-- ATTENTION: enctype is required for file uploads -->
-                <form method="post" enctype="multipart/form-data">
-                    {% csrf_token %}
-                    <div class="modal-body">
-                        {% for field in form %}
-                            {% if field.name != "difficulty" and field.name != "objective" %}
-                                <div class="mb-3">
-                                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
-                                    {{ field }}
-                                    {% if field.errors %}
-                                        <div class="text-danger small">{{ field.errors.0 }}</div>
-                                    {% endif %}
-                                </div>
-                            {% endif %}
-                            {% if field.name == "is_challenge" %}
-                                {% include "authoring/_challenge_fields.html" %}
-                            {% endif %}
-                        {% endfor %}
-                    </div>
-                    <div class="modal-footer border-0">
-                        <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Annuler</button>
-                        <button type="submit" class="btn btn-primary rounded-pill px-4">Créer</button>
-                    </div>
-                </form>
             </div>
         </div>
-    </div>
+    {% endif %}
 {% endblock %}

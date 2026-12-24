@@ -1,0 +1,182 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Séance {{ session.order }} - {{ session.name }}{% endblock %}
+
+{% block content %}
+    <header class="mb-4">
+        <p class="text-muted small mb-1">{{ sequence.name }}</p>
+        <div class="d-flex flex-wrap gap-1">
+            {% for item in class_states %}
+                <span class="badge rounded-pill {% if item.completed %}bg-success{% else %}bg-light text-body border{% endif %}">
+                    {{ item.classe.name }}{% if item.completed %} {% icon "check" %}{% endif %}
+                </span>
+            {% endfor %}
+        </div>
+    </header>
+
+    <div class="row row-cols-2 row-cols-lg-4 g-2 mb-4">
+        <div class="col">
+            <div class="card border-0 shadow-sm rounded-4 text-center py-3 h-100">
+                <div class="fs-3 fw-bold text-primary">{{ activities_count }}</div>
+                <div class="small text-muted">activité{% if activities_count > 1 %}s{% endif %}</div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card border-0 shadow-sm rounded-4 text-center py-3 h-100">
+                <div class="fs-3 fw-bold text-primary">{{ worked_students }}/{{ students_count }}</div>
+                <div class="small text-muted">élèves ayant travaillé</div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card border-0 shadow-sm rounded-4 text-center py-3 h-100">
+                <div class="fs-3 fw-bold text-primary">{{ finished_students }}</div>
+                <div class="small text-muted">élèves ayant terminé</div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card border-0 shadow-sm rounded-4 text-center py-3 h-100">
+                <div class="fs-3 fw-bold text-primary">{{ inactive|length }}</div>
+                <div class="small text-muted">élèves sans travail</div>
+            </div>
+        </div>
+    </div>
+
+    {% if student_rows %}
+        <section class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body">
+                <h4 class="h6 fw-bold mb-3">Progression des élèves</h4>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Élève</th>
+                                <th class="text-center">Activités</th>
+                                <th class="text-center">État</th>
+                                <th class="text-end pe-3">Fiche</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in student_rows %}
+                                <tr>
+                                    <td class="ps-3">{{ row.student.username }}</td>
+                                    <td class="text-center">{{ row.done }}/{{ activities_count }}</td>
+                                    <td class="text-center">
+                                        {% if row.finished %}
+                                            <span class="badge bg-success rounded-pill">Terminé</span>
+                                        {% else %}
+                                            <span class="badge bg-warning text-dark rounded-pill">En cours</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end pe-3">
+                                        <a href="{% url 'student_profile' row.student.id %}"
+                                           class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                            Voir
+                                        </a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    {% endif %}
+
+    <h4 class="h6 fw-bold text-muted mb-3">Activités</h4>
+    <div class="accordion mb-4" id="sessionActivities">
+        {% for row in activity_rows %}
+            <div class="accordion-item border-0 shadow-sm rounded-3 mb-2 overflow-hidden">
+                <h2 class="accordion-header" id="heading-activity-{{ row.activity.id }}">
+                    <button class="accordion-button collapsed" type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#activity-{{ row.activity.id }}"
+                            aria-expanded="false"
+                            aria-controls="activity-{{ row.activity.id }}">
+                        <span class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 me-3">
+                            <span class="fw-semibold">{{ row.activity.title }}</span>
+                            <span class="badge bg-light text-body border rounded-pill">
+                                {{ row.activity.get_activity_type_display }}
+                            </span>
+                            {% if not row.is_validated %}
+                                <span class="badge bg-warning text-dark rounded-pill">Non validée</span>
+                            {% endif %}
+                            <span class="badge bg-primary rounded-pill ms-auto">
+                                {{ row.workers|length }} élève{% if row.workers|length > 1 %}s{% endif %}
+                            </span>
+                        </span>
+                    </button>
+                </h2>
+                <div id="activity-{{ row.activity.id }}" class="accordion-collapse collapse"
+                     aria-labelledby="heading-activity-{{ row.activity.id }}"
+                     data-bs-parent="#sessionActivities">
+                    <div class="accordion-body p-0">
+                        {% if row.workers %}
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th class="ps-4">Élève</th>
+                                            <th class="text-center">Tentatives</th>
+                                            <th class="text-center">Meilleur score</th>
+                                            <th class="text-end pe-4">Dernière</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for worker in row.workers %}
+                                            <tr>
+                                                <td class="ps-4">{{ worker.student.username }}</td>
+                                                <td class="text-center">{{ worker.attempts }}</td>
+                                                <td class="text-center">{{ worker.best_score }}/{{ worker.best_max }}</td>
+                                                <td class="text-end pe-4 text-muted small">
+                                                    {{ worker.last|date:"d/m/Y H:i" }}
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <p class="text-muted small p-3 mb-0">
+                                Aucun élève n’a travaillé cette activité.
+                            </p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            <p class="bg-white rounded-4 shadow-sm text-muted p-4 mb-0">
+                Cette séance n’a pas d’activité.
+            </p>
+        {% endfor %}
+    </div>
+
+    {% if inactive %}
+        <div class="accordion" id="inactiveStudents">
+            <div class="accordion-item border-0 shadow-sm rounded-3 overflow-hidden">
+                <h2 class="accordion-header" id="heading-inactive">
+                    <button class="accordion-button collapsed" type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#inactive"
+                            aria-expanded="false"
+                            aria-controls="inactive">
+                        Élèves n’ayant pas travaillé ({{ inactive|length }})
+                    </button>
+                </h2>
+                <div id="inactive" class="accordion-collapse collapse"
+                     aria-labelledby="heading-inactive"
+                     data-bs-parent="#inactiveStudents">
+                    <div class="accordion-body">
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for student in inactive %}
+                                <a href="{% url 'student_profile' student.id %}"
+                                   class="badge bg-light text-body border rounded-pill text-decoration-none">
+                                    {{ student.username }}
+                                </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}

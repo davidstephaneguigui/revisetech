@@ -19,10 +19,10 @@ async function fetchJson(url, signal) {
 export default function SequenceDetail() {
   const { sequenceId } = useParams();
   const [searchParams] = useSearchParams();
-  const isCours = searchParams.get('tab') !== 'exercices';
+  const requestedTab = searchParams.get('tab');
   const highlightedSessionId = Number(searchParams.get('session')) || null;
-  const section = isCours ? 'cours' : 'exercices';
-  const tab = isCours ? '' : '?tab=exercices';
+  const section = requestedTab === 'exercices' ? 'exercices' : 'cours';
+  const tab = section === 'cours' ? '' : `?tab=${section}`;
 
   const [sequence, setSequence] = useState(null);
   const [sessions, setSessions] = useState(null);
@@ -105,6 +105,12 @@ export default function SequenceDetail() {
             {sequence?.chapter_name}
           </div>
           <h4 className="fw-bold mb-1">{sequence?.name}</h4>
+          {sequence?.is_test && (
+            <div className="alert alert-warning small" role="status">
+              Version en test : cette séquence n'est pas encore validée par le
+              régulateur.
+            </div>
+          )}
           <p className="text-muted small mb-4">
             Sélectionne une activité pour la consulter.
           </p>

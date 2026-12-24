@@ -29,7 +29,7 @@
           },
           "session_type": {
             "type": "string",
-            "enum": ["COURSE", "TD", "TP", "EVAL", "PROJECT"]
+            "enum": ["COURSE", "TD", "TP", "PROJECT"]
           }
         }
       }

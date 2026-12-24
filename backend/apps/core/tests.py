@@ -1,6 +1,7 @@
-"""Accueil commun, aide, statistiques générales et réglages de sécurité."""
+"""Shared home, help, global statistics and security settings."""
 
 import json
+import re
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,12 +10,14 @@ from unittest.mock import patch
 from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
+from openai import OpenAIError
 
 from apps.accounts.decorators import space_from_path
 from apps.authoring.models import ActivityProposal
 from apps.classroom.models import SessionCompletion
+from apps.core.templatetags.icons import icon
 from apps.learning.models import Result
 from apps.testing import RevisetechTestCase
 
@@ -40,11 +43,11 @@ class DashboardHomeTests(RevisetechTestCase):
 
     def test_designer_counters_only_count_own_content(self):
         mine = self.make_sequence()
-        self.make_sequence(name="Validée", status="VALIDEE")
+        self.make_sequence(name="Validée", status="VALIDATED")
         theirs = self.make_sequence(creator=self.other_designer)
         self.make_sequence(
             name="Validée d'autrui",
-            status="VALIDEE",
+            status="VALIDATED",
             creator=self.other_designer,
         )
         self.make_session(mine)
@@ -78,15 +81,17 @@ class DashboardHomeTests(RevisetechTestCase):
         self.assertContains(response, f'href="{reverse("designer_validated")}"')
         self.assertContains(response, f'href="{reverse("apprenticeship_stats")}"')
 
-    def test_regulator_home_shows_the_four_entries(self):
+    def test_regulator_home_shows_the_three_entries(self):
         self.login(self.regulator2)
         response = self.client.get(reverse("regulator_space_home"))
 
-        for label in ("Intentions", "Contenus", "Publiées", "Suivi"):
+        for label in ("Séquences à valider", "Séquences publiées", "Suivi des apprentissages"):
             self.assertContains(response, label)
+        self.assertNotContains(response, "Intentions")
+        self.assertContains(response, "space-grid--three")        
         self.assertContains(
             response,
-            f'href="{reverse("regulator_dashboard")}?section=intentions"',
+            f'href="{reverse("regulator_dashboard")}?section=contents"',
         )
         self.assertContains(response, f'href="{reverse("apprenticeship_stats")}"')
 
@@ -98,11 +103,13 @@ class DashboardHomeTests(RevisetechTestCase):
         context = self.client.get(reverse("teacher_space_home")).context
         self.assertEqual((context["classes_count"], context["students_count"]), (0, 0))
 
-    def test_teacher_home_offers_classes_and_results(self):
+    def test_teacher_home_offers_classes_results_and_bank(self):
         self.login(self.teacher)
         response = self.client.get(reverse("teacher_space_home"))
         self.assertContains(response, f'href="{reverse("teacher_classes")}"')
-        self.assertContains(response, f'href="{reverse("teacher_results")}"')
+        self.assertContains(response, f'href="{reverse("teacher:results")}"')
+        self.assertContains(response, "Banque des activités")
+        self.assertContains(response, f'href="{reverse("teacher:activity_bank")}"')
 
     def test_help_page_adapts_to_the_role(self):
         for user, role in ((self.student, "Élève"), (self.regulator2, "Régulateur")):
@@ -118,7 +125,7 @@ class DashboardHomeTests(RevisetechTestCase):
 
 
 class SpaceHomeRoutesTests(RevisetechTestCase):
-    """Chaque espace a son accueil, ouvert aux comptes qui en portent le rôle."""
+    """Each space has its home, open to accounts holding its role."""
 
     def test_every_space_home_opens_for_its_role(self):
         pages = {
@@ -149,7 +156,11 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
 
     def test_a_designer_opens_the_teacher_home(self):
         self.login(self.designer)
-        self.assertEqual(self.client.get(reverse("teacher_space_home")).status_code, 200)
+        response = self.client.get(reverse("teacher_space_home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Mes Classes")
+        self.assertContains(response, "Préparation")
+        self.assertNotContains(response, "Atelier de conception")
 
     def test_the_student_space_home_leads_to_the_arena(self):
         self.login(self.student)
@@ -160,26 +171,25 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
 
 
 class SpaceHomeTests(RevisetechTestCase):
-    """Chaque accueil d'espace ouvre les pages de son espace."""
+    """Each space home opens the pages of its space."""
 
-    def test_the_designer_home_opens_the_catalogue(self):
+    def test_the_designer_home_no_longer_offers_the_catalogue_button(self):
         self.login(self.designer)
         response = self.client.get(reverse("designer_dashboard"))
-        self.assertContains(
+        self.assertNotContains(
             response,
-            f'href="{reverse("catalogue_index")}" class="btn btn-outline-primary rounded-pill px-3"',
+            f'href="{reverse("catalogue_index")}"',
         )
 
-    def test_the_teacher_catalogue_is_offered_from_preparations(self):
+    def test_the_preparation_page_no_longer_offers_the_catalogue(self):
         self.login(self.teacher)
         response = self.client.get(reverse("teacher:preparation"))
-        self.assertContains(
+        self.assertNotContains(
             response,
             f'href="{reverse("teacher_catalogue_index")}"',
         )
-        self.assertContains(response, "Tout le catalogue")
-        response = self.client.get(reverse("teacher_classes"))
-        self.assertNotContains(response, reverse("teacher_catalogue_index"))
+        self.assertNotContains(response, "Banque des activités")
+        self.assertContains(response, f'href="{reverse("teacher_preparation_new")}"')
     
     def test_the_regulator_home_opens_publication(self):
         self.login(self.regulator2)
@@ -191,7 +201,7 @@ class SpaceHomeTests(RevisetechTestCase):
 
 
 class MenuTests(RevisetechTestCase):
-    """Le déroulant mène aux espaces, pas aux pages de travail."""
+    """The dropdown leads to spaces, not to work pages."""
 
     def menu(self, user, page):
         self.login(user)
@@ -305,7 +315,7 @@ class VisibilitySnapshotTests(RevisetechTestCase):
         return path, json.loads(path.read_text(encoding="utf-8"))
 
     def test_snapshot_records_sequences_activities_and_access(self):
-        """La photo contient la liste, les activités par séquence et le guichet."""
+        """The snapshot contains the list, activities per sequence and the desk."""
         sequence, _, quiz = self.make_published_quiz()
 
         with TemporaryDirectory() as directory:
@@ -320,8 +330,10 @@ class VisibilitySnapshotTests(RevisetechTestCase):
         self.assertEqual(student["progression"]["total_sequences"], 1)
 
     def test_snapshot_covers_every_role(self):
-        """Les cinq colonnes du tableau de visibilité sont photographiées."""
+        """The five columns of the visibility table are captured."""
         sequence, _, _ = self.make_published_quiz()
+        draft = self.make_sequence(name="Brouillon")
+        submitted = self.make_sequence(name="Soumise", status="SUBMITTED")
 
         with TemporaryDirectory() as directory:
             _, snapshot = self.make_snapshot(directory)
@@ -334,14 +346,16 @@ class VisibilitySnapshotTests(RevisetechTestCase):
             snapshot["personas"]["designer"],
             snapshot["personas"]["other_designer"],
         )
-        self.assertIn(sequence.id, snapshot["designer"]["mine"])
+        self.assertIn(draft.id, snapshot["designer"]["mine"])
+        self.assertIn(submitted.id, snapshot["designer"]["mine"])
+        self.assertNotIn(sequence.id, snapshot["designer"]["mine"])
         self.assertIn(
             sequence.id, snapshot["teacher"]["classes"][0]["assigned_sequences"]
         )
         self.assertIn(sequence.id, snapshot["regulator"]["published"])
 
     def test_compare_succeeds_when_nothing_changed(self):
-        """Relancer la comparaison sur sa propre photo ne signale rien."""
+        """Running the comparison again on its own snapshot reports nothing."""
         self.make_published_quiz()
 
         with TemporaryDirectory() as directory:
@@ -352,7 +366,7 @@ class VisibilitySnapshotTests(RevisetechTestCase):
         self.assertIn("Visibilité identique", stdout.getvalue())
 
     def test_compare_fails_when_an_activity_disappears(self):
-        """Retirer une séance du programme fait échouer la comparaison."""
+        """Removing a session from the programme makes the comparison fail."""
         _, session, _ = self.make_published_quiz()
 
         with TemporaryDirectory() as directory:
@@ -373,7 +387,7 @@ class VisibilitySnapshotTests(RevisetechTestCase):
         self.assertIn("La visibilité a changé", str(caught.exception))
 
     def test_default_persona_is_the_student_with_the_most_results(self):
-        """Sans --student, on choisit l'élève au parcours le plus riche."""
+        """Without --student, the student with the richest path is chosen."""
         _, _, quiz = self.make_published_quiz()
         Result.objects.create(student=self.outsider, activity=quiz, score=1, max_score=1)
 
@@ -385,7 +399,7 @@ class VisibilitySnapshotTests(RevisetechTestCase):
 
 class SettingsTests(SimpleTestCase):
     def test_secret_key_is_not_the_one_published_in_the_repository(self):
-        """Rapport 2.6 : la clé secrète est écrite en clair dans settings.py."""
+        """Report 2.6: the secret key is written in plain text in settings.py."""
         self.assertFalse(settings.SECRET_KEY.startswith("django-insecure-"))
 
 
@@ -403,7 +417,7 @@ class HealthCheckTests(RevisetechTestCase):
 
 
 class BreadcrumbHomeTests(RevisetechTestCase):
-    """Le lien « Accueil » du fil d'Ariane ouvre l'espace de la page."""
+    """The « Accueil » breadcrumb link opens the space of the page."""
 
     def breadcrumb(self, page):
         self.login(self.designer)
@@ -414,6 +428,135 @@ class BreadcrumbHomeTests(RevisetechTestCase):
         designer = self.breadcrumb("designer_dashboard")
         self.assertIn(f'href="{reverse("designer_space_home")}"', designer)
         self.assertNotIn(f'href="{reverse("dashboard_home")}"', designer)
-        teacher = self.breadcrumb("teacher_results")
+        teacher = self.breadcrumb("teacher:results")
         self.assertIn(f'href="{reverse("teacher_space_home")}"', teacher)
         self.assertNotIn(f'href="{reverse("dashboard_home")}"', teacher)
+
+
+class IconTagTests(SimpleTestCase):
+    def test_a_decorative_icon_is_hidden_from_assistive_technologies(self):
+        markup = str(icon("bell"))
+
+        self.assertIn('href="#i-bell"', markup)
+        self.assertIn('aria-hidden="true"', markup)
+
+    def test_a_labelled_icon_is_announced(self):
+        markup = str(icon("bell", label="Suggestions"))
+
+        self.assertIn('role="img"', markup)
+        self.assertIn('aria-label="Suggestions"', markup)
+
+    def test_a_css_class_is_kept(self):
+        self.assertIn('class="icon fs-4"', str(icon("home", css="fs-4")))
+
+
+class IconSpriteTests(SimpleTestCase):
+    def sprite(self):
+        base = Path(settings.BASE_DIR)
+        return (base / "templates" / "partials" / "icon_sprite.html").read_text()
+
+    def test_every_icon_used_by_a_template_exists_in_the_sprite(self):
+        sprite = self.sprite()
+        available = set(re.findall(r'id="i-([a-z-]+)"', sprite))
+        used = set()
+
+        for path in Path(settings.BASE_DIR).rglob("*.html"):
+            if {".venv", "staticfiles", "node_modules"} & set(path.parts):
+                continue
+            used.update(re.findall(r'\{%\s*icon\s+"([a-z-]+)"', path.read_text()))
+
+        self.assertTrue(available)
+        self.assertTrue(used)
+        self.assertEqual(sorted(used - available), [])
+
+    def test_no_symbol_is_declared_twice(self):
+        ids = re.findall(r'id="i-([a-z-]+)"', self.sprite())
+
+        self.assertEqual(sorted(ids), sorted(set(ids)))
+
+
+class MediaServingTests(SimpleTestCase):
+    def test_a_media_file_is_served_as_a_download(self):
+        with TemporaryDirectory() as root, override_settings(
+            MEDIA_ROOT=root, SERVE_MEDIA=True, DEBUG=False
+        ):
+            target = Path(root) / "activities" / "cours.pdf"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b"%PDF-1.4")
+
+            response = self.client.get("/media/activities/cours.pdf")
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                response["Content-Disposition"],
+                "attachment; filename*=UTF-8''cours.pdf",
+            )
+            self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+            response.close()
+
+    def test_media_is_not_served_when_the_switch_is_off(self):
+        with TemporaryDirectory() as root, override_settings(
+            MEDIA_ROOT=root, SERVE_MEDIA=False, DEBUG=False
+        ):
+            target = Path(root) / "activities" / "cours.pdf"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b"%PDF-1.4")
+
+            response = self.client.get("/media/activities/cours.pdf")
+
+            self.assertEqual(response.status_code, 404)
+
+
+class LocalAssetTests(RevisetechTestCase):
+    def test_the_login_page_loads_no_asset_from_a_cdn(self):
+        response = self.client.get(reverse("login"))
+
+        for host in ("cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"):
+            self.assertNotContains(response, host)
+        self.assertContains(response, "vendor/bootstrap/bootstrap.min.css")
+        self.assertContains(response, "vendor/bootstrap/bootstrap.bundle.min.js")
+        self.assertContains(response, "vendor/bootstrap-icons/bootstrap-icons.css")
+        self.assertContains(response, "vendor/roboto/roboto.css")
+
+    def test_the_base_templates_do_not_reference_a_cdn(self):
+        templates = Path(settings.BASE_DIR) / "templates"
+        for name in ("base.html", "base_dashboard.html"):
+            text = (templates / name).read_text(encoding="utf-8")
+            for host in ("cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"):
+                self.assertNotIn(host, text)
+
+
+class AICheckCommandTests(SimpleTestCase):
+    @override_settings(DEEPSEEK_API_KEY="test-key")
+    def test_reports_the_provider_reply(self):
+        with patch(
+            "apps.core.management.commands.ai_check.DeepSeekService"
+        ) as service_class:
+            service_class.return_value.complete.return_value = "OK"
+            output = StringIO()
+
+            call_command("ai_check", stdout=output)
+
+        self.assertIn("AI provider answered: OK", output.getvalue())
+        service_class.return_value.complete.assert_called_once_with(
+            "Reply with OK.", "ping", max_tokens=5
+        )
+
+    @override_settings(DEEPSEEK_API_KEY="")
+    def test_fails_cleanly_without_a_key(self):
+        with self.assertRaisesMessage(CommandError, "AI provider check failed"):
+            call_command("ai_check", stdout=StringIO())
+
+    @override_settings(DEEPSEEK_API_KEY="test-key")
+    def test_fails_cleanly_when_the_provider_is_unreachable(self):
+        with patch(
+            "apps.core.management.commands.ai_check.DeepSeekService"
+        ) as service_class:
+            service_class.return_value.complete.side_effect = OpenAIError(
+                "offline"
+            )
+
+            with self.assertRaisesMessage(
+                CommandError, "AI provider check failed"
+            ):
+                call_command("ai_check", stdout=StringIO())

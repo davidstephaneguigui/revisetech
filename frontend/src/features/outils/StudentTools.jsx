@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import Icon from '../../shared/Icon';
 
 export default function StudentTools() {
   return (
@@ -10,10 +11,10 @@ export default function StudentTools() {
       <h1 className="h2 fw-bold mb-4">Mes outils</h1>
         <div className="row row-cols-2 g-2 mx-auto" style={{ maxWidth: '520px' }}>
           {[
-              { title: 'Calculatrice', icon: '🧮', color: '#FF9B85', url: '/outils/calculatrice' },
-              { title: 'Convertisseur', icon: '🔢', color: '#77E5BE', url: '/outils/convertisseur' },
-              { title: 'Électricité', icon: '⚡', color: '#FFD84D', url: '/outils/electricite' },
-              { title: 'Logique', icon: '🧩', color: '#C9A3FF', url: '/outils/logique' },
+              { title: 'Calculatrice', icon: <Icon name="calculator" />, color: '#FF9B85', url: '/outils/calculatrice' },
+              { title: 'Convertisseur', icon: <Icon name="hash" />, color: '#77E5BE', url: '/outils/convertisseur' },
+              { title: 'Électricité', icon: <Icon name="bolt" />, color: '#FFD84D', url: '/outils/electricite' },
+              { title: 'Logique', icon: <Icon name="puzzle" />, color: '#C9A3FF', url: '/outils/logique' },
             ].map(({ title, icon, color, url }) => {
             const Tile = url ? Link : 'div';
 

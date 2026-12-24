@@ -4,24 +4,29 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.forms import inlineformset_factory
-from django.http import FileResponse
+from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from ai_services.services import GenerationError
 from apps.accounts.decorators import is_designer
-from apps.pedagogy.models import Chapter, PlannedSession, Sequence, Session
-from apps.pedagogy.services import fork_sequence
+from apps.pedagogy.models import Chapter, PlannedSession, Sequence
+from apps.pedagogy.services import fork_sequence, is_sequence_read_only
 from apps.regulation import workflow
 
 from ..forms import (
     PlannedSessionForm,
+    SequenceGenerationForm,
     SequenceImportForm,
     SequenceIntentionForm,
     SessionCreationForm,
     SessionImportForm,
+    SessionsGenerationForm,
 )
+from ..generation import generate_document
+from ..importing import append_sessions, import_sequence_plan
 from ..models import ActivityProposal
 from ..prompts import prompt_text
 
@@ -29,7 +34,7 @@ from ..prompts import prompt_text
 @login_required
 @is_designer
 def designer_chapter_detail(request, chapter_id):
-    """Niveau 2 : Liste des séquences d'un chapitre spécifique."""
+    """Level 2: list of sequences in a specific chapter."""
     chapter = get_object_or_404(Chapter, id=chapter_id)
     sequences = Sequence.objects.filter(chapter=chapter, creator=request.user).order_by('name')
     
@@ -62,7 +67,7 @@ def create_sequence(request):
                     name=name,
                     chapter=chapter,
                     creator=request.user,
-                    status='EN_COURS'
+                    status='DRAFT'
                 )
                 messages.success(request, "Séquence créée avec succès.")
             except Chapter.DoesNotExist:
@@ -97,30 +102,11 @@ def construction_guide(request):
     )
 
     if request.method == "POST" and form.is_valid():
-        data = form.cleaned_data["sequence_json"]
-
-        with transaction.atomic():
-            sequence = Sequence.objects.create(
-                chapter=form.cleaned_data["chapter"],
-                creator=request.user,
-                name=data["name"].strip(),
-                tags=data.get("tags", ""),
-                objectives=data.get("objectives", ""),
-                modalities=data.get("modalities", ""),
-                status="EN_COURS",
-            )
-            Session.objects.bulk_create(
-                [
-                    Session(
-                        sequence=sequence,
-                        order=order,
-                        name=session["name"].strip(),
-                        objective=session.get("objective", ""),
-                        session_type=session.get("session_type", "COURSE"),
-                    )
-                    for order, session in enumerate(data["planned_sessions"], start=1)
-                ]
-            )
+        sequence = import_sequence_plan(
+            request.user,
+            form.cleaned_data["chapter"],
+            form.cleaned_data["sequence_json"],
+        )
 
         messages.success(request, "La séquence a été importée en brouillon.")
         return redirect("manage_sequence", sequence_id=sequence.pk)
@@ -134,6 +120,66 @@ def construction_guide(request):
             "import_button": "Créer le brouillon",
             "schema_filename": "sequence.schema.json",
             "import_prompt": prompt_text("sequence"),
+            "simple_url": reverse("sequence_generation"),
+            "simple_label": "Génération directe",
+        },
+    )
+
+
+@login_required
+@is_designer
+def sequence_generation(request):
+    """Generate a draft sequence from one editable document."""
+    if request.method == "POST":
+        form = SequenceGenerationForm(request.POST, request.FILES)
+        if form.is_valid():
+            try:
+                data = generate_document(
+                    "sequence",
+                    form.cleaned_data["document"],
+                )
+            except GenerationError as error:
+                form.add_error(None, str(error))
+            else:
+                sequence = import_sequence_plan(
+                    request.user,
+                    form.cleaned_data["chapter"],
+                    data,
+                )
+                messages.success(
+                    request,
+                    "La séquence a été générée en brouillon. "
+                    "Relisez-la avant de la soumettre.",
+                )
+                return redirect("manage_sequence", sequence_id=sequence.pk)
+    else:
+        form = SequenceGenerationForm()
+
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Atelier de conception", "url": reverse("designer_dashboard")},
+        {"label": "Générer une séquence", "url": None},
+    ]
+
+    return render(
+        request,
+        "authoring/generation_form.html",
+        {
+            "page_title": "Générer une séquence",
+            "page_lead": (
+                "Un support de cours à transformer en séquence ? Déposez un "
+                "document modifiable (Word, PowerPoint ou texte source, pas de "
+                "PDF) : l’IA propose un titre, des objectifs et les séances qui "
+                "s’enchaînent. Le brouillon est créé dans le chapitre choisi ; "
+                "à vous de le relire et de l’ajuster avant toute soumission."
+            ),
+            "form": form,
+            "submit_label": "Générer le brouillon",
+            "back_url": reverse("designer_dashboard"),
+            "back_label": "Retour à l’atelier",
+            "advanced_url": reverse("construction_guide"),
+            "advanced_label": "Méthode avancée : prompt et schéma",
+            "breadcrumbs": breadcrumbs,
         },
     )
 
@@ -144,7 +190,7 @@ def session_construction_guide(request, sequence_id):
     """Display the session guide and append imported sessions to the sequence."""
     editable_sequences = Sequence.objects.filter(
         creator=request.user,
-        status__in=["EN_COURS"],
+        status__in=["DRAFT"],
     )
     sequence = get_object_or_404(editable_sequences, pk=sequence_id)
 
@@ -160,33 +206,7 @@ def session_construction_guide(request, sequence_id):
     form = SessionImportForm(request.POST if request.method == "POST" else None)
 
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            sequence = get_object_or_404(
-                editable_sequences.select_for_update(),
-                pk=sequence_id,
-            )
-            last_order = (
-                sequence.sessions.order_by("-order")
-                .values_list("order", flat=True)
-                .first()
-            )
-            Session.objects.bulk_create(
-                [
-                    Session(
-                        sequence=sequence,
-                        order=order,
-                        name=item["name"].strip(),
-                        objective=item.get("objective", ""),
-                        session_type=item.get("session_type", "COURSE"),
-                    )
-                    for order, item in enumerate(
-                        form.cleaned_data["sessions_json"]["sessions"],
-                        start=(last_order or 0) + 1,
-                    )
-                ]
-            )
-            sequence.has_unreviewed_changes = True
-            sequence.save(update_fields=["has_unreviewed_changes"])
+        append_sessions(request.user, sequence, form.cleaned_data["sessions_json"])
 
         messages.success(request, "Les séances ont été ajoutées à la séquence.")
         return redirect("manage_sequence", sequence_id=sequence.pk)
@@ -202,6 +222,92 @@ def session_construction_guide(request, sequence_id):
             "import_back_url": reverse("manage_sequence", args=[sequence.pk]),
             "import_back_label": "Retour à la séquence",
             "import_prompt": prompt_text("sessions"),
+            "simple_url": reverse("sessions_generation", args=[sequence.pk]),
+            "simple_label": "Génération directe",
+        },
+    )
+
+
+@login_required
+@is_designer
+def sessions_generation(request, sequence_id):
+    """Generate sessions to append to one draft sequence."""
+    sequence = get_object_or_404(
+        Sequence,
+        pk=sequence_id,
+        creator=request.user,
+        status="DRAFT",
+    )
+
+    if request.method == "POST":
+        form = SessionsGenerationForm(request.POST, request.FILES)
+        if form.is_valid():
+            existing = sequence.sessions.order_by("order")
+            existing_lines = "\n".join(
+                f"{session.order}. {session.name}" for session in existing
+            )
+            context = (
+                f"Séquence : {sequence.name}\n"
+                f"Objectifs de la séquence : "
+                f"{sequence.objectives or 'non renseignés'}\n"
+                f"Séances déjà présentes :\n"
+                f"{existing_lines or 'aucune'}"
+            )
+            try:
+                data = generate_document(
+                    "sessions",
+                    form.cleaned_data["document"],
+                    context=context,
+                )
+            except GenerationError as error:
+                form.add_error(None, str(error))
+            else:
+                append_sessions(request.user, sequence, data)
+                messages.success(
+                    request,
+                    "Les séances ont été générées en brouillon. "
+                    "Relisez-les avant de les soumettre.",
+                )
+                return redirect("manage_sequence", sequence_id=sequence.pk)
+    else:
+        form = SessionsGenerationForm()
+
+    chapter = sequence.chapter
+    breadcrumbs = [
+        {"label": "Accueil", "url": reverse("dashboard_home")},
+        {"label": "Atelier de conception", "url": reverse("designer_dashboard")},
+        {
+            "label": chapter.name,
+            "url": reverse("designer_chapter_detail", args=[chapter.pk]),
+        },
+        {
+            "label": sequence.name,
+            "url": reverse("manage_sequence", args=[sequence.pk]),
+        },
+        {"label": "Générer les séances", "url": None},
+    ]
+
+    return render(
+        request,
+        "authoring/generation_form.html",
+        {
+            "page_title": "Générer les séances",
+            "page_lead": (
+                "Plusieurs séances à ajouter à cette séquence ? Déposez le "
+                "document qui les décrit : l’IA propose un découpage en "
+                "séances qui complète celles déjà présentes. Tout arrive en "
+                "brouillon : relisez, corrigez et complétez à votre rythme."
+            ),
+            "form": form,
+            "submit_label": "Générer les séances",
+            "back_url": reverse("manage_sequence", args=[sequence.pk]),
+            "back_label": "Retour à la séquence",
+            "advanced_url": reverse(
+                "session_construction_guide",
+                args=[sequence.pk],
+            ),
+            "advanced_label": "Méthode avancée : prompt et schéma",
+            "breadcrumbs": breadcrumbs,
         },
     )
 
@@ -214,6 +320,13 @@ def manage_sequence(request, sequence_id):
     """
     sequence = get_object_or_404(Sequence, id=sequence_id, creator=request.user)
     sessions = sequence.sessions.all()
+
+    if request.method == "POST" and is_sequence_read_only(sequence):
+        messages.error(
+            request,
+            "Cette séquence est validée ou archivée : elle est en lecture seule.",
+        )
+        return redirect("manage_sequence", sequence_id=sequence.pk)
     
     PlannedSessionFormSet = inlineformset_factory(
         Sequence, 
@@ -246,7 +359,7 @@ def manage_sequence(request, sequence_id):
             }
 
             if (
-                sequence.status not in {"EN_COURS"}
+                sequence.status not in {"DRAFT"}
                 or not selected_ids.issubset(deletable_ids)
             ):
                 messages.error(
@@ -297,11 +410,12 @@ def manage_sequence(request, sequence_id):
                 )
 
                 if intention_form.is_valid():
-                    if sequence.status != "EN_COURS":
+                    if sequence.status != "DRAFT":
                         intention_form.add_error(
                             None, "Cette séquence n’est plus en brouillon."
                         )
                     else:
+                        intention_form.save()
                         try:
                             workflow.apply(sequence, "submit_content", request.user)
                         except ValueError as error:
@@ -315,7 +429,7 @@ def manage_sequence(request, sequence_id):
         
         # 2. Handle adding a new session after intention validation
         elif "add_session" in request.POST:
-            if sequence.status != "EN_COURS":
+            if sequence.status != "DRAFT":
                 messages.error(
                     request,
                     "Tu peux ajouter une séance uniquement lorsque la séquence est en cours.",
@@ -389,13 +503,33 @@ def manage_sequence(request, sequence_id):
 @require_POST
 @login_required
 @is_designer
+def save_sequence_characteristics(request, sequence_id):
+    """Autosave the draft sequence characteristics before explicit save."""
+    sequence = get_object_or_404(
+        Sequence,
+        pk=sequence_id,
+        creator=request.user,
+        status="DRAFT",
+    )
+    form = SequenceIntentionForm(request.POST, instance=sequence)
+    for field in form.fields.values():
+        field.required = False
+    if not form.is_valid():
+        return JsonResponse({"errors": form.errors}, status=400)
+    form.save()
+    return JsonResponse({"saved": True})
+
+
+@require_POST
+@login_required
+@is_designer
 def delete_sequence(request, sequence_id):
     """
-    Allows the designer to delete a sequence ONLY if it is in EN_COURS status.
+    Allows the designer to delete a sequence ONLY if it is in DRAFT status.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id, creator=request.user)
     
-    if sequence.status == 'EN_COURS':
+    if sequence.status == 'DRAFT':
         sequence.delete()
         messages.success(request, _("La séquence a été supprimée définitivement."))
         return redirect('designer_dashboard')
@@ -408,10 +542,10 @@ def delete_sequence(request, sequence_id):
 @login_required
 @is_designer
 def create_variant(request, sequence_id):
-    """Crée une variante modifiable d'une séquence validée ou archivée."""
+    """Create an editable copy of a validated or archived sequence."""
     original = get_object_or_404(Sequence, id=sequence_id)
 
-    if original.status not in {"VALIDEE", "ARCHIVEE"}:
+    if original.status not in {"VALIDATED", "ARCHIVED"}:
         messages.error(
             request,
             _("Seule une séquence validée ou archivée peut être reprise en variante."),

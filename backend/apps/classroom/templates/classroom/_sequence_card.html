@@ -1,0 +1,45 @@
+<a href="{{ card.url }}" class="text-decoration-none d-block h-100">
+    <article class="card h-100 border-0 shadow-sm rounded-4">
+        <div class="card-body d-flex flex-column">
+            <h4 class="h6 fw-bold text-dark mb-1">{{ card.sequence.name }}</h4>
+            <p class="small text-muted mb-2">
+                {{ card.sequence.chapter.matiere.name }} —
+                {{ card.sequence.chapter.name }}
+            </p>
+            <p class="small mb-0">
+                {{ card.session_count }} séance{{ card.session_count|pluralize }}
+            </p>
+            {% if card.has_tracking %}
+                <p class="small text-muted mb-0 mt-1">
+                    Séances réalisées :
+                    <span class="fw-semibold">{{ card.done_sessions }}/{{ card.session_count }}</span>
+                </p>
+            {% endif %}
+            {% if card.work_lines %}
+                <div class="d-flex flex-column gap-2 mt-2">
+                    {% for line in card.work_lines %}
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="small fw-semibold">{{ line.worked }}/{{ line.total }}</span>
+                            <span class="badge rounded-pill"
+                                  style="background-color: {{ line.color }};">{{ line.classe.name }}</span>
+                            {% if line.students %}
+                                <span class="small text-muted">{{ line.students|join:" · " }}</span>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            <div class="d-flex justify-content-end align-items-center mt-auto pt-3"
+                 style="min-height: 2.1rem;">
+                {% if card.classes and not card.work_lines %}
+                    <span class="badge rounded-pill bg-light text-muted border fw-normal"
+                          style="font-size: 0.65rem;">
+                        {% for classe in card.classes %}
+                            {{ classe.name }}{% if not forloop.last %} · {% endif %}
+                        {% endfor %}
+                    </span>
+                {% endif %}
+            </div>
+        </div>
+    </article>
+</a>

@@ -1,9 +1,9 @@
 from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path, re_path
-from django.views.static import serve
+
+from apps.core.views.media import serve_media
 
 """
 URL configuration for config project.
@@ -38,14 +38,10 @@ urlpatterns = [
     path('', include('apps.classroom.urls')),
     path('', include('apps.pedagogy.urls')),
     path('regulation/', include('apps.regulation.urls')),   
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-
-if settings.SERVE_MEDIA:
     # A reverse proxy should serve this volume in production; the flag keeps
     # a standalone container usable.
-    urlpatterns += [
-        re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
-    ]
+    re_path(r'^media/(?P<path>.*)$', serve_media, name='media'),
+]
 
 if settings.DEBUG:
     import debug_toolbar

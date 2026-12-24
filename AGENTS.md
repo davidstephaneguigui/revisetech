@@ -70,13 +70,21 @@ Quand on demande un journal, le contenu fourni commence à
 
 - `.env` est lu depuis le répertoire courant du processus : `manage.py` doit
   tourner depuis `backend/`. Il fournit `SECRET_KEY` (obligatoire, `settings.py`
-  lève une erreur s'il manque), `DEBUG` (faux par défaut) et les `DB_*` de la
-  base PostgreSQL.
-- `ALLOWED_HOSTS` vaut `127.0.0.1` et `localhost` en dur : un accès par le nom
-  de la machine ou depuis le réseau répond `DisallowedHost`.
-- `ai_services/services.py` lit `settings.DEEPSEEK_API_KEY`, que `settings.py`
-  ne définit jamais. Les points d'entrée d'IA échouent tant que ce réglage n'est
-  pas branché.
+  lève une erreur s'il manque), `DEBUG` (faux par défaut), les `DB_*` de la
+  base PostgreSQL, les réglages IA (`DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`,
+  `DEEPSEEK_MODEL`, `AI_WRITTEN_GRADING_ENABLED`, `AI_GENERATION_ENABLED`) et les options de
+  déploiement (`DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`).
+- `ALLOWED_HOSTS` autorise `127.0.0.1` et `localhost` par défaut. Pour un accès
+  par un autre nom ou depuis le réseau, renseigner `DJANGO_ALLOWED_HOSTS`
+  (liste séparée par des virgules) ; les origines CSRF se règlent de la même
+  façon avec `DJANGO_CSRF_TRUSTED_ORIGINS`.
+- `ai_services/services.py` lit `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL` et
+  `DEEPSEEK_MODEL`, définis dans `settings.py`. La correction écrite reste
+  fermée par défaut (`AI_WRITTEN_GRADING_ENABLED=False`) et la génération
+  directe aussi (`AI_GENERATION_ENABLED=False`) ; la méthode avancée
+  (prompt, schéma, import JSON) reste disponible dans les pages « Schéma et
+  prompt ». La commande `manage.py ai_check` vérifie le fournisseur sans
+  exposer la clé.
 - `DJANGO_VITE` utilise `dev_mode = DEBUG` : en développement, les pages Django
   chargent leurs assets depuis le serveur Vite. Lancer `npm run dev` même pour
   les pages Django.
@@ -118,20 +126,20 @@ les cases à cocher, pour les exceptions.
 
 ### Cycle de vie d'une séquence
 
-Quatre états (`SequenceStatus`, `apps/pedagogy/models.py`) : `EN_COURS`,
-`SOUMISE`, `VALIDEE`, `ARCHIVEE`. Les huit transitions autorisées sont
+Quatre états (`SequenceStatus`, `apps/pedagogy/models.py`) : `DRAFT`,
+`SUBMITTED`, `VALIDATED`, `ARCHIVED`. Les huit transitions autorisées sont
 centralisées dans `TRANSITIONS` (`apps/regulation/workflow.py`) :
 
 | Action | De | Vers | Rôle requis |
 |---|---|---|---|
-| `submit_content` | EN_COURS | SOUMISE | Concepteur |
-| `cancel_submission` | SOUMISE | EN_COURS | Concepteur |
-| `request_second_review` | SOUMISE | SOUMISE | Régulateur |
-| `validate_content` | SOUMISE | VALIDEE | Régulateur |
-| `reject_content` | SOUMISE | ARCHIVEE | Régulateur |
-| `invalidate_content` | VALIDEE | EN_COURS | Régulateur |
-| `abandon` | VALIDEE | ARCHIVEE | Régulateur |
-| `auto_archive` | SOUMISE | ARCHIVEE | aucun (`None`) |
+| `submit_content` | DRAFT | SUBMITTED | Concepteur |
+| `cancel_submission` | SUBMITTED | DRAFT | Concepteur |
+| `request_second_review` | SUBMITTED | SUBMITTED | Régulateur |
+| `validate_content` | SUBMITTED | VALIDATED | Régulateur |
+| `reject_content` | SUBMITTED | ARCHIVED | Régulateur |
+| `invalidate_content` | VALIDATED | DRAFT | Régulateur |
+| `abandon` | VALIDATED | ARCHIVED | Régulateur |
+| `auto_archive` | SUBMITTED | ARCHIVED | aucun (`None`) |
 
 
 Toujours passer par `workflow.apply(sequence, action, user, comment="",
@@ -141,8 +149,8 @@ horodatages et le motif d'archivage, puis écrit une ligne `ReviewAction`. Aucun
 statut de chapitre, de séance ou d'activité ne suit la séquence : ces modèles
 n'en ont plus.
 
-Chaque état atteint porte son horodatage : `SOUMISE` → `submitted_at`,
-`VALIDEE` → `validated_at`, `ARCHIVEE` → `archived_at` ; ceux des états quittés
+Chaque état atteint porte son horodatage : `SUBMITTED` → `submitted_at`,
+`VALIDATED` → `validated_at`, `ARCHIVED` → `archived_at` ; ceux des états quittés
 sont effacés. Une transition qui ne change pas d'état (`request_second_review`)
 ne touche à aucune date.
 
@@ -153,15 +161,15 @@ d'étape de publication ; valider une séquence la rend prescriptible.
 ### Visibilité des élèves
 
 Une séquence n'est visible que si elle est affectée à une classe de l'élève
-(`can_student_access_sequence`, `apps/classroom/utils.py`) : `VALIDEE` pour
-tous, `SOUMISE` seulement si l'enseignant principal de la classe en est le
+(`can_student_access_sequence`, `apps/classroom/utils.py`) : `VALIDATED` pour
+tous, `SUBMITTED` seulement si l'enseignant principal de la classe en est le
 créateur.
 
 Une activité n'est accessible que si elle est sélectionnée pour la classe
 (`ActivitySelection.is_used=True`) ou locale à la classe, que sa séquence est
 accessible et que la séance est retenue
 (`SessionCompletion.is_included=True`). Hors prévisualisation d'une séquence
-`SOUMISE`, la séance doit aussi être `is_validated` et le lien
+`SUBMITTED`, la séance doit aussi être `is_validated` et le lien
 `SessionActivity` validé.
 
 ### API élève
@@ -187,6 +195,14 @@ données initiales de l'élève passent par le script JSON `#student-hub-data`.
 
 Les textes d'interface, les noms de groupes de rôles et les libellés des choix
 de modèle sont en français : les conserver.
+
+Quand on livre du code, donner les fonctions et les blocs **un par un**, prêts à
+coller à la main : fichier, fonction ou passage remplacé, texte complet du bloc.
+Pas de script Python de patch global ni de réécriture massée : c'est gourmand
+en tokens et cela cache ce qui change. Un bloc à la fois, on teste, puis on passe
+au suivant.
+
+Pas non plus de passage en Build, c'est toujours l'utilisateur qui doit coder, pas l'IA.
 
 Avant de retirer un champ, compter les tests et l'admin : ce sont eux qui
 cassent, pas la production.

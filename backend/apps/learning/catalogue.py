@@ -1,23 +1,20 @@
-"""Le référentiel validé, lu sans passer par une classe.
+"""The validated catalogue, read without going through a class.
 
-L'élève fictif n'a pas de classe : les règles de `classroom.utils` ne peuvent
-pas s'appliquer. Ici, la visibilité se lit dans la seule hiérarchie de
-validation — séquence validée, séance validée, lien validé — et les activités
-locales, qui appartiennent à une classe, en sont exclues.
+The fictitious student has no class: `classroom.utils` rules cannot apply. Here visibility is read from the validation hierarchy alone — validated sequence, validated session, validated link — and local activities, which belong to a class, are excluded.
 """
 
 from apps.pedagogy.models import Activity, Sequence
 
 
 def catalogue_sequences():
-    """Les séquences validées du référentiel."""
-    return Sequence.objects.filter(status="VALIDEE", needs_second_review=False)
+    """Validated sequences in the catalogue."""
+    return Sequence.objects.filter(status="VALIDATED", needs_second_review=False)
 
 
 def _validated_activities():
     return Activity.objects.filter(
         is_local=False,
-        session_activities__session__sequence__status="VALIDEE",
+        session_activities__session__sequence__status="VALIDATED",
         session_activities__session__sequence__needs_second_review=False,
         session_activities__session__is_validated=True,
         session_activities__is_validated=True,
@@ -25,19 +22,19 @@ def _validated_activities():
 
 
 def catalogue_activities(sequence):
-    """Les activités globales validées d'une séquence validée."""
+    """Validated global activities of a validated sequence."""
     return _validated_activities().filter(
         session_activities__session__sequence=sequence
     ).distinct()
 
 
 def catalogue_all_activities():
-    """Toutes les activités globales validées du référentiel."""
+    """Every validated global activity in the catalogue."""
     return _validated_activities().distinct()
 
 
 def can_catalogue_access_activity(activity):
-    """Une activité est du catalogue si elle est globale et validée partout."""
+    """An activity is in the catalogue if it is global and validated everywhere."""
     if activity.is_local:
         return False
     return _validated_activities().filter(pk=activity.pk).exists()

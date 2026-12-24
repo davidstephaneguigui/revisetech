@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import Icon from '../../shared/Icon';
 
 export default function StudentNotebook() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -29,20 +30,21 @@ export default function StudentNotebook() {
     return () => controller.abort();
   }, []);
 
-  const isCours = searchParams.get('tab') !== 'exercices';
-  const themeColor = isCours ? '#6a1b9a' : '#1565c0';
-
-  const toggleTab = () => {
-    const next = new URLSearchParams(searchParams);
-
-    if (isCours) {
-      next.set('tab', 'exercices');
-    } else {
-      next.delete('tab');
-    }
-
-    setSearchParams(next);
-  };
+  const sections = [
+    { key: 'cours', label: 'Apprendre', color: '#6a1b9a', tab: '' },
+    {
+      key: 'exercices',
+      label: 'Pratiquer',
+      color: '#1565c0',
+      tab: '?tab=exercices',
+    },
+  ];
+  const requestedTab = searchParams.get('tab');
+  const sectionKey = requestedTab === 'exercices' ? 'exercices' : 'cours';
+  const currentSection = sections.find(
+    (section) => section.key === sectionKey
+  );
+  const themeColor = currentSection.color;
 
   const chapters = [];
 
@@ -69,7 +71,7 @@ export default function StudentNotebook() {
     <div className="container py-3 px-2 mx-auto" style={{ maxWidth: '720px' }}>
       {/* 1. Fil d'Ariane tout en haut */}
       <div className="text-muted small fw-bold mb-3">
-        {isCours ? 'Cours et TP' : 'Exercices et Quiz'}
+        {currentSection.label}
       </div>
 
       {/* 2. Ligne de navigation : Retour (Gauche) et Bascule (Droite) */}
@@ -78,18 +80,50 @@ export default function StudentNotebook() {
           ← Retour
         </Link>
 
-        <button
-          onClick={toggleTab}
-          className="btn btn-sm rounded-pill px-3 fw-bold shadow-sm"
-          style={{
-            backgroundColor: 'white',
-            color: themeColor,
-            border: `2px solid ${themeColor}`
-          }}
-        >
-          {isCours ? '🎯 Exercices et Quiz' : '📖 Cours et TP'}
-        </button>
+        <div className="d-flex flex-wrap gap-2 justify-content-end">
+          {sections.map((section) => {
+            const isActive = section.key === currentSection.key;
+
+            return (
+              <Link
+                key={section.key}
+                to={`/classeur${section.tab}`}
+                className="btn btn-sm rounded-pill px-3 fw-bold shadow-sm"
+                style={{
+                  backgroundColor: isActive ? section.color : 'white',
+                  color: isActive ? 'white' : section.color,
+                  border: `2px solid ${section.color}`,
+                }}
+              >
+                {section.label}
+              </Link>
+            );
+          })}
+        </div>
       </div>
+
+      {currentSection.key === 'exercices' && (
+        <Link
+          to="/defis"
+          className="card border-0 shadow-sm rounded-3 text-decoration-none text-reset mb-3"
+          style={{ borderLeft: '4px solid #d32f2f' }}
+        >
+          <div className="card-body py-2 d-flex align-items-center gap-3">
+            <span className="fs-4 text-danger" aria-hidden="true">
+              <Icon name="target" />
+            </span>
+            <div className="flex-grow-1">
+              <div className="fw-semibold">Défis</div>
+              <div className="small text-muted">
+                Des exercices transversaux pour tester tes connaissances.
+              </div>
+            </div>
+            <span className="text-danger" aria-hidden="true">→</span>
+          </div>
+        </Link>
+      )}
+
+
 
       {error ? (
         <div role="alert" className="text-danger">{error}</div>
@@ -123,7 +157,7 @@ export default function StudentNotebook() {
             })}
           </ul>
 
-          {/* 4. Séquences du chapitre */}
+          {/* 4. Chapter sequences */}
           {visibleSequences.length === 0 ? (
             <div className="text-center text-muted mt-4">
               Aucune séquence dans ce chapitre.
@@ -133,13 +167,14 @@ export default function StudentNotebook() {
               {visibleSequences.map((sequence) => (
                 <li key={sequence.id}>
                   <Link
-                    to={`/classeur/sequence/${sequence.id}${
-                      isCours ? '' : '?tab=exercices'
-                    }`}
+                    to={`/classeur/sequence/${sequence.id}${currentSection.tab}`}
                     className="card border-0 shadow-sm rounded-3 text-decoration-none text-reset"
                   >
-                    <div className="card-body py-2 fw-semibold">
-                      {sequence.name}
+                    <div className="card-body py-2 fw-semibold d-flex justify-content-between align-items-center gap-2">
+                      <span>{sequence.name}</span>
+                      {sequence.is_test && (
+                        <span className="badge text-bg-warning text-dark">Version en test</span>
+                      )}
                     </div>
                   </Link>
                 </li>

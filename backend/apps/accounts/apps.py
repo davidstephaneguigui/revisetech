@@ -3,13 +3,9 @@ from django.db.models.signals import post_migrate
 
 
 def grant_administrator_permissions(sender, using="default", **kwargs):
-    """Le groupe Administrateur porte toutes les permissions de l'admin.
+    """Administrateur group carries every admin permission.
 
-    Branché sans `sender` : `post_migrate` est émis une fois par application,
-    et les permissions d'une application sont créées par son propre envoi. Se
-    brancher sur `apps.accounts` ne verrait que les permissions des
-    applications précédentes. Le gestionnaire est donc idempotent et rejoue
-    pour chacune ; le dernier envoi pose l'état complet.
+    Connected without `sender`: `post_migrate` fires once per application, and an application's permissions are created by its own emission. Connecting to `apps.accounts` would only see permissions from earlier applications. The handler is therefore idempotent and runs for each one; the last emission sets the complete state.
     """
     from django.contrib.auth.models import Group, Permission
 

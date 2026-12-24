@@ -1,14 +1,12 @@
 {% extends 'base_dashboard.html' %}
 
-{% block title %}Mes Suggestions - Revisetech{% endblock %}
+{% block title %}Notifications - Revisetech{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-12 col-lg-12">
-        
-        <header class="d-flex flex-wrap align-items-center gap-2 mb-4 mt-2">
-            <h2 class="mb-0">Mes Suggestions</h2>
 
+        <header class="d-flex flex-wrap align-items-center gap-2 mb-4 mt-2">
             <a
                 href="{% url 'dashboard_home' %}"
                 class="btn btn-outline-secondary rounded-pill px-3 ms-auto"
@@ -16,6 +14,33 @@
                 Retour à l’accueil
             </a>
         </header>
+
+        {% if notifications %}
+            <div class="d-grid gap-3 mb-4">
+                {% for notification in notifications %}
+                    <div class="card p-4 shadow-sm border-0" style="border-radius: 12px; background-color: white; border-left: 5px solid #1565c0 !important;">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <h5 class="fw-bold mb-0">{{ notification.title }}</h5>
+                            <span class="text-muted small text-nowrap">
+                                {{ notification.created_at|date:"d/m/Y H:i" }}
+                            </span>
+                        </div>
+                        {% if notification.message %}
+                            <p class="mb-2">{{ notification.message|linebreaksbr }}</p>
+                        {% endif %}
+                        {% if notification.link %}
+                            <div>
+                                <a href="{{ notification.link }}" class="btn btn-primary btn-sm rounded-pill px-4">
+                                    Ouvrir
+                                </a>
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <h3 class="h5 fw-bold text-muted mb-3">Suggestions</h3>
 
         <div class="d-grid gap-3">
             {% for suggestion in suggestions %}
@@ -26,9 +51,9 @@
                         </div>
                         <div class="text-muted small">{{ suggestion.created_at|date:"d/m/Y" }}</div>
                     </div>
-                    
+
                     <h5 class="fw-bold mb-2">{{ suggestion.target_title }}</h5>
-                    
+
                     {% if suggestion.message %}
                         <div class="p-3 bg-light rounded mb-3" style="font-style: italic;">
                             "{{ suggestion.message }}"

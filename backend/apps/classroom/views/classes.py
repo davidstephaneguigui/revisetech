@@ -1,4 +1,5 @@
 import csv
+from collections import defaultdict
 from itertools import count
 from unicodedata import normalize
 
@@ -11,68 +12,17 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from apps.accounts.decorators import can_enroll_as_student, is_teacher
+from apps.learning.models import Result
 from apps.pedagogy.models import Sequence
 
 from ..enrollment import enroll_student, is_enrolled_in_another_class
-from ..forms import AddStudentForm, ClassSuggestionForm, ImportStudentsCSVForm
-from ..models import Classe, SessionCompletion, Suggestion
+from ..forms import AddStudentForm, ClasseForm, ImportStudentsCSVForm
+from ..models import Classe, SessionCompletion
 from ..student_import import read_student_workbook
 from ..utils import (
-    get_class_sequence_scores,
-    get_class_suggestable_sessions,
-    get_student_global_score,
-    score_color,
-    suggest_session_to_students,
+    class_color,
+    class_tabs,
 )
-
-
-@login_required
-@is_teacher
-def teacher_results(request):
-    """Résultats de toutes les classes de l'enseignant."""
-    classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
-
-    class_data = []
-    total_students = 0
-    all_scores = []
-    for classe in classes:
-        scores = []
-        without_score = 0
-        for student in classe.students.all():
-            score, _ = get_student_global_score(student)
-            if score is None:
-                without_score += 1
-            else:
-                scores.append(score)
-                all_scores.append(score)
-        total_students += len(scores) + without_score
-        average = round(sum(scores) / len(scores), 1) if scores else None
-        class_data.append({
-            'classe': classe,
-            'students_count': len(scores) + without_score,
-            'average': average,
-            'color': score_color(average) if average is not None else None,
-            'without_score': without_score,
-        })
-
-    general_average = (
-        round(sum(all_scores) / len(all_scores), 1) if all_scores else None
-    )
-
-    breadcrumbs = [
-        {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Résultats', 'url': None},
-    ]
-
-    context = {
-        'class_data': class_data,
-        'classes_count': len(class_data),
-        'students_count': total_students,
-        'general_average': general_average,
-        'general_color': score_color(general_average) if general_average is not None else None,
-        'breadcrumbs': breadcrumbs,
-    }
-    return render(request, 'classroom/teacher_results.html', context)
 
 
 @login_required
@@ -80,30 +30,13 @@ def teacher_results(request):
 def class_detail(request, class_id, *, manage_sequences=False):
     """Show the class dashboard or its sequence management page."""
     classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
-    assigned_sequences = classe.sequences.select_related("chapter").order_by(
+    assigned_sequences = classe.sequences.select_related(
+        "chapter", "chapter__matiere"
+    ).order_by(
         "chapter__name", "chapter_id", "name", "id"
     )
 
-    form = ClassSuggestionForm(request.POST or None)
-    form.fields["session"].queryset = get_class_suggestable_sessions(
-        classe
-    ).order_by("sequence__name", "order")
-
-    if manage_sequences and request.method == "POST":
-        if form.is_valid():
-            Suggestion.objects.create(
-                teacher=request.user,
-                classe=classe,
-                session=form.cleaned_data["session"],
-                message=form.cleaned_data["message"] or "",
-            )
-            messages.success(
-                request,
-                f"La suggestion a bien été envoyée à {classe.name}.",
-            )
-            return redirect('class_sequences', class_id=classe.id)
-
-        messages.error(request, "Choisissez une séance avant d'envoyer.")
+    # Class suggestions are sent from a sequence page or the results page.
 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
@@ -112,18 +45,84 @@ def class_detail(request, class_id, *, manage_sequences=False):
     ]
 
     template_name = 'classroom/class_hub.html'
+    sequence_cards = []
+    tab_actions = []
     if manage_sequences:
         template_name = 'classroom/class_sequences.html'
         breadcrumbs[-1]['url'] = reverse('class_detail', args=[classe.id])
         breadcrumbs.append({'label': 'Séquences', 'url': None})
+        tab_actions = [
+            {
+                'label': 'Ajouter une séquence',
+                'url': (
+                    f"{reverse('teacher_catalogue_index')}?classe={classe.id}"
+                ),
+                'css': 'btn-primary',
+            },
+        ]
+        students = list(classe.students.order_by('username'))
+        worked = defaultdict(set)
+        results = (
+            Result.objects
+            .filter(
+                student__in=students,
+                activity__session_activities__session__sequence__in=(
+                    assigned_sequences
+                ),
+            )
+            .values_list(
+                'student_id',
+                'activity__session_activities__session__sequence_id',
+            )
+            .distinct()
+        )
+        for student_id, sequence_id in results:
+            worked[sequence_id].add(student_id)
+
+        sequence_cards = [
+            {
+                'has_tracking': False,
+                'sequence': sequence,
+                'chapter': sequence.chapter,
+                'session_count': sequence.sessions.count(),
+                'classes': [],
+                'work_lines': [
+                    {
+                        'classe': classe,
+                        'worked': len(worked[sequence.id]),
+                        'total': len(students),
+                        'color': class_color(classe),
+                        'students': [
+                            student.username
+                            for student in students
+                            if student.id in worked[sequence.id]
+                        ],
+                    }
+                ],
+                'url': reverse(
+                    'class_sequence_detail',
+                    args=[classe.id, sequence.id],
+                ),
+            }
+            for sequence in assigned_sequences
+        ]
 
     context = {
         'classe': classe,
         'assigned_sequences': assigned_sequences,
-        'form': form,
+        'sequence_cards': sequence_cards,
+        'class_tabs': class_tabs(
+            request.user,
+            classe,
+            'sequences' if manage_sequences else 'hub',
+        ),
+        'tab_actions': tab_actions,
+        'hide_class_form': manage_sequences,
+        'class_form': ClasseForm(),
         'breadcrumbs': breadcrumbs,
     }
     return render(request, template_name, context)
+
 
 
 @login_required
@@ -157,6 +156,7 @@ def student_enrollment(request, class_id=None):
     })
 
 
+
 @login_required
 @is_teacher
 def class_students(request, class_id):
@@ -174,7 +174,7 @@ def class_students(request, class_id):
             existing_user = User.objects.filter(username=username).first()
             
             if existing_user:
-                # Sécurité : On vérifie que ce n'est pas un membre du personnel
+                # Safety check: ensure this is not a staff member
                 if not can_enroll_as_student(existing_user):
                     messages.error(request, f"Erreur : '{username}' est un membre du personnel et ne peut pas être ajouté comme élève.")
                 elif classe.students.filter(id=existing_user.id).exists():
@@ -189,7 +189,7 @@ def class_students(request, class_id):
                     enroll_student(classe, existing_user)
                     messages.success(request, f"L'élève existant {username} a été ajouté à la classe.")
             else:
-                # L'utilisateur n'existe pas, on le crée
+                # The user does not exist, create them
                 new_student = User.objects.create_user(
                     username=username,
                     first_name=student_form.cleaned_data.get('first_name', ''),
@@ -211,11 +211,15 @@ def class_students(request, class_id):
     
     context = {
         'classe': classe,
-        'students': students, # <-- Ruff sera content, la variable est utilisée ici
+        'students': students, # <-- Keeps Ruff happy, the variable is used here
         'student_form': student_form,
+        'class_tabs': class_tabs(request.user, classe, 'students'),
+        'hide_class_form': True,
+        'class_form': ClasseForm(),
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/class_students.html', context)
+
 
 
 @login_required
@@ -227,11 +231,11 @@ def class_sequence_detail(request, class_id, sequence_id):
     if sequence not in classe.sequences.all():
         return redirect('class_detail', class_id=classe.id)
         
-    # On crée les suivis manquants sans casser l'ordre existant
+    # Create missing tracking rows without breaking the existing order
     for sess in sequence.sessions.all():
         SessionCompletion.objects.get_or_create(classe=classe, session=sess)
 
-    # On récupère les séances triées
+    # Fetch the sessions in order
     completions = (
         SessionCompletion.objects
         .filter(classe=classe, session__in=sequence.sessions.all())
@@ -256,106 +260,13 @@ def class_sequence_detail(request, class_id, sequence_id):
         'classe': classe,
         'sequence': sequence,
         'sessions': sessions,
+        'is_sequence_locked': classe.locked_sequences.filter(
+            pk=sequence.pk
+        ).exists(),
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/class_sequence_detail.html', context)
 
-
-@login_required
-@is_teacher
-def class_results(request, class_id):
-    # Sécurité : On vérifie que la classe appartient bien à l'enseignant connecté
-    classe = get_object_or_404(Classe, id=class_id, main_teacher=request.user)
-
-    # On récupère les élèves triés par ordre alphabétique
-    students = classe.students.all().order_by('username')
-
-    assigned_sequences = list(
-        classe.sequences.select_related("chapter").order_by(
-            "chapter__name", "chapter_id", "name", "id"
-        )
-    )
-    sequence_scores = get_class_sequence_scores(classe, assigned_sequences)
-
-    # On prépare les données pour le template
-    student_data = []
-    for student in students:
-        score, color = get_student_global_score(student)
-        per_sequence = sequence_scores.get(student.id, {})
-        student_data.append({
-            'student': student,
-            'score': score,
-            'color': color,
-            'sequence_scores': [
-                {
-                    'sequence': sequence,
-                    'score': per_sequence.get(sequence.id),
-                    'color': (
-                        score_color(per_sequence[sequence.id])
-                        if sequence.id in per_sequence else None
-                    ),
-                }
-                for sequence in assigned_sequences
-            ],
-        })
-
-    form = ClassSuggestionForm(request.POST or None)
-    form.fields["session"].queryset = get_class_suggestable_sessions(
-        classe
-    ).order_by("sequence__name", "order")
-
-    # Curation par défaut : les élèves sous la moyenne sont cochés.
-    selected_student_ids = {
-        data['student'].id
-        for data in student_data
-        if data['score'] is not None and data['score'] < 10
-    }
-
-    if request.method == "POST":
-        selected_student_ids = {
-            int(value)
-            for value in request.POST.getlist("students")
-            if value.isdigit()
-        }
-        selected_students = [
-            data['student'] for data in student_data
-            if data['student'].id in selected_student_ids
-        ]
-
-        if form.is_valid() and selected_students:
-            suggest_session_to_students(
-                classe,
-                request.user,
-                form.cleaned_data["session"],
-                selected_students,
-                form.cleaned_data["message"] or "",
-            )
-            messages.success(
-                request,
-                f"La suggestion a bien été envoyée à {classe.name}.",
-            )
-            return redirect('class_results', class_id=classe.id)
-
-        messages.error(request, "Choisissez une séance et au moins un élève.")
-
-    classes = Classe.objects.filter(main_teacher=request.user).order_by('name')
-
-    breadcrumbs = [
-        {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Classes', 'url': reverse('teacher_classes')},
-        {'label': classe.name, 'url': reverse('class_detail', args=[classe.id])}, # <-- ICI
-        {'label': 'Résultats', 'url': None}
-    ]
-
-    context = {
-        'classe': classe,
-        'classes': classes,
-        'student_data': student_data,
-        'form': form,
-        'selected_student_ids': selected_student_ids,
-        'breadcrumbs': breadcrumbs
-    }
-    return render(request, 'classroom/class_results.html', context)
 
 
 @login_required
@@ -391,7 +302,7 @@ def import_students_csv(request, class_id):
                 error_count = 0
                 errors = []
                 
-                for row_num, row in enumerate(reader, start=2): # Ligne 2 = première ligne de données
+                for row_num, row in enumerate(reader, start=2): # Line 2 = first data row
                     username = (row.get('username') or row.get('identifiant') or '').strip()
 
                     if not username and is_excel:
@@ -452,7 +363,7 @@ def import_students_csv(request, class_id):
                     existing_user = User.objects.filter(username=username).first()
                     
                     if existing_user:
-                        # Sécurité : On bloque si c'est un membre du staff
+                        # Safety check: block staff members
                         if not can_enroll_as_student(existing_user):
                             error_count += 1
                             errors.append(f"Ligne {row_num} : '{username}' est un membre du personnel.")
@@ -481,7 +392,7 @@ def import_students_csv(request, class_id):
                         enroll_student(classe, new_student)
                         added_count += 1
                 
-                # Message de succès global
+                # Global success message
                 messages.success(request, f"{added_count} élèves ont été ajoutés à la classe.")
                 
                 # Message d'alerte s'il y a eu des erreurs bloquantes
@@ -491,7 +402,7 @@ def import_students_csv(request, class_id):
                         f"{error_count} lignes ont été ignorées "
                         "(compte du personnel ou élève déjà inscrit dans une autre classe).",
                     )
-                    # Tu pourrais aussi afficher les détails dans une modale
+                    # You could also show details in a modal
                     
             except Exception as e:
                 messages.error(request, f"Erreur technique lors de l'import : {str(e)}")
@@ -499,3 +410,4 @@ def import_students_csv(request, class_id):
             return redirect('class_detail', class_id=classe.id)
     
     return redirect('class_detail', class_id=classe.id)
+

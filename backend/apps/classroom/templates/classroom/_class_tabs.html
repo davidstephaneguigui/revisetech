@@ -1,0 +1,62 @@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+    <ul class="nav nav-pills flex-wrap gap-2 mb-0" style="font-size: 0.8rem;">
+        {% for tab in class_tabs %}
+            <li class="nav-item">
+                <a class="nav-link {% if tab.active %}active{% endif %}" href="{{ tab.url }}">
+                    {{ tab.label }}
+                </a>
+            </li>
+        {% endfor %}
+    </ul>
+    <div class="d-flex flex-wrap gap-2 ms-auto">
+        {% for action in tab_actions %}
+            {% if action.modal %}
+                <button type="button" class="btn {{ action.css }} rounded-pill px-3"
+                        data-bs-toggle="modal" data-bs-target="#{{ action.modal }}">
+                    {{ action.label }}
+                </button>
+            {% else %}
+                <a href="{{ action.url }}" class="btn {{ action.css }} rounded-pill px-3">
+                    {{ action.label }}
+                </a>
+            {% endif %}
+        {% endfor %}
+        {% if not hide_class_form %}
+            <button type="button" class="btn btn-primary rounded-pill px-3"
+                    data-bs-toggle="modal" data-bs-target="#addClasseModal">
+                + Nouvelle classe
+            </button>
+        {% endif %}
+    </div>
+</div>
+
+<div class="modal fade" id="addClasseModal" tabindex="-1" aria-labelledby="addClasseModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: 16px;">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" id="addClasseModalLabel">Nouvelle classe</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <form method="post" action="{% url 'teacher:classes' %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    {% for field in class_form %}
+                        <div class="mb-3">
+                            <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.errors %}
+                                <div class="text-danger small">{{ field.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">
+                        Annuler
+                    </button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">Créer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

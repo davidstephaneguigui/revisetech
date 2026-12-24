@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import Icon from '../../shared/Icon';
 
 export default function StudentHub() {
   const [userData, setUserData] = useState({
@@ -15,38 +16,38 @@ export default function StudentHub() {
 
   const cards = [
     {
-      title: "Cours et TP",
-      icon: "📖",
+      title: "Apprendre",
+      icon: <Icon name="book-open" />,
       color: "linear-gradient(135deg, #7b1fa2, #4a148c)", // Violet
       url: "/classeur"
     },
     {
-      title: "Exercices et Quiz",
-      icon: "✏️",
+      title: "Pratiquer",
+      icon: <Icon name="pencil" />,
       color: "linear-gradient(135deg, #1976d2, #0d47a1)", // Bleu
       url: "/classeur?tab=exercices"
     },
     {
       title: "Défis",
-      icon: "🎯",
+      icon: <Icon name="target" />,
       color: "linear-gradient(135deg, #d32f2f, #b71c1c)", // Rouge
       url: "/defis"
     },
     {
       title: "Progression",
-      icon: "🗂️",
+      icon: <Icon name="folder" />,
       color: "linear-gradient(135deg, #00897b, #004d40)", // Sarcelle
       url: "/progression"
     },
     {
       title: "Outils",
-      icon: "🛠️",
+      icon: <Icon name="toolbox" />,
       color: "linear-gradient(135deg, #ef6c00, #e65100)", // Orange
       url: "/outils"
     },
     {
       title: "Score",
-      icon: "📊",
+      icon: <Icon name="chart" />,
       color: "linear-gradient(135deg, #388e3c, #1b5e20)", // Vert
       url: "/score"
     }
@@ -88,7 +89,7 @@ export default function StudentHub() {
                   aspectRatio: '4 / 3'
                 }}
               >
-                {/* Icône : Taille fluide */}
+                {/* Icon: fluid size */}
                 <div className="mb-2" style={{ fontSize: 'clamp(1.5rem, 4vw, 3rem)' }}>
                   {card.icon}
                 </div>

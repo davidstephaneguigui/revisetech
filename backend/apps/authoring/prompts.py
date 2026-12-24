@@ -36,22 +36,19 @@ PROMPTS = [
             "sans toucher au plan déjà écrit."
         ),
         "text": (
-            "Transforme le support pédagogique joint en un plan de séquence "
-            "Revisetech. Appuie-toi sur les notions, les exemples et les "
-            "objectifs du support.\n\n"
-            "Dans name, donne un titre précis. Dans objectives, indique "
-            "ce que les élèves sauront faire à la fin de la séquence. "
-            "Dans modalities, explique brièvement comment les séances "
-            "s’enchaînent et précise le niveau ou les prérequis s’ils sont "
-            "connus. Dans tags, propose des mots-clés séparés par des virgules.\n\n"
-            "Dans planned_sessions, liste les séances dans l’ordre prévu. "
-            "Respecte le découpage du support lorsqu’il existe. Pour chaque "
-            "séance, donne un titre, formule un objectif propre à cette séance "
-            "et choisis le type le plus pertinent parmi les valeurs du schéma. "
-            "Reste au niveau du plan général : le déroulé et les activités "
-            "seront détaillés dans un deuxième temps.\n\n"
+            "À partir du support pédagogique joint ou collé, propose les "
+            "séances à ajouter à la séquence Revisetech existante, "
+            "conformément au schéma JSON fourni.\n\n"
+            "Liste dans sessions les séances dans l’ordre prévu, sans répéter "
+            "celles déjà présentes dans la séquence. Respecte le découpage du "
+            "support lorsqu’il existe ; sinon, propose un découpage cohérent. "
+            "Pour chaque séance, donne un titre précis dans name, formule dans "
+            "objective ce que les élèves sauront faire à la fin de la séance, "
+            "et choisis le type le plus pertinent dans session_type parmi "
+            "COURSE, TD, TP et PROJECT. Reste au niveau du plan : le "
+            "déroulé et les activités seront détaillés dans un deuxième temps.\n\n"
             "Utilise schema_version avec la valeur 1. Renvoie uniquement "
-            "un objet JSON conforme au schéma joint, sans balises Markdown."
+            "l’objet JSON conforme au schéma joint, sans balises Markdown."
         ),
     },
     {
@@ -69,11 +66,42 @@ PROMPTS = [
             "Pour chacun, indique ce que font l’enseignant et les élèves. "
             "Ajoute une durée indicative si elle est raisonnablement estimable.\n"
             "Lorsqu’une activité est utile dans Revisetech, rédige son texte, "
-            "son énoncé, son protocole ou ses questions de quiz. "
-            "Pour une mise en commun orale, les consignes dans instructions "
-            "peuvent suffire.\n"
+            "son énoncé, son protocole ou ses questions de quiz (choix, mots "
+            "dans l’ordre ou texte à trous) ; pour un tableau blanc, décris la consigne dans "
+            "content. Pour une mise en commun orale, les consignes dans "
+            "instructions peuvent suffire.\n"
             "Renvoie uniquement un objet JSON conforme au schéma joint, "
             "avec schema_version égal à 1."
+        ),
+    },
+
+    {
+        "key": "activity",
+        "title": "Activité",
+        "target": "Une activité seule",
+        "objectives": (
+            "Rédiger une activité — cours, exercice, TP, quiz ou tableau blanc — "
+            "à partir d’un document modifiable."
+        ),
+        "text": (
+            "Rédige une activité Revisetech à partir du document pédagogique joint.\n\n"
+            "Respecte le type, le défi et la difficulté demandés lorsqu’ils sont "
+            "précisés dans la demande ; sinon, choisis le type et le titre les plus "
+            "adaptés au document. Rédige le contenu directement utilisable par les "
+            "élèves : leçon, énoncé, consignes ou protocole. Pour un quiz, "
+            "rédige les questions et leurs choix, avec une seule bonne "
+            "réponse par question ; tu peux aussi produire des questions « mots "
+            "dans l’ordre » avec question_type ORDER_WORDS et la liste words "
+            "dans le bon ordre, ou des questions « texte à trous » avec "
+            "question_type FILL_BLANK, des ___ dans text et la liste answers "
+            "dans l’ordre. Pour un tableau blanc (type WHITEBOARD), décris "
+            "dans content la consigne ou l’activité à réaliser, sans questions.\n\n"
+            "Si l’activité est un défi, attribue-lui une difficulté de 1 à 3 étoiles "
+            "(1 : découverte, 2 : dans le périmètre du cours, 3 : défi transversal de "
+            "clôture) et formule l’objectif du défi ; sinon, ne renseigne pas de "
+            "difficulté.\n\n"
+            "Utilise schema_version avec la valeur 1. Renvoie uniquement l’objet "
+            "JSON conforme au schéma joint, sans balises Markdown."
         ),
     },
 ]

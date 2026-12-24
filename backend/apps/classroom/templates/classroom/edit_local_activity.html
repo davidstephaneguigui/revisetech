@@ -1,0 +1,66 @@
+{% extends 'base_dashboard.html' %}
+{% load static %}
+
+{% block title %}Modifier une activité locale{% endblock %}
+
+{% block content %}
+                        <div class="mb-3">
+                            <label class="form-label fw-bold" for="{{ form.external_url.id_for_label }}">{{ form.external_url.label }}</label>
+                            {{ form.external_url }}
+                            {% if form.external_url.errors %}
+                                <div class="text-danger small">{{ form.external_url.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-bold" for="{{ form.file_upload.id_for_label }}">{{ form.file_upload.label }}</label>
+                            {{ form.file_upload }}
+                            {% if form.file_upload.errors %}
+                                <div class="text-danger small">{{ form.file_upload.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+
+    <div class="row justify-content-center mt-2">
+        <div class="col-12 col-lg-8">
+            <div class="card shadow-sm border-0" style="border-radius: 12px;">
+                <div class="card-header bg-white border-0 pt-4 pb-0">
+                    <h3 class="fw-bold text-dark">Modifier l’activité locale</h3>
+                    <p class="text-muted">
+                        Pour la classe : <strong>{{ classe.name }}</strong>
+                        (Séance : {{ session.name }})
+                    </p>
+                </div>
+                <div class="card-body">
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label fw-bold" for="{{ form.title.id_for_label }}">Titre</label>
+                            {{ form.title }}
+                            {% if form.title.errors %}
+                                <div class="text-danger small">{{ form.title.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold" for="{{ form.activity_type.id_for_label }}">Type d'activité</label>
+                            {{ form.activity_type }}
+                            {% if form.activity_type.errors %}
+                                <div class="text-danger small">{{ form.activity_type.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-bold" for="{{ form.content.id_for_label }}">Contenu</label>
+                            {{ form.content }}
+                            {% if form.content.errors %}
+                                <div class="text-danger small">{{ form.content.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 border-top pt-3">
+                            <a href="{% url 'prepare_session' classe.id session.id %}{{ origin_query }}" class="btn btn-outline-secondary rounded-pill px-4">Annuler</a>
+                            <button type="submit" class="btn btn-primary rounded-pill px-4">Enregistrer les modifications</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+

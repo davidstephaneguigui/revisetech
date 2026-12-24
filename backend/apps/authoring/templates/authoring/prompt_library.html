@@ -5,12 +5,23 @@
 {% block content %}
     <div class="py-2">
         <header class="mb-4">
-            <h1 class="h3 mb-1">Bibliothèque de prompts</h1>
             <p class="text-muted mb-0">
-                Chaque prompt se copie dans un assistant, avec le schéma de la
-                page « Schéma et prompt ».
+                Chaque prompt se copie dans un assistant, avec son schéma JSON
+                téléchargeable.
             </p>
         </header>
+
+        <div class="alert alert-secondary" role="note">
+            <strong>Méthode avancée.</strong> Copier un prompt, joindre un schéma
+            JSON et coller le texte produit demande d’être à l’aise avec les textes
+            structurés : le résultat est plus long à obtenir et à vérifier. Pour un
+            usage courant, préférez la génération directe depuis la page de la
+            séquence, de la séance ou de l’activité. Les pages « Schéma et prompt »
+            restent disponibles : le
+            <a href="{% url 'construction_guide' %}">plan de séquence</a>, les
+            séances depuis la page d’une séquence, le déroulé et l’activité depuis
+            la page d’une séance.
+        </div>
 
         <div class="row g-3">
             {% for prompt in prompts %}
@@ -44,6 +55,12 @@
                                 >
                                     Copier le prompt
                                 </button>
+                                <a
+                                    href="{% url 'prompt_schema' prompt.key %}"
+                                    class="btn btn-outline-primary"
+                                >
+                                    Télécharger le schéma
+                                </a>
                                 <span class="small" role="status"></span>
                             </div>
                         </div>

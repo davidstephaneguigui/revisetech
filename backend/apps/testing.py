@@ -48,7 +48,7 @@ class RevisetechTestCase(TestCase):
         if not hasattr(self, 'admin'): self.admin = make_user("admin", "Administrateur")
 
     def setUp(self):
-        # On crée les utilisateurs ET les objets de base (matière, chapitre, classe)
+        # Create the users AND the base objects (subject, chapter, class)
         self._ensure_base_objects()
 
     def _ensure_base_objects(self):
@@ -64,7 +64,7 @@ class RevisetechTestCase(TestCase):
     def login(self, user):
         self.client.force_login(user)
 
-    def make_sequence(self, status="EN_COURS", name="Séquence de test", **kwargs):
+    def make_sequence(self, status="DRAFT", name="Séquence de test", **kwargs):
         self._ensure_base_objects()
         kwargs.setdefault('chapter', self.chapter)
         kwargs.setdefault('creator', self.designer)
@@ -72,7 +72,7 @@ class RevisetechTestCase(TestCase):
 
     def make_session(self, sequence, order=1, name="Séance", **kwargs):
         self._ensure_users()
-        # Si le nom par défaut est utilisé, on ajoute l'ordre pour qu'ils soient uniques
+        # If the default name is used, append the order to keep them unique
         if name == "Séance":
             name = f"Séance {order}"
         return Session.objects.create(sequence=sequence, order=order, name=name, objective="Objectif", **kwargs)
@@ -88,7 +88,7 @@ class RevisetechTestCase(TestCase):
         return quiz
 
     def make_published_quiz(self, questions=1, assign=True, **kwargs):
-        seq = self.make_sequence(status="VALIDEE")
+        seq = self.make_sequence(status="VALIDATED")
         ses = self.make_session(seq, is_validated=True)
         quiz = self.make_quiz(ses, questions=questions, **kwargs)
         SessionActivity.objects.filter(session=ses, activity=quiz).update(is_validated=True)

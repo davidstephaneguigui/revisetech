@@ -29,6 +29,12 @@ class Classe(models.Model):
         blank=True, 
         verbose_name="Séquences au programme"
     )
+    locked_sequences = models.ManyToManyField(
+        'pedagogy.Sequence',
+        related_name="progression_locked_classes",
+        blank=True,
+        verbose_name="Séquences à progression verrouillée",
+    )
     
     def save(self, *args, **kwargs):
         if not self.code_invitation:
@@ -48,7 +54,16 @@ class SessionCompletion(models.Model):
     classe = models.ForeignKey('Classe', on_delete=models.CASCADE, related_name='completed_sessions')
     session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name='completions')
     is_included = models.BooleanField(default=True, verbose_name="Séance incluse")
+    is_locked = models.BooleanField(
+        default=False,
+        verbose_name="Progression verrouillée",
+    )
     is_completed = models.BooleanField(default=False, verbose_name="Séance réalisée")
+    prepared_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Préparée le",
+    )
     updated_at = models.DateTimeField(auto_now=True)
     order =  models.PositiveIntegerField(default=0, verbose_name="Ordre personnalisé")
 
@@ -113,7 +128,7 @@ class Suggestion(models.Model):
 
     @property
     def target_title(self):
-        """Titre de la cible : l'activité, ou la séance numérotée."""
+        """Target title: the activity, or the numbered session."""
         if self.activity_id:
             return self.activity.title
         return f"Séance {self.session.order} : {self.session.name}"

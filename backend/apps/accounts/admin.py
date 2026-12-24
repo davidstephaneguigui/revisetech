@@ -9,7 +9,7 @@ from .models import User
 
 
 class RoleUserCreationForm(AdminUserCreationForm):
-    """Création d'un compte : un rôle unique, déplié en groupes à l'enregistrement."""
+    """Account creation: one role, expanded into groups on save."""
 
     role = forms.ChoiceField(
         choices=[(name, name) for name in ROLE_DEFAULTS],

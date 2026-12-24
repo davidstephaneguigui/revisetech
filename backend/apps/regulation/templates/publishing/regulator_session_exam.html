@@ -1,0 +1,113 @@
+{% extends 'base_dashboard.html' %}
+{% load static %}
+
+{% block title %}Examen : {{ session.name }}{% endblock %}
+
+{% block content %}
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">
+                Séance {{ session.order }} : {{ session.name }}
+            </h1>
+            <p class="text-muted mb-0">{{ sequence.name }}</p>
+        </div>
+
+        <a href="{% url 'regulator_sequence_exam' sequence.id %}{% if exam_type %}?type={{ exam_type|urlencode }}{% endif %}" class="btn btn-outline-secondary rounded-pill">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Retour
+        </a>
+    </div>
+
+    {% if session.objective %}
+        <p class="text-muted mb-4">
+            <strong>Objectif :</strong> {{ session.objective|linebreaksbr }}
+        </p>
+    {% endif %}
+
+    {% if activities %}
+        <div class="accordion" id="sessionActivitiesAccordion">
+            {% for activity in activities %}
+                <div class="accordion-item border-0 shadow-sm rounded-4 mb-3 overflow-hidden">
+                    <h2 class="accordion-header">
+                        <button
+                            class="accordion-button collapsed fw-bold"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#activity-{{ activity.id }}"
+                            aria-expanded="false"
+                            aria-controls="activity-{{ activity.id }}"
+                        >
+                            {{ activity.title }}
+                            <span class="badge bg-info text-dark ms-2">
+                                {{ activity.get_activity_type_display }}
+                            </span>
+                            {% if activity.is_challenge %}
+                                <span class="badge rounded-pill ms-1" style="background-color: #6a1b9a;">Défi</span>
+                            {% endif %}
+                        </button>
+                    </h2>
+                    <div id="activity-{{ activity.id }}" class="accordion-collapse collapse" data-bs-parent="#sessionActivitiesAccordion">
+                        <div class="accordion-body">
+                            {% if activity.objective %}
+                                <div class="mb-3">
+                                    <h6 class="fw-bold text-muted mb-1">Objectif</h6>
+                                    <p class="mb-0">{{ activity.objective|linebreaksbr }}</p>
+                                </div>
+                            {% endif %}
+
+                            {% if activity.content %}
+                                <div class="mb-3">
+                                    <h6 class="fw-bold text-muted mb-1">Contenu</h6>
+                                    <div>{{ activity.content|linebreaksbr }}</div>
+                                </div>
+                            {% endif %}
+
+                            {% if activity.external_url or activity.file_upload %}
+                                <div class="d-flex flex-wrap gap-2 mb-3">
+                                    {% if activity.external_url %}
+                                        <a href="{{ activity.external_url }}" class="btn btn-sm btn-outline-primary rounded-pill" target="_blank" rel="noopener noreferrer">
+                                            Ouvrir le lien externe
+                                        </a>
+                                    {% endif %}
+                                    {% if activity.file_upload %}
+                                        <a href="{{ activity.file_upload.url }}" class="btn btn-sm btn-outline-secondary rounded-pill">
+                                            Télécharger le document joint
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+
+                            {% if activity.questions.exists %}
+                                <div class="bg-white p-3 rounded border mt-3">
+                                    <h6 class="fw-bold text-secondary mb-3">Questions :</h6>
+                                    {% for question in activity.questions.all %}
+                                        <div class="mb-3">
+                                            <div class="fw-bold">Q{{ forloop.counter }}. {{ question.text }}</div>
+                                            {% if question.question_type == 'CHOICE' %}
+                                                <ul class="list-unstyled ms-3 mb-0 mt-1">
+                                                    {% for choice in question.choices.all %}
+                                                        <li class="{% if choice.is_correct %}text-success fw-bold{% else %}text-muted{% endif %}">
+                                                            {% if choice.is_correct %}{% icon "check" %}{% else %}{% icon "square" %}{% endif %}
+                                                            {{ choice.text }}
+                                                        </li>
+                                                    {% endfor %}
+                                                </ul>
+                                            {% elif question.expected_answer %}
+                                                <p class="text-muted small ms-3 mb-0">
+                                                    <strong>Réponse attendue :</strong> {{ question.expected_answer }}
+                                                </p>
+                                            {% endif %}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="bg-white rounded-4 shadow-sm text-muted p-4 mb-0">
+            Aucune activité dans cette séance.
+        </p>
+    {% endif %}
+{% endblock %}

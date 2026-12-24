@@ -3,88 +3,19 @@
 {% block title %}Classe {{ classe.name }} - Revisetech{% endblock %}
 
 {% block content %}
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h3 class="mb-0 fw-bold text-muted">Résultats de la classe {{ classe.name }}</h3>
-        <div class="d-flex flex-wrap gap-2 justify-content-end">
-            <a href="{% url 'teacher_results' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Toutes les classes</a>
-            {% for item in classes %}
-                <a href="{% url 'class_results' item.id %}" class="btn btn-sm rounded-pill px-3 {% if item.id == classe.id %}btn-primary{% else %}btn-outline-primary{% endif %}"{% if item.id == classe.id %} aria-current="page"{% endif %}>{{ item.name }}</a>
-            {% endfor %}
+    {% include 'classroom/_class_tabs.html' %}
+
+{% include 'classroom/_result_stats.html' with stats=stats %}
+
+    <section class="card border-0 shadow-sm rounded-4 mt-4 mb-4" id="detail-charts" style="min-height: 320px;">
+        <div class="card-body d-flex align-items-center justify-content-center text-center">
+            <p class="text-muted mb-0">
+                Graphiques détaillés à venir : répartition par séquence,
+                évolution des résultats, comparaison entre élèves.
+            </p>
         </div>
-    </div>
+    </section>
 
-    <div class="d-flex justify-content-end mb-3">
-        <button type="button" class="btn btn-warning rounded-pill px-3"
-                data-bs-toggle="modal" data-bs-target="#classSuggestionModal">
-            Suggérer une séance
-        </button>
-    </div>
-
-    <div class="accordion" id="classResultsAccordion">
-        {% for data in student_data %}
-            <div class="accordion-item border-0 shadow-sm rounded-3 mb-2 overflow-hidden">
-                <h2 class="accordion-header" id="heading-{{ data.student.id }}">
-                    <button class="accordion-button collapsed" type="button"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#student-{{ data.student.id }}"
-                            aria-expanded="false"
-                            aria-controls="student-{{ data.student.id }}">
-                        <span class="bg-primary text-white rounded-circle d-flex justify-content-center align-items-center me-3"
-                              style="width: 40px; height: 40px; font-weight: bold;">
-                            {{ data.student.username|first|upper }}
-                        </span>
-                        <span class="fw-semibold">{{ data.student.username }}</span>
-                        {% if data.score is not None %}
-                            <span class="badge rounded-pill ms-3" style="background-color: {{ data.color }};">{{ data.score }}/20</span>
-                        {% else %}
-                            <span class="badge bg-secondary rounded-pill ms-3">Pas de note</span>
-                        {% endif %}
-                    </button>
-                </h2>
-                <div id="student-{{ data.student.id }}" class="accordion-collapse collapse"
-                     aria-labelledby="heading-{{ data.student.id }}"
-                     data-bs-parent="#classResultsAccordion">
-                    <div class="accordion-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-sm align-middle mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th class="ps-4">Séquence</th>
-                                        <th class="text-center">Chapitre</th>
-                                        <th class="text-end pe-4">Score</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for item in data.sequence_scores %}
-                                        <tr>
-                                            <td class="ps-4">{{ item.sequence.name }}</td>
-                                            <td class="text-center text-muted small">{{ item.sequence.chapter.name }}</td>
-                                            <td class="text-end pe-4">
-                                                {% if item.score is not None %}
-                                                    <span class="badge rounded-pill" style="background-color: {{ item.color }};">{{ item.score }}/20</span>
-                                                {% else %}
-                                                    <span class="text-muted">—</span>
-                                                {% endif %}
-                                            </td>
-                                        </tr>
-                                    {% empty %}
-                                        <tr>
-                                            <td colspan="3" class="text-center text-muted py-3">Aucune séquence affectée.</td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="d-flex justify-content-end px-4 py-2 border-top">
-                            <a href="{% url 'student_profile' data.student.id %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">Voir le profil</a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        {% empty %}
-            <p class="bg-white rounded-4 shadow-sm text-muted p-4 mb-0">Aucun élève dans cette classe.</p>
-        {% endfor %}
-    </div>
     <div class="modal fade" id="classSuggestionModal" tabindex="-1"
          aria-labelledby="classSuggestionModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -93,35 +24,71 @@
                     {% csrf_token %}
                     <div class="modal-header border-0">
                         <h5 class="modal-title fw-bold" id="classSuggestionModalLabel">
-                            Suggérer une séance à {{ classe.name }}
+                            Suggérer à {{ classe.name }}
                         </h5>
                         <button type="button" class="btn-close"
                                 data-bs-dismiss="modal" aria-label="Fermer"></button>
                     </div>
                     <div class="modal-body">
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger small">
+                                {{ form.non_field_errors }}
+                            </div>
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label for="{{ form.activity.id_for_label }}" class="form-label">{{ form.activity.label }}</label>
+                            {{ form.activity }}
+                            <div class="form-text">Choisissez une activité ou une séance, et une seule.</div>
+                        </div>
                         <div class="mb-3">
                             <label for="{{ form.session.id_for_label }}" class="form-label">{{ form.session.label }}</label>
                             {{ form.session }}
                         </div>
+
                         <div class="mb-3">
                             <div class="form-label fw-semibold">Élèves concernés</div>
-                            <p class="text-muted small mb-2">
-                                Les élèves sous 10/20 sont cochés par défaut.
-                            </p>
-                            {% for data in student_data %}
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox"
-                                           name="students" value="{{ data.student.id }}"
-                                           id="suggest-student-{{ data.student.id }}"
-                                           {% if data.student.id in selected_student_ids %}checked{% endif %}>
-                                    <label class="form-check-label" for="suggest-student-{{ data.student.id }}">
-                                        {{ data.student.username }}{% if data.score is not None %} — {{ data.score }}/20{% endif %}
-                                    </label>
-                                </div>
-                            {% empty %}
-                                <p class="text-muted small mb-0">Aucun élève dans cette classe.</p>
-                            {% endfor %}
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="radio" name="audience"
+                                       id="suggest-audience-all" value="all"
+                                       {% if audience == 'all' %}checked{% endif %}>
+                                <label class="form-check-label" for="suggest-audience-all">
+                                    Tous les élèves de la classe ({{ student_data|length }})
+                                </label>
+                            </div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="radio" name="audience"
+                                       id="suggest-audience-selected" value="selected"
+                                       {% if audience != 'all' %}checked{% endif %}>
+                                <label class="form-check-label" for="suggest-audience-selected">
+                                    Certains élèves seulement
+                                </label>
+                            </div>
+                            <button class="btn btn-sm btn-outline-secondary rounded-pill" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#suggestStudentList"
+                                    aria-expanded="false" aria-controls="suggestStudentList">
+                                Choisir les élèves
+                            </button>
+                            <div class="collapse mt-2" id="suggestStudentList">
+                                <p class="text-muted small mb-2">
+                                    Les élèves sous 50 % de progression sont cochés par défaut.
+                                </p>
+                                {% for data in student_data %}
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox"
+                                               name="students" value="{{ data.student.id }}"
+                                               id="suggest-student-{{ data.student.id }}"
+                                               {% if data.student.id in selected_student_ids %}checked{% endif %}>
+                                        <label class="form-check-label" for="suggest-student-{{ data.student.id }}">
+                                            {{ data.student.username }}{% if data.score is not None %} — {{ data.score }} %{% endif %}
+                                        </label>
+                                    </div>
+                                {% empty %}
+                                    <p class="text-muted small mb-0">Aucun élève dans cette classe.</p>
+                                {% endfor %}
+                            </div>
                         </div>
+
                         <div class="mb-3">
                             <label for="{{ form.message.id_for_label }}" class="form-label">{{ form.message.label }}</label>
                             {{ form.message }}

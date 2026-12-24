@@ -6,7 +6,6 @@
     <div class="py-2">
         {% url 'designer_dashboard' as dashboard_url %}
         <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
-            <h1 class="h3 mb-0">{{ page_title }}</h1>
             <a
                 href="{% url 'prompt_library' %}"
                 class="btn btn-outline-primary rounded-pill ms-auto"
@@ -20,6 +19,20 @@
                 {{ import_back_label|default:"Retour à l’atelier de conception" }}
             </a>
         </header>
+
+        <div class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" role="note">
+            <div class="flex-grow-1">
+                <strong>Méthode avancée.</strong> Copier le prompt, joindre le
+                schéma et coller le JSON produit s’adresse aux utilisateurs à l’aise
+                avec les textes structurés ; c’est plus long qu’une génération
+                directe.
+            </div>
+            {% if simple_url %}
+                <a href="{{ simple_url }}" class="btn btn-sm btn-primary rounded-pill">
+                    {{ simple_label }}
+                </a>
+            {% endif %}
+        </div>
 
         <div class="row g-3 mb-3">
             <div class="col-12 col-lg-8">

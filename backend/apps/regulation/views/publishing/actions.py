@@ -16,10 +16,9 @@ from apps.regulation import workflow
 @is_regulator
 @transaction.atomic
 def request_second_review(request, sequence_id):
-    """Demande l'avis d'un autre régulateur sur une séquence soumise.
+    """Request another regulator's opinion on a submitted sequence.
 
-    La séquence reste SOUMISE : la demande vaut demi-validation, et l'avis
-    favorable de l'autre régulateur vaut validation définitive.
+    The sequence remains SUBMITTED: the request counts as half-validation, and a favourable opinion from the other regulator counts as final validation.
     """
     sequence = get_object_or_404(
         Sequence.objects.select_for_update(),

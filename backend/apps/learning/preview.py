@@ -1,9 +1,6 @@
-"""Aperçu de l'espace élève par un compte privilégié.
+"""Preview of the student space by a privileged account.
 
-Deux modes, jamais simultanés : un élève réel d'une classe que le compte
-dirige, ou le catalogue validé pour un compte qui ne dirige aucune classe.
-L'autorisation est revérifiée à chaque requête : retirer l'élève de la classe,
-ou confier une classe au compte, referme l'aperçu sans nettoyage.
+Two modes, never simultaneous: a real student from a class the account leads, or the validated catalogue for an account that leads no class. Permission is checked again on every request: removing the student from the class, or giving a class to the account, closes the preview without cleanup.
 """
 
 from apps.accounts.decorators import get_user_roles
@@ -12,8 +9,8 @@ from apps.accounts.models import User
 PREVIEW_KEY = "preview_student"
 CATALOGUE_KEY = "preview_catalogue"
 
-# Un élève sans classe ne lit pas le catalogue : son espace vide est la vérité
-# de son compte.
+# A student without a class does not read the catalogue: their empty space is the truth
+# of their account.
 CATALOGUE_ROLES = {"Enseignant", "Concepteur", "Régulateur", "Administrateur"}
 
 
@@ -23,7 +20,7 @@ def set_preview(request, student):
 
 
 def set_catalogue(request):
-    """Active l'élève fictif : le référentiel validé, sans classe."""
+    """Activate the fictitious student: the validated catalogue, without a class."""
     request.session.pop(PREVIEW_KEY, None)
     request.session[CATALOGUE_KEY] = True
 
@@ -34,7 +31,7 @@ def clear_preview(request):
 
 
 def previewed_student(request):
-    """L'élève désigné en session, s'il est toujours dans une classe du compte."""
+    """The student designated in the session, if still in one of the account's classes."""
     if not request.user.is_authenticated:
         return None
     student_id = request.session.get(PREVIEW_KEY)
@@ -51,7 +48,7 @@ def previewed_student(request):
 
 
 def can_preview_catalogue(user):
-    """Un compte privilégié qui ne dirige aucune classe : inspecteur, conseiller."""
+    """A privileged account that leads no class: inspector, counsellor."""
     if not user.is_authenticated:
         return False
     if user.main_classes.exists():
@@ -60,7 +57,7 @@ def can_preview_catalogue(user):
 
 
 def is_catalogue(request):
-    """Le mode catalogue, revérifié à chaque requête."""
+    """Catalogue mode, checked again on every request."""
     return bool(
         request.user.is_authenticated
         and request.session.get(CATALOGUE_KEY)
@@ -69,15 +66,15 @@ def is_catalogue(request):
 
 
 def is_preview(request):
-    """Un compte consulte l'espace d'un élève sans être cet élève."""
+    """An account views a student's space without being that student."""
     return previewed_student(request) is not None
 
 
 def is_read_only(request):
-    """Un aperçu ne modifie rien : élève prévisualisé ou catalogue."""
+    """A preview changes nothing: previewed student or catalogue."""
     return is_preview(request) or is_catalogue(request)
 
 
 def resolve_subject(request):
-    """Le compte dont on lit les données : l'élève prévisualisé, ou soi-même."""
+    """The account whose data is read: the previewed student, or oneself."""
     return previewed_student(request) or request.user

@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.http import HttpResponseForbidden
+from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
@@ -10,8 +10,20 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.activation import issue_student_activation
 from apps.accounts.decorators import is_teacher
-from apps.classroom.utils import get_suggestable_activities, get_suggestable_sessions
-from apps.learning.models import Result, StudentSequencePlan, StudentSessionPlan
+from apps.classroom.utils import (
+    class_tabs,
+    get_student_progress,
+    get_suggestable_activities,
+    get_suggestable_sessions,
+)
+from apps.learning.models import (
+    Result,
+    StudentSequencePlan,
+    StudentSessionPlan,
+    WhiteboardSubmission,
+)
+from apps.learning.scoring import sequence_progress, summarize_sequences
+from apps.pedagogy.models import Activity, Sequence
 
 from ..forms import SuggestionForm
 from ..models import Classe, Suggestion
@@ -39,35 +51,49 @@ def student_profile(request, student_id):
     User = get_user_model()
     student = get_object_or_404(User, id=student_id)
     
-    # Sécurité : Vérifier que l'élève est bien dans une classe de l'enseignant
+    # Safety check: verify the student belongs to one of the teacher's classes
     teacher_classes = Classe.objects.filter(main_teacher=request.user, students=student)
     if not teacher_classes.exists():
         return HttpResponseForbidden("Vous n'avez pas accès à cet élève.")
     
-    classe = teacher_classes.first() # Pour le fil d'Ariane
+    classe = teacher_classes.first() # For the breadcrumbs
 
-    # 1. Historique complet des résultats
+    # 1. Full results history
     results = Result.objects.filter(student=student).order_by('-id')
 
-    # 2. Répartition par matière
-    subjects_stats = {}
+    # 2. Progress by subject
+    matieres = {}
     for res in results:
-        if not res.activity: continue
+        if not res.activity:
+            continue
         try:
-            # On remonte la chaîne pour trouver la matière
-            matiere_name = res.activity.sessions.first().sequence.chapter.matiere.name
-            if matiere_name not in subjects_stats:
-                subjects_stats[matiere_name] = {'obtained': 0, 'total': 0}
-            subjects_stats[matiere_name]['obtained'] += res.score
-            subjects_stats[matiere_name]['total'] += res.activity.questions.count()
+            matiere = (
+                res.activity.sessions.first().sequence.chapter.matiere
+            )
         except Exception:
-            pass # Ignore si la chaîne de relation est incomplète
-            
+            continue
+        matieres[matiere.pk] = matiere
+
     subjects_breakdown = []
-    for name, stats in subjects_stats.items():
-        if stats['total'] > 0:
-            avg = (stats['obtained'] / stats['total']) * 20
-            subjects_breakdown.append({'name': name, 'average': round(avg, 1)})
+    for matiere in sorted(matieres.values(), key=lambda item: item.name):
+        sequences = Sequence.objects.filter(
+            chapter__matiere=matiere,
+            classes__students=student,
+            status="VALIDATED",
+        ).distinct()
+        summary = summarize_sequences(student, sequences)
+        if not summary["has_results"]:
+            continue
+        subjects_breakdown.append({
+            'name': matiere.name,
+            'percent': summary['percent'],
+            'points_earned': summary['points_earned'],
+            'points_total': summary['points_total'],
+            'credits_earned': summary['credits_earned'],
+            'credits_total': matiere.credits_total,
+            'color': summary['color'],
+            'band': summary['band']['label'],
+        })
 
     # 3. Les suggestions
     suggestions = Suggestion.objects.filter(student=student).order_by('-id')
@@ -91,7 +117,7 @@ def student_profile(request, student_id):
         )
         return redirect('student_profile', student_id=student.id)
 
-    # 4. Ce que l'élève a mis en attente, limité aux classes de l'enseignant
+    # 4. What the student postponed, limited to the teacher's classes
     postponed_sequences = (
         StudentSequencePlan.objects.filter(
             student=student,
@@ -143,20 +169,35 @@ def student_results(request, student_id):
     User = get_user_model()
     student = get_object_or_404(User, id=student_id)
     
-    # On cherche la classe spécifique de cet élève gérée par le prof connecté
+    # Find this student's class managed by the logged-in teacher
     classe = Classe.objects.filter(main_teacher=request.user, students=student).first()
     
     if not classe:
         messages.error(request, "Vous n'avez pas accès aux résultats de cet élève.")
         return redirect('teacher_classes')
 
-    results = Result.objects.filter(student=student).order_by('-date_attempt')
+    results = list(
+        Result.objects
+        .filter(student=student)
+        .select_related('activity')
+        .prefetch_related('activity__sessions__sequence')
+        .order_by('-date_attempt')
+    )
     
     form = SuggestionForm(request.POST or None)
     form.fields["activity"].queryset = get_suggestable_activities(student).order_by("title")
     form.fields["session"].queryset = get_suggestable_sessions(student).order_by(
         "sequence__name", "order"
     )
+
+    session_form = SuggestionForm()
+    session_form.fields["session"].queryset = form.fields["session"].queryset
+    session_form.fields["message"].widget.attrs.update({
+        'id': 'id_message_seance',
+        'rows': 3,
+        'class': 'form-control',
+        'placeholder': 'Ex: Revois cette séance avant le contrôle.',
+    })
 
     if request.method == 'POST' and form.is_valid():
         suggestion = form.save(commit=False)
@@ -166,18 +207,48 @@ def student_results(request, student_id):
         messages.success(request, f"La suggestion a bien été envoyée à {student.username}.")
         return redirect('student_results', student_id=student.id)
 
+    stats = get_student_progress(student)
+
+    sequences = {}
+    for result in results:
+        sessions = list(result.activity.sessions.all())
+        if not sessions:
+            continue
+        sequence = sessions[0].sequence
+        sequences[sequence.id] = sequence
+
+    chart = []
+    for sequence in sorted(sequences.values(), key=lambda item: item.name):
+        progress = sequence_progress(student, sequence)
+        if not progress["has_results"]:
+            continue
+        chart.append({
+            'label': sequence.name,
+            'percent': progress['percent'],
+            'color': progress['band']['color'],
+        })
+
+    results_list_url = (
+        f"{reverse('teacher:student_results_index')}?classe={classe.id}"
+    )
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Mes Élèves', 'url': reverse('student_directory')},
-        {'label': classe.name, 'url': reverse('class_results', args=[classe.id])},
-        {'label': f'Résultats : {student.username}', 'url': None}
+        {'label': 'Résultats', 'url': reverse('teacher:results')},
+        {'label': 'Par élève', 'url': reverse('teacher:student_results_index')},
+        {'label': classe.name, 'url': results_list_url},
+        {'label': f'Résultats : {student.username}', 'url': None},
     ]
-    
+
     context = {
         'student': student,
+        'classe': classe,
         'results': results,
+        'stats': stats,
+        'chart': chart,
         'form': form,
-        'breadcrumbs': breadcrumbs
+        'session_form': session_form,
+        'results_list_url': results_list_url,
+        'breadcrumbs': breadcrumbs,
     }
     
     return render(request, 'classroom/student_results.html', context)
@@ -188,7 +259,7 @@ def student_results(request, student_id):
 def student_directory(request):
     query = request.GET.get('q', '')
     
-    # On récupère tous les élèves qui sont dans au moins une classe de cet enseignant
+    # Fetch every student in at least one of this teacher's classes
     User = get_user_model()
     students = User.objects.filter(
         student_classes__main_teacher=request.user
@@ -202,6 +273,16 @@ def student_directory(request):
             Q(last_name__icontains=query)
         )
 
+    default_class = (
+        Classe.objects
+        .filter(main_teacher=request.user)
+        .order_by('name', 'id')
+        .first()
+    )
+    enrollment_url = reverse('student_enrollment')
+    if default_class:
+        enrollment_url = f"{enrollment_url}?class_id={default_class.id}"
+
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Mes Élèves', 'url': None}
@@ -210,8 +291,62 @@ def student_directory(request):
     context = {
         'students': students,
         'query': query,
+        'enrollment_url': enrollment_url,
+        'class_tabs': class_tabs(request.user, section='students'),
+        'hide_class_form': True,
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/student_directory.html', context)
 
 
+@login_required
+@is_teacher
+def teacher_whiteboard(request, student_id, activity_id):
+    """Display one student's submitted whiteboard in read-only mode."""
+    student = get_object_or_404(get_user_model(), id=student_id)
+    classe = Classe.objects.filter(
+        main_teacher=request.user,
+        students=student,
+    ).first()
+    if classe is None:
+        raise Http404("Vous n'avez pas accès à cet élève.")
+
+    activity = get_object_or_404(
+        Activity,
+        pk=activity_id,
+        activity_type="WHITEBOARD",
+    )
+    submission = get_object_or_404(
+        WhiteboardSubmission,
+        student=student,
+        activity=activity,
+    )
+
+    breadcrumbs = [
+        {'label': 'Accueil', 'url': reverse('dashboard_home')},
+        {'label': 'Résultats', 'url': reverse('teacher:results')},
+        {'label': 'Par élève', 'url': reverse('teacher:student_results_index')},
+        {
+            'label': classe.name,
+            'url': (
+                f"{reverse('teacher:student_results_index')}"
+                f"?classe={classe.id}"
+            ),
+        },
+        {
+            'label': f'Résultats : {student.username}',
+            'url': reverse('student_results', args=[student.id]),
+        },
+        {'label': f'Tableau : {activity.title}', 'url': None},
+    ]
+
+    return render(
+        request,
+        "classroom/teacher_whiteboard.html",
+        {
+            "student": student,
+            "activity": activity,
+            "submission": submission,
+            "breadcrumbs": breadcrumbs,
+        },
+    )

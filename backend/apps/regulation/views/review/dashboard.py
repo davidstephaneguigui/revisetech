@@ -1,4 +1,5 @@
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
@@ -9,7 +10,7 @@ from apps.pedagogy.models import Chapter, Sequence
 @login_required
 @is_regulator
 def regulator_dashboard(request):
-    # 1. Par défaut, on met une chaîne vide pour avoir la vue globale
+    # 1. Default to an empty string for the global view
     open_section = request.GET.get('section', '')
     
     chapters = Chapter.objects.all().order_by('name')
@@ -18,33 +19,50 @@ def regulator_dashboard(request):
     for chapter in chapters:
         seqs = Sequence.objects.filter(chapter=chapter)
         
-        # On prépare les listes
-        pending_intentions = seqs.filter(status='EN_COURS').order_by('created_at') if open_section in ['', 'intentions'] else []
-        pending_contents = seqs.filter(status='SOUMISE').order_by('created_at') if open_section in ['', 'contents'] else []
-        second_reviews = seqs.filter(status='VALIDEE', needs_second_review=True).order_by('created_at') if open_section in ['', 'second_review'] else []
-        published = seqs.filter(status='VALIDEE').order_by('-id') if open_section in ['', 'published'] else []
+        # Prepare the lists
+        pending_contents = (
+            seqs.filter(status='SUBMITTED')
+            .annotate(
+                session_count=Count('sessions', distinct=True),
+                activity_count=Count('sessions__activities', distinct=True),
+            )
+            .order_by('created_at')
+            if open_section in ['', 'contents']
+            else []
+        )
+        second_reviews = (
+            seqs.filter(status='VALIDATED', needs_second_review=True)
+            .order_by('created_at')
+            if open_section in ['', 'second_review']
+            else []
+        )
+        published = (
+            seqs.filter(status='VALIDATED')
+            .annotate(prescription_count=Count('classes', distinct=True))
+            .order_by('-id')
+            if open_section in ['', 'published']
+            else []
+        )
         
-        total_actions = len(pending_intentions) + len(pending_contents) + len(second_reviews)
+        total_actions = len(pending_contents) + len(second_reviews)
         
-        # 2. On affiche le chapitre si on est sur la vue globale (et qu'il y a des séquences)
-        # OU si on est sur une section spécifique (et qu'il y a des actions)
+        # 2. Show the chapter in the global view (and when there are sequences)
+        # OR in a specific section (and when there are actions)
         if (not open_section and seqs.exists()) or (open_section and (total_actions > 0 or len(published) > 0)):
             chapter_tabs.append({
                 'chapter': chapter,
-                'pending_intentions': pending_intentions,
                 'pending_contents': pending_contents,
                 'second_reviews': second_reviews,
                 'published': published,
-                'all_sequences': seqs, # <-- Ajout de toutes les séquences pour la vue globale
+                'all_sequences': seqs, # <-- Add all sequences for the global view
                 'total_actions': total_actions
             })
 
-    # On trie pour que les chapitres avec le plus d'actions soient en premier
+    # Sort so chapters with the most actions come first
     chapter_tabs = sorted(chapter_tabs, key=lambda x: x['total_actions'], reverse=True)
 
-    # Construction du fil d'Ariane dynamique selon la section
+    # Build dynamic breadcrumbs according to the section
     section_labels = {
-        'intentions': 'Intentions',
         'contents': 'Contenus',
         'second_review': 'Second avis',
         'published': 'Publiées',
@@ -55,11 +73,10 @@ def regulator_dashboard(request):
     if current_section_label:
         breadcrumbs = [
             {'label': 'Accueil', 'url': reverse('dashboard_home')},
-            {'label': 'Espace Régulateur', 'url': reverse('regulator_dashboard')},
             {'label': current_section_label, 'url': None}
         ]
     else:
-        # Le clic sur "Espace Régulateur" affichera maintenant la vue globale (sans url None sur Régulateur)
+        # Clicking "Espace Régulateur" will now show the global view (no None url on Régulateur)
         breadcrumbs = [
             {'label': 'Accueil', 'url': reverse('dashboard_home')},
             {'label': 'Espace Régulateur', 'url': None}
@@ -79,13 +96,12 @@ def regulator_dashboard(request):
 def regulator_chapter_detail(request, chapter_id):
     chapter = get_object_or_404(Chapter, id=chapter_id)
     
-    # Tri strict : Intentions (date), puis Contenus (date), puis 2ème avis
-    pending_intentions = Sequence.objects.filter(chapter=chapter, status='EN_COURS').order_by('created_at')
-    pending_contents = Sequence.objects.filter(chapter=chapter, status='SOUMISE').order_by('created_at')
-    second_reviews = Sequence.objects.filter(chapter=chapter, status='VALIDEE', needs_second_review=True).order_by('created_at')
-    published = Sequence.objects.filter(chapter=chapter, status='VALIDEE').order_by('-id')
+    # Strict sort: Intentions (date), then Contenus (date), then second review
+    pending_contents = Sequence.objects.filter(chapter=chapter, status='SUBMITTED').order_by('created_at')
+    second_reviews = Sequence.objects.filter(chapter=chapter, status='VALIDATED', needs_second_review=True).order_by('created_at')
+    published = Sequence.objects.filter(chapter=chapter, status='VALIDATED').order_by('-id')
 
-    # Fil d'Ariane simple pour un chapitre spécifique
+    # Simple breadcrumbs for a specific chapter
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Espace Régulateur', 'url': reverse('regulator_dashboard')},
@@ -94,7 +110,6 @@ def regulator_chapter_detail(request, chapter_id):
 
     context = {
         'chapter': chapter,
-        'pending_intentions': pending_intentions,
         'pending_contents': pending_contents,
         'second_reviews': second_reviews,
         'published': published,

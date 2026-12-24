@@ -1,7 +1,8 @@
-"""Validation par le régulateur : contenu, rejet, second avis."""
+"""Regulator validation: content, rejection, second review."""
 
 from django.urls import reverse
 
+from apps.classroom.models import Classe
 from apps.regulation.models import ReviewAction
 from apps.testing import RevisetechTestCase
 
@@ -9,20 +10,20 @@ JUSTIFICATION = {"reason": "ERROR", "comment": "Objectifs à préciser."}
 
 class RejectionTests(RevisetechTestCase):
     def setUp(self):
-        self.sequence = self.make_sequence(status="SOUMISE")
+        self.sequence = self.make_sequence(status="SUBMITTED")
         self.url = reverse("reject_sequence", args=[self.sequence.id])
         self.login(self.regulator2)
 
     def test_rejection_without_comment_is_refused(self):
         self.client.post(self.url, {"reason": "ERROR", "comment": ""})
         self.sequence.refresh_from_db()
-        self.assertEqual(self.sequence.status, "SOUMISE")
+        self.assertEqual(self.sequence.status, "SUBMITTED")
         self.assertEqual(ReviewAction.objects.count(), 0)
 
     def test_rejection_archives_the_sequence_and_is_logged(self):
         self.client.post(self.url, JUSTIFICATION)
         self.sequence.refresh_from_db()
-        self.assertEqual(self.sequence.status, "ARCHIVEE")
+        self.assertEqual(self.sequence.status, "ARCHIVED")
         action = ReviewAction.objects.get()
         self.assertEqual(action.action_type, "REJECT_CONTENT")
         self.assertEqual(action.user, self.regulator2)
@@ -35,10 +36,10 @@ class RejectionTests(RevisetechTestCase):
         self.assertEqual(self.sequence.archive_reason, "REJETEE")
 
     def test_only_submitted_sequences_can_be_rejected(self):
-        validated = self.make_sequence(status="VALIDEE")
+        validated = self.make_sequence(status="VALIDATED")
         self.client.post(reverse("reject_sequence", args=[validated.id]), JUSTIFICATION)
         validated.refresh_from_db()
-        self.assertEqual(validated.status, "VALIDEE")
+        self.assertEqual(validated.status, "VALIDATED")
 
 
 class InvalidationTests(RevisetechTestCase):
@@ -49,96 +50,143 @@ class InvalidationTests(RevisetechTestCase):
         return sequence
 
     def test_validated_content_goes_back_to_work(self):
-        sequence = self.invalidate(self.make_sequence(status="VALIDEE"))
-        self.assertEqual(sequence.status, "EN_COURS")
+        sequence = self.invalidate(self.make_sequence(status="VALIDATED"))
+        self.assertEqual(sequence.status, "DRAFT")
         self.assertEqual(ReviewAction.objects.get().action_type, "INVALIDATE_CONTENT")
 
     def test_invalidation_needs_a_comment(self):
         sequence = self.invalidate(
-            self.make_sequence(status="VALIDEE"), {"reason": "OTHER", "comment": ""}
+            self.make_sequence(status="VALIDATED"), {"reason": "OTHER", "comment": ""}
         )
-        self.assertEqual(sequence.status, "VALIDEE")
+        self.assertEqual(sequence.status, "VALIDATED")
         self.assertFalse(ReviewAction.objects.exists())
 
     def test_sequence_in_progress_is_not_touched(self):
-        sequence = self.invalidate(self.make_sequence(status="EN_COURS"))
-        self.assertEqual(sequence.status, "EN_COURS")
+        sequence = self.invalidate(self.make_sequence(status="DRAFT"))
+        self.assertEqual(sequence.status, "DRAFT")
         self.assertFalse(ReviewAction.objects.exists())
 
     def test_archived_sequence_cannot_be_invalidated(self):
-        sequence = self.invalidate(self.make_sequence(status="ARCHIVEE"))
-        self.assertEqual(sequence.status, "ARCHIVEE")
+        sequence = self.invalidate(self.make_sequence(status="ARCHIVED"))
+        self.assertEqual(sequence.status, "ARCHIVED")
 
 
 class ContentValidationTests(RevisetechTestCase):
     def test_designer_submits_own_content(self):
-        sequence = self.make_sequence(status="EN_COURS")
+        sequence = self.make_sequence(status="DRAFT")
         session = self.make_session(sequence)
         self.make_quiz(session)
         self.login(self.designer)
         self.client.post(reverse("submit_content", args=[sequence.id]))
         sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "SOUMISE")
+        self.assertEqual(sequence.status, "SUBMITTED")
 
     def test_designer_cannot_submit_someone_elses_content(self):
-        sequence = self.make_sequence(status="EN_COURS")
+        sequence = self.make_sequence(status="DRAFT")
         self.login(self.other_designer)
         response = self.client.post(reverse("submit_content", args=[sequence.id]))
         self.assertEqual(response.status_code, 404)
 
     def test_regulator_validates_content_and_is_recorded(self):
-        sequence = self.make_sequence(status="SOUMISE")
+        sequence = self.make_sequence(status="SUBMITTED")
         self.login(self.regulator2)
         self.client.post(
             reverse("validate_content", args=[sequence.id]), {"regulator_comment": "Très bien."}
         )
         sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "VALIDEE")
+        self.assertEqual(sequence.status, "VALIDATED")
         self.assertEqual(sequence.first_regulator, self.regulator2)
         self.assertEqual(sequence.regulator_comment, "Très bien.")
 
     def test_draft_content_cannot_be_validated(self):
-        sequence = self.make_sequence(status="EN_COURS")
+        sequence = self.make_sequence(status="DRAFT")
         self.login(self.regulator2)
         self.client.post(reverse("validate_content", args=[sequence.id]))
         sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "EN_COURS")
+        self.assertEqual(sequence.status, "DRAFT")
 
 
 class SecondReviewTests(RevisetechTestCase):
     def setUp(self):
-        self.sequence = self.make_sequence(status="VALIDEE")
-        self.sequence.first_regulator = self.regulator2
+        self.sequence = self.make_sequence(status="SUBMITTED")
         self.sequence.regulator_comment = "Premier avis."
-        self.sequence.needs_second_review = True
         self.sequence.save()
         self.url = reverse("validate_content", args=[self.sequence.id])
 
-    def test_first_regulator_cannot_give_the_second_opinion(self):
+    def ask_for_second_review(self):
         self.login(self.regulator2)
+        self.client.post(reverse("request_second_review", args=[self.sequence.id]))
+        self.sequence.refresh_from_db()
+
+    def test_first_regulator_cannot_give_the_second_opinion(self):
+        self.ask_for_second_review()
+
         self.client.post(self.url, {"regulator_comment": "Je confirme."})
         self.sequence.refresh_from_db()
+        self.assertEqual(self.sequence.status, "SUBMITTED")
         self.assertTrue(self.sequence.needs_second_review)
         self.assertEqual(self.sequence.regulator_comment, "Premier avis.")
 
     def test_another_regulator_gives_the_second_opinion(self):
+        self.ask_for_second_review()
+
         self.login(self.regulator3)
         self.client.post(self.url, {"regulator_comment": "D'accord."})
         self.sequence.refresh_from_db()
+        self.assertEqual(self.sequence.status, "VALIDATED")
         self.assertFalse(self.sequence.needs_second_review)
         self.assertIn("Premier avis.", self.sequence.regulator_comment)
         self.assertIn("D'accord.", self.sequence.regulator_comment)
 
+    def test_author_regulator_cannot_ask_for_a_second_review(self):
+        sequence = self.make_sequence(status="SUBMITTED", creator=self.regulator)
+
+        self.login(self.regulator)
+        self.client.post(reverse("request_second_review", args=[sequence.id]))
+
+        sequence.refresh_from_db()
+        self.assertFalse(sequence.needs_second_review)
+        self.assertIsNone(sequence.first_regulator)
+        self.assertFalse(
+            ReviewAction.objects.filter(action_type="REQUEST_SECOND_REVIEW").exists()
+        )
+
+    def test_regulator_cannot_validate_own_sequence(self):
+        sequence = self.make_sequence(status="SUBMITTED", creator=self.regulator)
+
+        self.login(self.regulator)
+        self.client.post(
+            reverse("validate_content", args=[sequence.id]),
+            {"regulator_comment": "Je valide."},
+        )
+
+        sequence.refresh_from_db()
+        self.assertEqual(sequence.status, "SUBMITTED")
+        self.assertFalse(
+            ReviewAction.objects.filter(action_type="VALIDATE_CONTENT").exists()
+        )
+
 
 class RegulatorPagesTests(RevisetechTestCase):
+    def test_the_section_breadcrumb_skips_the_regulator_space(self):
+        self.login(self.regulator2)
+
+        for section, label in (("contents", "Contenus"), ("published", "Publiées")):
+            with self.subTest(section=section):
+                response = self.client.get(
+                    reverse("regulator_dashboard"), {"section": section}
+                )
+                labels = [crumb["label"] for crumb in response.context["breadcrumbs"]]
+                self.assertEqual(labels, ["Accueil", label])  
+     
     def test_exam_page_opens_for_regulator(self):
-        sequence = self.make_sequence(status="SOUMISE")
+        sequence = self.make_sequence(status="SUBMITTED")
         self.login(self.regulator2)
         response = self.client.get(reverse("regulator_sequence_exam", args=[sequence.id]))
         self.assertEqual(response.status_code, 200)
 
     def test_exam_and_compare_pages_are_closed_to_students(self):
-        sequence = self.make_sequence(status="SOUMISE")
+        sequence = self.make_sequence(status="SUBMITTED")
         self.login(self.student)
         for url_name in ("regulator_sequence_exam", "compare_sequences"):
             with self.subTest(page=url_name):
@@ -157,19 +205,51 @@ class RegulatorPagesTests(RevisetechTestCase):
         self.assertEqual(list(response.context["other_sequences"]), [other])
 
     def test_chapter_detail_page_opens(self):
-        """Rapport 3.10 : le template regulator_chapter_detail.html n'existe pas."""
+        """Report 3.10: the regulator_chapter_detail.html template does not exist."""
         self.login(self.regulator2)
         response = self.client.get(reverse("regulator_chapter_detail", args=[self.chapter.id]))
         self.assertEqual(response.status_code, 200)
 
-    def test_regulator_dashboard_shows_unreviewed_changes(self):
-        self.make_sequence(
-            status="VALIDEE",
-            name="Séquence à vérifier",
-            has_unreviewed_changes=True,
+    def test_the_pending_sequences_are_shown_in_a_grid_with_counts(self):
+        sequence = self.make_sequence(
+            status="SUBMITTED",
+            name="Séquence à valider",
         )
-        self.login(self.regulator)
+        first = self.make_session(sequence, order=1, name="Séance 1")
+        second = self.make_session(sequence, order=2, name="Séance 2")
+        self.make_quiz(first, title="Quiz 1")
+        self.make_quiz(first, title="Quiz 2")
+        self.make_quiz(second, title="Quiz 3")
+        self.login(self.regulator2)
+
         response = self.client.get(
-            reverse("regulator_dashboard") + "?section=published"
+            reverse("regulator_dashboard"),
+            {"section": "contents"},
         )
-        self.assertContains(response, "Modifications à vérifier")
+
+        self.assertContains(response, "row-cols-lg-4")
+        self.assertContains(response, "2 séances")
+        self.assertContains(response, "3 activités")
+
+    def test_the_published_sequences_show_the_number_of_prescribed_classes(self):
+        sequence = self.make_sequence(
+            status="VALIDATED",
+            name="Séquence publiée",
+        )
+        second = Classe.objects.create(
+            name="Terminale Z",
+            level="Terminale",
+            specialty="STI2D",
+            main_teacher=self.teacher,
+        )
+        self.classe.sequences.add(sequence)
+        second.sequences.add(sequence)
+        self.login(self.regulator2)
+
+        response = self.client.get(
+            reverse("regulator_dashboard"),
+            {"section": "published"},
+        )
+
+        self.assertContains(response, "row-cols-lg-4")
+        self.assertContains(response, "Prescrit à 2 classes")

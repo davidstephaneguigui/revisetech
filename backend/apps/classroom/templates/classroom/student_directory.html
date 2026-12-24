@@ -1,32 +1,69 @@
 {% extends 'base_dashboard.html' %}
-{% block content %}
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <h2 class="mb-0">Mes élèves</h2>
-        <a href="{% url 'student_enrollment' %}" class="btn btn-primary ms-auto">
-            Ajouter des élèves
-        </a>
-    </div>
 
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <form method="get" class="d-flex">
-                <input type="text" name="q" value="{{ query }}" class="form-control me-2" placeholder="Rechercher un élève (nom, prénom, identifiant)...">
-                <button type="submit" class="btn btn-primary">Rechercher</button>
-            </form>
+{% block title %}Mes élèves - Revisetech{% endblock %}
+
+{% block content %}
+    {% include 'classroom/_class_tabs.html' %}
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <p class="text-muted small mb-0">
+                {{ students|length }} élève{{ students|length|pluralize }} dans vos classes
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 ms-auto">
+            <button type="button" class="btn btn-outline-primary rounded-pill px-3"
+                    data-bs-toggle="modal" data-bs-target="#studentSearchModal">
+                Rechercher
+            </button>
+            <a href="{{ enrollment_url }}" class="btn btn-primary rounded-pill px-3">
+                Ajouter des élèves
+            </a>
         </div>
     </div>
 
-    <div class="list-group shadow-sm">
+    {% if query %}
+        <p class="text-muted small mb-3">
+            Résultats pour « {{ query }} » ·
+            <a href="{% url 'student_directory' %}" class="text-decoration-none">Tout afficher</a>
+        </p>
+    {% endif %}
+
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
         {% for student in students %}
-            <a href="{% url 'student_profile' student.id %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center p-3">
-                <div>
-                    <strong>{{ student.username }}</strong>
-                    {% if student.first_name %}({{ student.first_name }} {{ student.last_name }}){% endif %}
-                </div>
-                <span class="badge bg-secondary rounded-pill">Profil</span>
-            </a>
+            <div class="col">
+                {% include 'classroom/_student_card.html' with student=student %}
+            </div>
         {% empty %}
-            <div class="list-group-item text-muted">Aucun élève trouvé.</div>
+            <div class="col-12">
+                <p class="bg-white rounded-4 shadow-sm text-muted p-4 mb-0">
+                    Aucun élève trouvé.
+                </p>
+            </div>
         {% endfor %}
+    </div>
+
+    <div class="modal fade" id="studentSearchModal" tabindex="-1"
+         aria-labelledby="studentSearchModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: 16px;">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold" id="studentSearchModalLabel">Rechercher un élève</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <form method="get" action="{% url 'student_directory' %}">
+                    <div class="modal-body">
+                        <label for="student-search" class="form-label">Nom, prénom ou identifiant</label>
+                        <input type="text" id="student-search" name="q" value="{{ query }}"
+                               class="form-control" placeholder="Ex : elodienoel">
+                    </div>
+                    <div class="modal-footer border-0">
+                        <a href="{% url 'student_directory' %}"
+                           class="btn btn-outline-secondary rounded-pill">Effacer</a>
+                        <button type="submit" class="btn btn-primary rounded-pill px-4">Rechercher</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 {% endblock %}

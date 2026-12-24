@@ -1,4 +1,4 @@
-"""Rôles : hiérarchie et contrôle d'accès aux espaces réservés."""
+"""Roles: hierarchy and access control for reserved spaces."""
 
 from django.contrib.auth.models import AnonymousUser, Group, Permission
 from django.urls import reverse
@@ -7,7 +7,7 @@ from apps.accounts.decorators import get_user_roles
 from apps.accounts.models import User
 from apps.testing import RevisetechTestCase, make_user
 
-# Tableau de bord de chaque espace, et rôle minimum pour y entrer
+# Dashboard of each space, and minimum role required to enter
 SPACES = {
         "teacher_classes": "teacher",
         "designer_dashboard": "designer",

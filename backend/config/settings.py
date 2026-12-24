@@ -59,6 +59,19 @@ CSRF_TRUSTED_ORIGINS = [
 
 # La clé du fournisseur d'IA ; vide, la correction écrite est indisponible.
 DEEPSEEK_API_KEY = os.getenv('DEEPSEEK_API_KEY', '')
+DEEPSEEK_BASE_URL = os.getenv(
+    'DEEPSEEK_BASE_URL', 'https://api.deepseek.com'
+)
+DEEPSEEK_MODEL = os.getenv('DEEPSEEK_MODEL', 'deepseek-chat')
+
+# La correction écrite envoie des réponses d'élèves à un fournisseur hors de
+# l'Union européenne : elle reste fermée tant que le traitement n'est pas
+# autorisé (délégué à la protection des données, information des familles).
+AI_WRITTEN_GRADING_ENABLED = env_flag('AI_WRITTEN_GRADING_ENABLED')
+
+# Content generation sends the uploaded document to a provider outside the
+# European Union: it stays closed until that processing is allowed.
+AI_GENERATION_ENABLED = env_flag('AI_GENERATION_ENABLED')
 
 
 if env_flag('DJANGO_BEHIND_PROXY'):
@@ -127,6 +140,8 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
             ],
+            # The icon tag is available in every template without a load line.
+            'builtins': ['apps.core.templatetags.icons'],
         },
     },
 ]

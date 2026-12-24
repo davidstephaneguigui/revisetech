@@ -3,91 +3,58 @@
 {% block title %}Préparation - Revisetech{% endblock %}
 
 {% block content %}
-    <header class="d-flex flex-wrap align-items-center gap-2 mb-4">
-        <h3 class="mb-0 fw-bold text-muted">Préparation</h3>
-        <div class="d-flex flex-wrap gap-2 ms-auto">
-            <a href="{% url 'teacher_sessions' %}" class="btn btn-outline-secondary rounded-pill px-3">
-                Séances préparées
-                {% if prepared_sessions_count %}
-                    <span class="badge bg-primary rounded-pill ms-1">{{ prepared_sessions_count }}</span>
-                {% endif %}
-            </a>
-            <a href="{% url 'activity_bank' %}" class="btn btn-outline-secondary rounded-pill px-3">
-                Banque des activités
-            </a>
-            <a href="{% url 'teacher_catalogue_index' %}" class="btn btn-outline-secondary rounded-pill px-3">
-                Tout le catalogue
-            </a>
-            <a href="{% url 'teacher_preparation_new' %}" class="btn btn-primary rounded-pill px-3">
-                + Nouvelle préparation
-            </a>
-        </div>
-    </header>
+    {% if sequence_tabs %}
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+            {% for tab in sequence_tabs %}
+                <div class="col">
+                    <a href="{% url 'teacher:preparation_sessions' %}?onglet={{ tab.key }}"
+                       class="text-decoration-none d-block h-100">
+                        <article class="card h-100 border-0 shadow-sm rounded-4">
+                            <div class="card-body d-flex flex-column">
+                                <h4 class="h6 fw-bold text-dark mb-1">{{ tab.sequence.name }}</h4>
+                                <p class="small text-muted mb-2">
+                                    {{ tab.sequence.chapter.matiere.name }} —
+                                    {{ tab.sequence.chapter.name }}
+                                </p>
 
-    {% if groups %}
-        <ul class="nav nav-pills flex-wrap gap-2 mb-3" role="tablist">
-            {% for group in groups %}
-                <li class="nav-item" role="presentation">
-                    <button
-                        class="nav-link {% if forloop.first %}active{% endif %}"
-                        type="button"
-                        role="tab"
-                        data-bs-toggle="pill"
-                        data-bs-target="#prepa-{{ group.chapter.pk }}"
-                        aria-controls="prepa-{{ group.chapter.pk }}"
-                        aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"
-                    >
-                        {{ group.chapter.name }}
-                    </button>
-                </li>
-            {% endfor %}
-        </ul>
-
-        <div class="tab-content">
-            {% for group in groups %}
-                <div
-                    class="tab-pane fade {% if forloop.first %}show active{% endif %}"
-                    id="prepa-{{ group.chapter.pk }}"
-                    role="tabpanel"
-                >
-                    <p class="small text-muted mb-3">
-                        {{ group.chapter.matiere.name }} —
-                        {{ group.sequences|length }} séquence{{ group.sequences|length|pluralize }}
-                    </p>
-                    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
-                        {% for sequence in group.sequences %}
-                            <div class="col">
-                                <article class="card h-100 border-0 shadow-sm rounded-4">
-                                    <div class="card-body">
-                                        <h3 class="h6 mb-1">
-                                            <a
-                                                class="text-body text-decoration-none"
-                                                href="{% url 'teacher_catalogue_sequence' sequence.chapter.matiere_id sequence.chapter_id sequence.pk %}"
-                                            >{{ sequence.name }}</a>
-                                        </h3>
-                                        <p class="small text-muted mb-2">
-                                            {{ sequence.sessions.all|length }}
-                                            séance{{ sequence.sessions.all|length|pluralize }}
-                                        </p>
-                                        <div class="d-flex flex-wrap gap-1">
-                                            {% for classe in sequence.my_classes %}
-                                                <span class="badge rounded-pill bg-light text-body border">
-                                                    {{ classe.name }}
-                                                </span>
-                                            {% endfor %}
-                                        </div>
+                                {% if tab.session_count %}
+                                    <p class="small mb-2">
+                                        <span class="fw-semibold" style="color: {{ tab.readiness_color }};">
+                                            {{ tab.prepared_count }}/{{ tab.session_count }}
+                                        </span>
+                                        séance{{ tab.prepared_count|pluralize }} prête{{ tab.prepared_count|pluralize }}
+                                        <span class="text-muted">({{ tab.prepared_percent }} %)</span>
+                                        {% if tab.prepared_count == tab.session_count %}
+                                            <span class="badge bg-success rounded-pill ms-1">Terminé</span>
+                                        {% endif %}
+                                    </p>
+                                    <div class="progress mb-2" style="height: 6px;" role="progressbar"
+                                         aria-label="Préparation"
+                                         aria-valuenow="{{ tab.prepared_percent }}"
+                                         aria-valuemin="0" aria-valuemax="100">
+                                        <div class="progress-bar"
+                                             style="width: {{ tab.prepared_percent }}%; background-color: {{ tab.readiness_color }};"></div>
                                     </div>
-                                </article>
+                                    <p class="small text-muted mb-0">
+                                        {% if tab.current_session %}
+                                            En cours : {{ tab.current_session.name }}
+                                        {% else %}
+                                            Toutes les séances sont prêtes.
+                                        {% endif %}
+                                    </p>
+                                {% else %}
+                                    <p class="small text-muted mb-0">Aucune séance</p>
+                                {% endif %}
                             </div>
-                        {% endfor %}
-                    </div>
+                        </article>
+                    </a>
                 </div>
             {% endfor %}
         </div>
     {% else %}
         <p class="bg-white rounded-4 shadow-sm text-muted p-4 mb-0">
             Aucune séquence n’est affectée à vos classes pour le moment.
-            <a href="{% url 'teacher_catalogue_index' %}">Parcourir le catalogue</a>.
+            <a href="{% url 'teacher_preparation_new' %}">Choisir une classe</a>.
         </p>
     {% endif %}
 {% endblock %}

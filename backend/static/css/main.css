@@ -239,7 +239,7 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
     .space-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-/* L'accueil enseignant ne porte que trois tuiles : trois colonnes en paysage. */
+/* L'accueil régulateur ne porte que trois tuiles : trois colonnes en paysage. */
 @media (orientation: landscape) {
     .space-grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -257,6 +257,37 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
     color: #ffffff;
 }
 
+/* Onglets de la banque : cartouches visibles, actif distinct */
+.nav-pills .bank-tab {
+    background-color: #f3ecf8;
+    border: 1px solid #c8a2c8;
+    color: #4a235a;
+}
+
+.nav-pills .bank-tab:hover,
+.nav-pills .bank-tab:focus {
+    background-color: #e8dcf0;
+    border-color: #8c52b4;
+    color: #4a235a;
+}
+
+.nav-pills .bank-tab.active {
+    background-color: #6a1b9a;
+    border-color: #6a1b9a;
+    color: #ffffff;
+}
+
+.nav-pills .bank-tab--defis {
+    border-color: #6a1b9a;
+    color: #6a1b9a;
+}
+
+.nav-pills .bank-tab--defis.active {
+    background-color: #6a1b9a;
+    border-color: #6a1b9a;
+    color: #ffffff;
+}
+
 .btn-outline-secondary {
     --bs-btn-color: #495057;
     --bs-btn-border-color: #495057;
@@ -271,4 +302,14 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
     --bs-btn-border-color: #0a58ca;
     --bs-btn-hover-bg: #0a58ca;
     --bs-btn-hover-border-color: #0a58ca;
+}
+
+/* Boutons : deux crans sous la taille par défaut (1rem -> 0.75rem) */
+.btn {
+    font-size: 0.75rem;
+}
+
+/* Fil d’Ariane : un cran sous la taille par défaut (1rem -> 0.875rem) */
+.breadcrumb {
+    font-size: 0.875rem;
 }

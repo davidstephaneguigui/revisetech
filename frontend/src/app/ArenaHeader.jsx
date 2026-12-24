@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import StudentProfileModal from './StudentProfileModal';
 import SuggestionBell from './SuggestionBell';
+import Icon from '../shared/Icon';
 
 export default function ArenaHeader({ student = {} }) {
   const profileDialog = useRef(null);
@@ -14,7 +15,7 @@ export default function ArenaHeader({ student = {} }) {
   const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
   const closeMenu = () => setIsMenuOpen(false);
 
-  // Récupération du CSRF Token
+  // Retrieve the CSRF token
   const getCookie = (name) => {
     let cookieValue = null;
     if (document.cookie && document.cookie !== '') {
@@ -30,13 +31,13 @@ export default function ArenaHeader({ student = {} }) {
     return cookieValue;
   };
 
-  // Déconnexion sécurisée (POST)
+  // Secure logout (POST)
   const handleLogout = async (e) => {
     e.preventDefault();
     const csrfToken = getCookie('csrftoken');
     
     try {
-      // On envoie le POST vers la bonne URL
+      // Send the POST to the correct URL
       await fetch('/logout/', {
         method: 'POST',
         headers: {
@@ -44,7 +45,7 @@ export default function ArenaHeader({ student = {} }) {
           'Content-Type': 'application/json'
         }
       });
-      // On redirige vers la page de login qui existe (sans le /accounts/)
+      // Redirect to the existing login page (without /accounts/)
       window.location.href = '/login/'; 
     } catch (error) {
       console.error("Erreur lors de la déconnexion", error);
@@ -63,8 +64,14 @@ export default function ArenaHeader({ student = {} }) {
       >
         
         <div className="d-flex align-items-center gap-3">
-          <button onClick={toggleMenu} className="btn btn-light border-0 p-0 fs-5" style={{ lineHeight: 1 }}>
-            {isMenuOpen ? '✕' : '☰'}
+          <button
+            onClick={toggleMenu}
+            aria-label={isMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+            aria-expanded={isMenuOpen}
+            className="btn btn-light border-0 p-0 fs-5"
+            style={{ lineHeight: 1 }}
+          >
+            {isMenuOpen ? <Icon name="close" /> : <Icon name="menu" />}
           </button>
           <Link to="/" className="text-decoration-none" onClick={closeMenu}>
             <h5 className="fw-bold mb-0" style={{ color: '#6a1b9a' }}>Revisetech</h5>
@@ -130,15 +137,17 @@ export default function ArenaHeader({ student = {} }) {
             {/* Aide */}
             <a href="/help/" className="d-flex justify-content-between align-items-center border-bottom pb-2 text-decoration-none text-dark" onClick={closeMenu}>
               <span className="text-muted fw-bold">Aide</span>
-              <span className="btn btn-light rounded-circle p-2 fs-5">❓</span>
+              <span className="btn btn-light rounded-circle p-2 fs-5"><Icon name="help" /></span>
             </a>
 
-            {/* Déconnexion */}
-            <div className="d-flex justify-content-between align-items-center pt-2">
-              <a href="/accounts/logout/" onClick={handleLogout} className="text-danger fw-bold text-decoration-none">
-                Déconnexion
-              </a>
-            </div>
+            {/* Logout */}
+            <a
+              href="/accounts/logout/"
+              onClick={handleLogout}
+              className="d-flex justify-content-between align-items-center border-bottom pb-2 text-danger fw-bold text-decoration-none"
+            >
+              Déconnexion
+            </a>
 
           </div>
         </div>

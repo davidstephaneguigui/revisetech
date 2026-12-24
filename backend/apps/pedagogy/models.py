@@ -3,19 +3,34 @@ from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
 
-ALLOWED_ATTACHMENT_EXTENSIONS = ["pdf", "zip", "scorm", "h5p", "png", "jpg", "jpeg"]
+ALLOWED_ATTACHMENT_EXTENSIONS = [
+    "pdf",
+    "zip",
+    "scorm",
+    "h5p",
+    "png",
+    "jpg",
+    "jpeg",
+    "mp3",
+    "wav",
+    "ogg",
+    "m4a",
+    "mp4",
+    "webm",
+    "ogv",
+]
 
 class SequenceStatus(models.TextChoices):
-    """Les quatre états du cycle de vie d'une séquence."""
+    """The four lifecycle states of a sequence."""
 
-    EN_COURS = "EN_COURS", "En cours"
-    SOUMISE = "SOUMISE", "Soumise"
-    VALIDEE = "VALIDEE", "Validée"
-    ARCHIVEE = "ARCHIVEE", "Archivée"
+    DRAFT = "DRAFT", "En cours"
+    SUBMITTED = "SUBMITTED", "Soumise"
+    VALIDATED = "VALIDATED", "Validée"
+    ARCHIVED = "ARCHIVED", "Archivée"
 
 
 class ArchiveReason(models.TextChoices):
-    """Motif d'archivage d'une séquence."""
+    """Archive reason of a sequence."""
 
     REJETEE = "REJETEE", "Rejetée"
     ABANDONNEE = "ABANDONNEE", "Abandonnée"
@@ -25,11 +40,18 @@ class ArchiveReason(models.TextChoices):
 class Matiere(models.Model):
     name = models.CharField(max_length=100, verbose_name="Nom de la matière")
     color_hex = models.CharField(max_length=7, default="#333333", verbose_name="Couleur (hex)")
+    credits_total = models.PositiveSmallIntegerField(
+        default=10,
+        verbose_name="Crédits de la matière",
+        help_text="Nombre total de crédits visés pour cette matière (10 par défaut).",
+    )
     creator = models.ForeignKey(
-        settings.AUTH_USER_MODEL, 
-        on_delete=models.CASCADE, 
-        related_name="created_subjects", 
-        verbose_name="Concepteur"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_subjects",
+        verbose_name="Concepteur",
     )
     
     class Meta:
@@ -60,15 +82,36 @@ class Sequence(models.Model):
     #  Fields for the "Intention" phase
     objectives = models.TextField(blank=True, null=True, verbose_name="Objectifs de la séquence")
     modalities = models.TextField(blank=True, null=True, verbose_name="Modalités et place dans la progression")
+    program_rank = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name="Rang au programme",
+        help_text="Ordre par défaut de la séquence dans le programme, défini par le régulateur.",
+    )
+    credits = models.PositiveSmallIntegerField(
+        default=1,
+        verbose_name="Crédits de la séquence",
+    )
+    points = models.PositiveSmallIntegerField(
+        default=100,
+        verbose_name="Points de la séquence",
+        help_text="Barème de points de la séquence, par exemple 50 ou 100.",
+    )
+    challenge_level3_points = models.PositiveSmallIntegerField(
+        default=3,
+        choices=[(3, "3 points"), (4, "4 points"), (5, "5 points")],
+        verbose_name="Points d'un défi 3 étoiles",
+        help_text="Points rapportés par un défi de niveau 3 dans cette séquence.",
+    )
     # Other fields concerning the Sequence
     status = models.CharField(
         max_length=20,
         choices=SequenceStatus.choices,
-        default=SequenceStatus.EN_COURS,
+        default=SequenceStatus.DRAFT,
         verbose_name="Statut",
     )
     chapter = models.ForeignKey(Chapter, on_delete=models.CASCADE, related_name="sequences", verbose_name="Chapitre")
-    creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="created_sequences", verbose_name="Concepteur", null=True, blank=True)
+    creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, related_name="created_sequences", verbose_name="Concepteur", null=True, blank=True)
     regulator_comment = models.TextField(blank=True, null=True, verbose_name="Commentaire du régulateur")
     needs_second_review = models.BooleanField(default=False, verbose_name="Nécessite une seconde validation")
     first_regulator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='first_reviews', verbose_name="Premier régulateur ayant validé")
@@ -108,7 +151,6 @@ class PlannedSession(models.Model):
         ('COURSE', 'Cours'),
         ('TD', 'Travaux Dirigés'),
         ('TP', 'Travaux Pratiques'),
-        ('EVAL', 'Évaluation'),
         ('PROJECT', 'Projet'),
     ]
 
@@ -135,7 +177,6 @@ class Session(models.Model):
         ('COURSE', 'Cours'),
         ('TD', 'Travaux Dirigés'),
         ('TP', 'Travaux Pratiques'),
-        ('EVAL', 'Évaluation'),
         ('PROJECT', 'Projet'),
     ]
 
@@ -145,8 +186,18 @@ class Session(models.Model):
     objective = models.TextField(verbose_name="Objectif de la séance", blank=True)
     session_type = models.CharField(max_length=20, choices=SESSION_TYPES, default='COURSE', verbose_name="Type de séance")
     is_essential = models.BooleanField(default=True, verbose_name="Séance essentielle", help_text="Si décoché, la séance est considérée comme facultative pour l'enseignant.")
+    is_movable = models.BooleanField(
+        default=True,
+        verbose_name="Séance déplaçable",
+        help_text="Si décoché, l'élève ne peut pas déplacer cette séance.",
+    )
+    is_postponable = models.BooleanField(
+        default=True,
+        verbose_name="Séance reportable",
+        help_text="Si décoché, l'élève ne peut pas mettre cette séance en attente.",
+    )
 
-    # Validation sélective (lot 1)
+    # Selective validation (batch 1)
     is_validated = models.BooleanField(default=False, verbose_name="Séance validée")
     validated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -171,7 +222,7 @@ class Session(models.Model):
 
 
 class ChallengeDifficulty(models.IntegerChoices):
-    """L'échelle à trois étoiles d'un défi."""
+    """The three-star scale of a challenge."""
 
     DISCOVERY = 1, "Une étoile — découverte"
     COURSE = 2, "Deux étoiles — dans le périmètre du cours"
@@ -184,6 +235,7 @@ class Activity(models.Model):
         ('TP', 'Travaux Pratiques'),
         ('EXERCISE', 'Exercice'),
         ('QUIZ', 'Quiz'),
+        ('WHITEBOARD', 'Tableau blanc'),
     ]
     
     title = models.CharField(max_length=200, verbose_name="Titre de l'activité")
@@ -220,14 +272,30 @@ class Activity(models.Model):
                 ALLOWED_ATTACHMENT_EXTENSIONS,
                 message=(
                     "Ce type de fichier n'est pas accepté. "
-                    "Formats autorisés : PDF, ZIP, SCORM, H5P, PNG ou JPEG."
+                    "Formats autorisés : PDF, ZIP, SCORM, H5P, PNG, JPEG, "
+                    "MP3, WAV, OGG, M4A, MP4, WEBM ou OGV."
                 ),
             )
         ],
     )
 
     is_local = models.BooleanField(default=False, verbose_name="Activité locale", help_text="Si coché, cette activité n'apparaît que pour la classe spécifiée.")
-    creator = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='created_activities', verbose_name="Créateur (si local)")
+    creator = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_activities',
+        verbose_name="Créateur",
+    )
+    cloned_from = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='clones',
+        verbose_name="Clonée depuis",
+    )
     classe = models.ForeignKey('classroom.Classe', on_delete=models.CASCADE, null=True, blank=True, related_name='local_activities', verbose_name="Classe concernée (si local)")
     
     class Meta:
@@ -247,10 +315,9 @@ class Activity(models.Model):
 
 
 class SessionActivity(models.Model):
-    """Lien entre une séance et une activité, avec sa validation.
+    """Link between a session and an activity, with its validation.
 
-    Une activité peut appartenir à plusieurs séances : la validation d'une
-    activité se décide donc séance par séance, pas sur l'activité elle-même.
+    An activity can belong to several sessions: validating an activity is therefore decided session by session, not on the activity itself.
     """
 
     session = models.ForeignKey(
@@ -325,10 +392,12 @@ class SessionPhase(models.Model):
 
 
 class QuestionType(models.TextChoices):
-    """Une question se répond par un choix ou par un texte libre."""
+    """Question type for the quiz player."""
 
     CHOICE = "CHOICE", "Choix multiple"
     WRITTEN = "WRITTEN", "Réponse écrite"
+    ORDER_WORDS = "ORDER_WORDS", "Mots dans l'ordre"
+    FILL_BLANK = "FILL_BLANK", "Texte à trous"
 
 
 class Question(models.Model):
@@ -342,7 +411,7 @@ class Question(models.Model):
     text = models.TextField(verbose_name="Question")
     order = models.IntegerField(default=1, verbose_name="Ordre d'apparition")
     question_type = models.CharField(
-        max_length=10,
+        max_length=20,
         choices=QuestionType.choices,
         default=QuestionType.CHOICE,
         verbose_name="Type de question",
@@ -357,6 +426,12 @@ class Question(models.Model):
         blank=True,
         verbose_name="Vocabulaire attendu",
         help_text="Mots-clés séparés par des virgules.",
+    )
+    payload = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name="Données de la question",
+        help_text="Données propres au type de question.",
     )
 
     class Meta:

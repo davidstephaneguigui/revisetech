@@ -1,4 +1,6 @@
+import DOMPurify from 'dompurify';
 import { useState, useEffect } from 'react';
+import Icon from '../Icon';
 
 export default function SlideViewer({ slides: propsSlides, onComplete }) {
   const [slides, setSlides] = useState([]);
@@ -20,7 +22,7 @@ export default function SlideViewer({ slides: propsSlides, onComplete }) {
   const handleComplete = () => {
     alert("Félicitations, tu as terminé cette lecture !");
     
-    // On déclenche la redirection passée par le parent
+    // Trigger the redirect passed by the parent
     if (onComplete) {
       onComplete();
     }
@@ -70,7 +72,7 @@ export default function SlideViewer({ slides: propsSlides, onComplete }) {
         <div 
           className="text-dark" 
           style={{ fontSize: '1.1rem', lineHeight: '1.6' }}
-          dangerouslySetInnerHTML={{ __html: currentSlide.content }} 
+          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(currentSlide.content || '') }} 
         />
       </div>
 
@@ -88,7 +90,7 @@ export default function SlideViewer({ slides: propsSlides, onComplete }) {
             className="btn btn-success rounded-pill px-4" 
             onClick={handleComplete}
           >
-            Terminer ✓
+            Terminer <Icon name="check" />
           </button>
         ) : (
           <button 

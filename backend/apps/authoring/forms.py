@@ -1,9 +1,7 @@
-import json
-from pathlib import Path
-
 from django import forms
-from jsonschema import Draft202012Validator
 
+from apps.authoring.documents import read_editable_document
+from apps.authoring.importing import validate_plan
 from apps.pedagogy.models import (
     Activity,
     Chapter,
@@ -19,11 +17,21 @@ from apps.pedagogy.models import (
 class SequenceIntentionForm(forms.ModelForm):
     class Meta:
         model = Sequence
-        fields = ['tags', 'objectives', 'modalities']
+        fields = [
+            'tags',
+            'objectives',
+            'modalities',
+            'credits',
+            'points',
+            'challenge_level3_points',
+        ]
         widgets = {
             'tags': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: binaire, logique, SIN, Arduino'}),
             'objectives': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Objectifs pédagogiques de la séquence...'}),
             'modalities': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Place dans la progression, prérequis...'}),
+            'credits': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
+            'points': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
+            'challenge_level3_points': forms.Select(attrs={'class': 'form-select'}),
         }
         labels = {
             'tags': 'Mots-clés (Tags)',
@@ -62,6 +70,33 @@ class ImportJSONField(forms.JSONField):
         return super().prepare_value(value)
 
 
+class EditableDocumentField(forms.FileField):
+    """Upload an editable document and return its decoded text."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("label", "Document modifiable")
+        kwargs.setdefault(
+            "help_text",
+            "Fichier texte source (.docx, .pptx, .tex ou .xml). Les fichiers PDF ne sont pas acceptés.",
+        )
+        kwargs.setdefault(
+            "widget",
+            forms.ClearableFileInput(
+                attrs={
+                    "class": "form-control",
+                    "accept": ".docx,.pptx,.tex,.xml",
+                }
+            ),
+        )
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        upload = super().clean(data, initial)
+        if not upload:
+            return ""
+        return read_editable_document(upload)
+
+
 class SequenceImportForm(forms.Form):
     """Validate pasted sequence JSON and its destination chapter."""
 
@@ -86,18 +121,18 @@ class SequenceImportForm(forms.Form):
 
     def clean_sequence_json(self):
         """Check the parsed JSON against the published sequence schema."""
-        data = self.cleaned_data["sequence_json"]
-        schema_path = Path(__file__).with_name("schemas") / "sequence.schema.json"
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        return validate_plan("sequence", self.cleaned_data["sequence_json"])
 
-        error = next(Draft202012Validator(schema).iter_errors(data), None)
-        if error is not None:
-            raise forms.ValidationError(
-                "Le JSON ne respecte pas le schéma à l’emplacement %(path)s. %(detail)s",
-                params={"path": error.json_path, "detail": error.message},
-            )
 
-        return data
+class SequenceGenerationForm(forms.Form):
+    """Generate a draft sequence from one editable document."""
+
+    document = EditableDocumentField()
+    chapter = forms.ModelChoiceField(
+        label="Chapitre de destination",
+        queryset=Chapter.objects.order_by("name", "pk"),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
 
 
 class SessionImportForm(forms.Form):
@@ -119,18 +154,7 @@ class SessionImportForm(forms.Form):
 
     def clean_sessions_json(self):
         """Check the parsed JSON against the session import schema."""
-        data = self.cleaned_data["sessions_json"]
-        schema_path = Path(__file__).with_name("schemas") / "session.schema.json"
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
-
-        error = next(Draft202012Validator(schema).iter_errors(data), None)
-        if error is not None:
-            raise forms.ValidationError(
-                "Le JSON ne respecte pas le schéma à l’emplacement %(path)s. %(detail)s",
-                params={"path": error.json_path, "detail": error.message},
-            )
-
-        return data
+        return validate_plan("sessions", self.cleaned_data["sessions_json"])
 
 
 class SessionDetailImportForm(forms.Form):
@@ -152,20 +176,47 @@ class SessionDetailImportForm(forms.Form):
 
     def clean_session_detail_json(self):
         """Check the parsed outline against the session detail schema."""
-        data = self.cleaned_data["session_detail_json"]
-        schema_path = (
-            Path(__file__).with_name("schemas") / "session-detail.schema.json"
-        )
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        return validate_plan("session_detail", self.cleaned_data["session_detail_json"])
 
-        error = next(Draft202012Validator(schema).iter_errors(data), None)
-        if error is not None:
-            raise forms.ValidationError(
-                "Le JSON ne respecte pas le schéma à l’emplacement %(path)s. %(detail)s",
-                params={"path": error.json_path, "detail": error.message},
-            )
 
-        return data
+class SessionDetailGenerationForm(forms.Form):
+    """Generate a session outline from one editable document."""
+
+    document = EditableDocumentField()
+
+
+class SessionsGenerationForm(forms.Form):
+    """Generate several sessions from one editable document."""
+
+    document = EditableDocumentField()
+
+
+class ActivityGenerationForm(forms.Form):
+    """Generate one activity from one editable document."""
+
+    document = EditableDocumentField()
+
+
+class ActivityImportForm(forms.Form):
+    """Validate pasted activity JSON for the open session."""
+
+    activity_json = ImportJSONField(
+        label="JSON de l’activité",
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control font-monospace",
+                "rows": 10,
+                "placeholder": "Collez ici le code généré par votre IA.",
+            }
+        ),
+        error_messages={
+            "invalid": "Collez un JSON valide, sans les balises Markdown ```."
+        },
+    )
+
+    def clean_activity_json(self):
+        """Check the parsed JSON against the published activity schema."""
+        return validate_plan("activity", self.cleaned_data["activity_json"])
 
 
 class PlannedSessionForm(forms.ModelForm):
@@ -189,10 +240,12 @@ class PlannedSessionForm(forms.ModelForm):
 class SessionForm(forms.ModelForm):
     class Meta:
         model = Session
-        fields = ['name', 'objective']
+        fields = ['name', 'objective', 'is_movable', 'is_postponable']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: Binaire vs décimal'}),
             'objective': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Objectif pédagogique de la séance...'}),
+            'is_movable': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_postponable': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
 
@@ -249,9 +302,52 @@ class QuestionForm(forms.ModelForm):
         label='Type',
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
+    order_words = forms.CharField(
+        required=False,
+        label="Mots dans le bon ordre",
+        help_text=(
+            "Pour les questions « Mots dans l'ordre » : séparez les mots "
+            "par des virgules, dans le bon ordre."
+        ),
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "Les, mots, dans, le, bon, ordre",
+            }
+        ),
+    )
+    fill_answers = forms.CharField(
+        required=False,
+        label="Réponses des trous",
+        help_text=(
+            "Pour une question « Texte à trous » : écrivez ___ dans le texte "
+            "à chaque trou, puis séparez les réponses par des barres "
+            "verticales |, dans l'ordre."
+        ),
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": "chat | dort",
+            }
+        ),
+    )
+
     
     def clean_question_type(self):
         return self.cleaned_data.get('question_type') or QuestionType.CHOICE
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound and self.instance and self.instance.pk:
+            payload = self.instance.payload or {}
+            if self.instance.question_type == "ORDER_WORDS":
+                self.initial.setdefault(
+                    "order_words", ", ".join(payload.get("words", []))
+                )
+            elif self.instance.question_type == "FILL_BLANK":
+                self.initial.setdefault(
+                    "fill_answers", " | ".join(payload.get("answers", []))
+                )
 
     class Meta:
         model = Question

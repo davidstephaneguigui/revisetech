@@ -26,10 +26,10 @@ class ActivityProposal(models.Model):
 
 
 class SequenceCollaboration(models.Model):
-    """Demande de participation d'un concepteur à une séquence.
+    """A designer's request to contribute to a sequence.
 
-    Une ligne acceptée fait de `user` un coauteur : c'est cette table, et non
-    `Sequence.creator`, qui définira l'authorship au lot 2.
+    An accepted row makes `user` a co-author: this table, not
+    `Sequence.creator`, will define authorship in batch 2.
     """
 
     class Status(models.TextChoices):

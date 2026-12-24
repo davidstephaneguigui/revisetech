@@ -3,80 +3,179 @@
 {% block title %}Résultats de {{ student.username }} - Revisetech{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center mt-4">
-    <div class="col-12">
-        
-        <!-- Bouton retour -->
-        <div class="mb-4 mt-2">
-            <a href="{% url 'teacher_classes' %}" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
-                &larr; Retour aux classes
-            </a>
+    <header class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div>
+            <p class="text-muted small mb-0">Résultats de l'élève</p>
         </div>
-
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <div>
-                <h2 class="mb-1">Résultats de l'élève</h2>
-                <p class="text-muted fs-5 mb-0">{{ student.username }}</p>
-            </div>
-            <!-- Bouton pour ouvrir la modale de suggestion -->
-            <button class="btn btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#suggestionModal">
+        <div class="d-flex flex-wrap gap-2 ms-auto">
+            <a href="{{ results_list_url }}" class="btn btn-outline-secondary rounded-pill px-3">
+                Retour aux résultats
+            </a>
+            <button class="btn btn-primary rounded-pill px-3"
+                    data-bs-toggle="modal" data-bs-target="#suggestionModal">
                 + Suggérer une activité
             </button>
+            <button class="btn btn-warning rounded-pill px-3"
+                    data-bs-toggle="modal" data-bs-target="#sessionSuggestionModal">
+                + Suggérer une séance
+            </button>
         </div>
+    </header>
 
-        <div class="d-grid gap-3">
-            {% for result in results %}
-                <div class="card py-3 px-3 shadow-sm border-0" style="border-radius: 12px; background-color: white;">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <div>
-                            <div class="fw-bold fs-5 text-dark">{{ result.activity.title }}</div>
-                            <div class="text-muted small">{{ result.activity.get_activity_type_display }}</div>
-                            <div class="text-muted small mt-2">Le {{ result.date_attempt|date:"d/m/Y à H:i" }}</div>
-                        </div>
-                        <div class="text-end">
-                            <span class="badge {% if result.score == result.max_score %}bg-success{% elif result.score == 0 %}bg-danger{% else %}bg-warning text-dark{% endif %} fs-6 rounded-pill px-3 py-2">
-                                {{ result.score }} / {{ result.max_score }}
-                            </span>
+    {% include 'classroom/_student_stats.html' with stats=stats %}
+
+    <section class="card border-0 shadow-sm rounded-4 my-3">
+        <div class="card-body py-3">
+            <h5 class="h6 fw-bold text-muted mb-2">Score par séquence</h5>
+            <div class="row row-cols-2 row-cols-sm-3 row-cols-lg-6 g-2">
+                {% for bar in chart %}
+                    <div class="col">
+                        <div class="card h-100 border-0 shadow-sm rounded-3">
+                            <div class="card-body py-2 px-3 text-center">
+                                <div class="text-muted small text-truncate"
+                                     title="{{ bar.label }}">{{ bar.label }}</div>
+                                <div class="fw-bold" style="color: {{ bar.color }};">
+                                    {{ bar.percent }} <span class="text-muted small">%</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                </div>
-            {% empty %}
-                <div class="alert alert-info">
-                    Cet élève n'a encore réalisé aucune activité.
-                </div>
-            {% endfor %}
-        </div>
-        
-    </div>
-</div>
-
-<!-- Fenêtre Modale pour envoyer une suggestion -->
-<div class="modal fade" id="suggestionModal" tabindex="-1" aria-labelledby="suggestionModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="border-radius: 16px;">
-            <div class="modal-header border-0">
-                <h5 class="modal-title fw-bold" id="suggestionModalLabel">Suggérer une révision</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                {% empty %}
+                    <div class="col-12">
+                        <p class="text-muted small mb-0">Aucun résultat à représenter pour le moment.</p>
+                    </div>
+                {% endfor %}
             </div>
-            <form method="post">
-                {% csrf_token %}
-                <div class="modal-body">
-                    {% for field in form %}
+        </div>
+    </section>
+
+    <section class="accordion mb-3" id="studentActivitiesAccordion">
+        <div class="accordion-item border-0 shadow-sm rounded-4 overflow-hidden">
+            <h2 class="accordion-header" id="studentActivitiesHeading">
+                <button
+                    class="accordion-button fw-bold text-muted"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#studentActivitiesCollapse"
+                    aria-expanded="true"
+                    aria-controls="studentActivitiesCollapse"
+                >
+                    Activités réalisées
+                    <span class="badge rounded-pill bg-light text-body border ms-2">
+                        {{ results|length }}
+                    </span>
+                </button>
+            </h2>
+            <div
+                id="studentActivitiesCollapse"
+                class="accordion-collapse collapse show"
+                aria-labelledby="studentActivitiesHeading"
+            >
+                <div class="accordion-body">
+                    <div class="row row-cols-1 row-cols-lg-2 g-2">
+                        {% for result in results %}
+                            <div class="col">
+                                <div class="card py-2 px-3 shadow-sm border-0 h-100" style="border-radius: 12px; background-color: white;">
+                                    <div class="d-flex justify-content-between align-items-center gap-2">
+                                        <div class="text-truncate small">
+                                            {% if result.activity.activity_type == 'WHITEBOARD' %}
+                                                <a
+                                                    href="{% url 'teacher_whiteboard' student.id result.activity.id %}"
+                                                    class="fw-semibold text-decoration-none"
+                                                >
+                                                    {{ result.activity.title }}
+                                                </a>
+                                            {% else %}
+                                                <span class="fw-semibold text-dark">{{ result.activity.title }}</span>
+                                            {% endif %}
+                                            <span class="text-muted">
+                                                — {{ result.activity.get_activity_type_display }}
+                                                — le {{ result.date_attempt|date:"d/m/Y à H:i" }}
+                                            </span>
+                                        </div>
+                                        <span class="badge {% if result.score == result.max_score %}bg-success{% elif result.score == 0 %}bg-danger{% else %}bg-warning text-dark{% endif %} rounded-pill px-3 py-1 flex-shrink-0">
+                                            {{ result.score }} / {{ result.max_score }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        {% empty %}
+                            <div class="col-12">
+                                <p class="text-muted mb-0">
+                                    Cet élève n'a encore réalisé aucune activité.
+                                </p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="modal fade" id="suggestionModal" tabindex="-1" aria-labelledby="suggestionModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: 16px;">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold" id="suggestionModalLabel">Suggérer une révision</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="modal-body">
                         <div class="mb-3">
-                            <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
-                            {{ field }}
-                            {% if field.errors %}
-                                <div class="text-danger small">{{ field.errors.0 }}</div>
+                            <label for="{{ form.activity.id_for_label }}"
+                                   class="form-label">{{ form.activity.label }}</label>
+                            {{ form.activity }}
+                            {% if form.activity.errors %}
+                                <div class="text-danger small">{{ form.activity.errors.0 }}</div>
                             {% endif %}
                         </div>
-                    {% endfor %}
-                </div>
-                <div class="modal-footer border-0">
-                    <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Annuler</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4">Envoyer</button>
-                </div>
-            </form>
+                        <div class="mb-3">
+                            <label for="{{ form.message.id_for_label }}"
+                                   class="form-label">{{ form.message.label }}</label>
+                            {{ form.message }}
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0">
+                        <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" class="btn btn-primary rounded-pill px-4">Envoyer</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
-</div>
+
+    <div class="modal fade" id="sessionSuggestionModal" tabindex="-1"
+         aria-labelledby="sessionSuggestionModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: 16px;">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold" id="sessionSuggestionModalLabel">
+                        Suggérer une séance
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="{{ session_form.session.id_for_label }}"
+                                   class="form-label">{{ session_form.session.label }}</label>
+                            {{ session_form.session }}
+                        </div>
+                        <div class="mb-3">
+                            <label for="id_message_seance"
+                                   class="form-label">{{ session_form.message.label }}</label>
+                            {{ session_form.message }}
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0">
+                        <button type="button" class="btn btn-outline-secondary rounded-pill"
+                                data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" class="btn btn-warning rounded-pill px-4">Envoyer</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 {% endblock %}

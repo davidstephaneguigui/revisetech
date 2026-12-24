@@ -18,7 +18,7 @@ from apps.regulation import workflow
 def request_second_review(request, sequence_id):
     """Request another regulator's opinion on a submitted sequence.
 
-    The sequence remains SOUMISE: the request counts as half-validation, and a favourable opinion from the other regulator counts as final validation.
+    The sequence remains SUBMITTED: the request counts as half-validation, and a favourable opinion from the other regulator counts as final validation.
     """
     sequence = get_object_or_404(
         Sequence.objects.select_for_update(),

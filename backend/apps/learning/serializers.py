@@ -57,7 +57,7 @@ class StudentSequenceSerializer(serializers.ModelSerializer):
 
     def get_is_test(self, obj):
         """A sequence under review is shown as a test version."""
-        return obj.status == "SOUMISE"
+        return obj.status == "SUBMITTED"
 
     class Meta:
         model = Sequence

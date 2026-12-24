@@ -18,10 +18,10 @@ def regulator_publishing_dashboard(request):
         seqs = Sequence.objects.filter(chapter=chapter)
         
         # Prepare lists according to the section
-        in_preparation = seqs.filter(status='EN_COURS') if open_section in ['', 'in_preparation'] else []
-        to_publish = seqs.filter(status='VALIDEE', needs_second_review=False) if open_section in ['', 'to_publish'] else []
-        second_reviews = seqs.filter(status='VALIDEE', needs_second_review=True) if open_section in ['', 'second_reviews'] else []
-        published = seqs.filter(status='VALIDEE') if open_section in ['', 'published'] else []
+        in_preparation = seqs.filter(status='DRAFT') if open_section in ['', 'in_preparation'] else []
+        to_publish = seqs.filter(status='VALIDATED', needs_second_review=False) if open_section in ['', 'to_publish'] else []
+        second_reviews = seqs.filter(status='VALIDATED', needs_second_review=True) if open_section in ['', 'second_reviews'] else []
+        published = seqs.filter(status='VALIDATED') if open_section in ['', 'published'] else []
         
         total_actions = len(in_preparation) + len(to_publish) + len(second_reviews)
         

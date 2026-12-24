@@ -23,10 +23,10 @@ ALLOWED_ATTACHMENT_EXTENSIONS = [
 class SequenceStatus(models.TextChoices):
     """The four lifecycle states of a sequence."""
 
-    EN_COURS = "EN_COURS", "En cours"
-    SOUMISE = "SOUMISE", "Soumise"
-    VALIDEE = "VALIDEE", "Validée"
-    ARCHIVEE = "ARCHIVEE", "Archivée"
+    DRAFT = "DRAFT", "En cours"
+    SUBMITTED = "SUBMITTED", "Soumise"
+    VALIDATED = "VALIDATED", "Validée"
+    ARCHIVED = "ARCHIVED", "Archivée"
 
 
 class ArchiveReason(models.TextChoices):
@@ -107,7 +107,7 @@ class Sequence(models.Model):
     status = models.CharField(
         max_length=20,
         choices=SequenceStatus.choices,
-        default=SequenceStatus.EN_COURS,
+        default=SequenceStatus.DRAFT,
         verbose_name="Statut",
     )
     chapter = models.ForeignKey(Chapter, on_delete=models.CASCADE, related_name="sequences", verbose_name="Chapitre")

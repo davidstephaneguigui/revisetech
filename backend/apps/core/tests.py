@@ -43,11 +43,11 @@ class DashboardHomeTests(RevisetechTestCase):
 
     def test_designer_counters_only_count_own_content(self):
         mine = self.make_sequence()
-        self.make_sequence(name="Validée", status="VALIDEE")
+        self.make_sequence(name="Validée", status="VALIDATED")
         theirs = self.make_sequence(creator=self.other_designer)
         self.make_sequence(
             name="Validée d'autrui",
-            status="VALIDEE",
+            status="VALIDATED",
             creator=self.other_designer,
         )
         self.make_session(mine)
@@ -333,7 +333,7 @@ class VisibilitySnapshotTests(RevisetechTestCase):
         """The five columns of the visibility table are captured."""
         sequence, _, _ = self.make_published_quiz()
         draft = self.make_sequence(name="Brouillon")
-        submitted = self.make_sequence(name="Soumise", status="SOUMISE")
+        submitted = self.make_sequence(name="Soumise", status="SUBMITTED")
 
         with TemporaryDirectory() as directory:
             _, snapshot = self.make_snapshot(directory)

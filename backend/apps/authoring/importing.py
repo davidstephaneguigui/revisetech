@@ -46,7 +46,7 @@ def import_sequence_plan(user, chapter, data):
             tags=data.get("tags", ""),
             objectives=data.get("objectives", ""),
             modalities=data.get("modalities", ""),
-            status="EN_COURS",
+            status="DRAFT",
         )
         Session.objects.bulk_create(
             [

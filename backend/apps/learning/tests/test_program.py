@@ -12,7 +12,7 @@ from apps.testing import RevisetechTestCase
 class StudentProgramTests(RevisetechTestCase):
     def publish(self, name, chapter=None):
         sequence = self.make_sequence(
-            status="VALIDEE", name=name, chapter=chapter or self.chapter
+            status="VALIDATED", name=name, chapter=chapter or self.chapter
         )
         self.classe.sequences.add(sequence)
         return sequence
@@ -105,7 +105,7 @@ class StudentProgramTests(RevisetechTestCase):
         self.assertEqual([item["name"] for item in payload], ["Alpha", "Beta"])
 
     def test_a_sequence_outside_the_class_cannot_be_postponed(self):
-        sequence = self.make_sequence(status="VALIDEE", name="Hors classe")
+        sequence = self.make_sequence(status="VALIDATED", name="Hors classe")
         self.login(self.student)
 
         response = self.postpone(sequence)
@@ -167,7 +167,7 @@ class StudentProgramTests(RevisetechTestCase):
 
 class StudentSessionPlanTests(RevisetechTestCase):
     def publish(self, name, session_names=("Séance 1", "Séance 2")):
-        sequence = self.make_sequence(status="VALIDEE", name=name)
+        sequence = self.make_sequence(status="VALIDATED", name=name)
         self.classe.sequences.add(sequence)
         sessions = []
         for order, session_name in enumerate(session_names, start=1):
@@ -271,7 +271,7 @@ class StudentSessionPlanTests(RevisetechTestCase):
         )
 
     def test_a_session_of_another_class_cannot_be_postponed(self):
-        sequence = self.make_sequence(status="VALIDEE", name="Hors classe")
+        sequence = self.make_sequence(status="VALIDATED", name="Hors classe")
         session = self.make_session(sequence, name="Séance cachée")
         self.login(self.student)
 

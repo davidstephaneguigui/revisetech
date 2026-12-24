@@ -65,7 +65,7 @@ class SuggestionApiTests(RevisetechTestCase):
 
     def test_a_suggestion_on_a_sequence_under_review_stays_hidden(self):
         sequence, _, quiz = self.make_published_quiz()
-        sequence.status = "SOUMISE"
+        sequence.status = "SUBMITTED"
         sequence.creator = self.teacher
         sequence.save(update_fields=["status", "creator"])
         self.make_suggestion(quiz, self.student)
@@ -76,7 +76,7 @@ class SuggestionApiTests(RevisetechTestCase):
         self.assertEqual(payload, [])
 
     def test_the_suggestion_points_at_the_sequence_the_student_can_open(self):
-        other = self.make_sequence(status="VALIDEE", name="Séquence hors classe")
+        other = self.make_sequence(status="VALIDATED", name="Séquence hors classe")
         sequence, _, quiz = self.make_published_quiz()
         session = self.make_session(other, is_validated=True)
         SessionActivity.objects.create(
@@ -173,7 +173,7 @@ class SuggestionApiTests(RevisetechTestCase):
         )
 
     def test_the_suggestion_skips_a_session_where_the_activity_is_not_validated(self):
-        other = self.make_sequence(status="VALIDEE", name="Séquence incomplète")
+        other = self.make_sequence(status="VALIDATED", name="Séquence incomplète")
         self.classe.sequences.add(other)
         sequence, _, quiz = self.make_published_quiz()
         session = self.make_session(other, is_validated=True)

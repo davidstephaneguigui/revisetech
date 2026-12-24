@@ -214,7 +214,7 @@ class LocalActivityGenerationTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
         self.sequence = self.make_sequence(
-            status="VALIDEE",
+            status="VALIDATED",
             objectives="Compter en binaire.",
         )
         self.classe.sequences.add(self.sequence)
@@ -418,7 +418,7 @@ class LocalActivityGenerationTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_a_session_outside_the_class_is_refused(self):
-        other_sequence = self.make_sequence(status="VALIDEE")
+        other_sequence = self.make_sequence(status="VALIDATED")
         other_session = self.make_session(other_sequence, order=1)
         response = self.client.get(
             reverse(

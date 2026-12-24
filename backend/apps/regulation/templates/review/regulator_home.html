@@ -163,11 +163,11 @@
                                             <td class="ps-4 fw-bold">{{ seq.name }}</td>
                                             <td>
                                                 <!-- Code couleur des statuts -->
-                                                {% if seq.status == 'EN_COURS' %}
+                                                {% if seq.status == 'DRAFT' %}
                                                     <span class="badge bg-secondary">{{ seq.get_status_display }}</span>
-                                                {% elif seq.status == 'SOUMISE' %}
+                                                {% elif seq.status == 'SUBMITTED' %}
                                                     <span class="badge bg-info text-dark">{{ seq.get_status_display }}</span>
-                                                {% elif seq.status == 'VALIDEE' %}
+                                                {% elif seq.status == 'VALIDATED' %}
                                                     <span class="badge bg-primary">{{ seq.get_status_display }}</span>
                                                 {% else %}
                                                     <span class="badge bg-dark">{{ seq.get_status_display }}</span>

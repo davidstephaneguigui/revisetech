@@ -38,7 +38,7 @@ class HierarchicalPathTests(RevisetechTestCase):
         )
 
     def test_old_sequence_address_redirects_for_good(self):
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
         self.login(self.teacher)
         response = self.client.get(f"/sequence/{sequence.id}/")
         self.assertEqual(response.status_code, 301)
@@ -205,7 +205,7 @@ class TeacherCatalogueTests(RevisetechTestCase):
     def test_another_designers_draft_stays_out_of_the_teacher_stack(self):
         private = Matiere.objects.create(name="Français", creator=self.other_designer)
         private_chapter = Chapter.objects.create(name="Chapitre privé", matiere=private)
-        draft = self.make_sequence(status="EN_COURS", name="Brouillon d'autrui", creator=self.other_designer, chapter=private_chapter)
+        draft = self.make_sequence(status="DRAFT", name="Brouillon d'autrui", creator=self.other_designer, chapter=private_chapter)
         draft_session = self.make_session(draft)
         index_page = self.client.get(reverse("teacher_catalogue_index"))
         self.assertNotContains(index_page, "Français")
@@ -213,7 +213,7 @@ class TeacherCatalogueTests(RevisetechTestCase):
         self.assertEqual(self.client.get(reverse("teacher_catalogue_session", args=[private.id, private_chapter.id, draft.id, draft_session.id])).status_code, 404)
 
     def test_a_teacher_sees_their_own_submitted_sequence(self):
-        submitted = self.make_sequence(status="SOUMISE", name="Ma soumission", creator=self.teacher)
+        submitted = self.make_sequence(status="SUBMITTED", name="Ma soumission", creator=self.teacher)
         session = self.make_session(submitted)
         self.assertEqual(self.client.get(reverse("teacher_catalogue_sequence", args=[self.subject.id, self.chapter.id, submitted.id])).status_code, 200)
         self.assertEqual(self.client.get(reverse("teacher_catalogue_session", args=[self.subject.id, self.chapter.id, submitted.id, session.id])).status_code, 200)
@@ -261,7 +261,7 @@ class TeacherCatalogueTests(RevisetechTestCase):
         self.assertContains(response, self.sequence.name)
 
     def test_a_chapter_appears_once_however_many_sequences(self):
-        self.make_sequence(status="VALIDEE", name="Autre séquence")
+        self.make_sequence(status="VALIDATED", name="Autre séquence")
         response = self.client.get(reverse("teacher_catalogue_index"))
         self.assertEqual(len(response.context["chapter_tabs"]), 1)
         self.assertEqual(len(response.context["sequence_cards"]), 2)
@@ -272,7 +272,7 @@ class TeacherCatalogueTests(RevisetechTestCase):
             name="Chapitre 2", matiere=self.subject  # gitleaks:allow
         )
         second = self.make_sequence(
-            status="VALIDEE", name="Deuxième séquence", chapter=other
+            status="VALIDATED", name="Deuxième séquence", chapter=other
         )
         response = self.client.get(reverse("teacher_catalogue_index"))
         self.assertEqual(
@@ -291,7 +291,7 @@ class TeacherCatalogueTests(RevisetechTestCase):
         other = Matiere.objects.create(name="Français", creator=self.designer)
         chapter = Chapter.objects.create(name="Lecture", matiere=other)
         self.make_sequence(
-            status="VALIDEE", name="Lecture 1", chapter=chapter
+            status="VALIDATED", name="Lecture 1", chapter=chapter
         )
         response = self.client.get(reverse("teacher_catalogue_index"))
         self.assertEqual(
@@ -429,7 +429,7 @@ class LegacyAddressTests(RevisetechTestCase):
 class TeacherCatalogueAssignmentTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
-        self.sequence = self.make_sequence(status="VALIDEE")
+        self.sequence = self.make_sequence(status="VALIDATED")
         args = [
             self.sequence.chapter.matiere.id,
             self.sequence.chapter.id,
@@ -465,7 +465,7 @@ class TeacherCatalogueAssignmentTests(RevisetechTestCase):
         )
 
     def test_a_draft_sequence_cannot_be_assigned(self):
-        draft = self.make_sequence(status="EN_COURS", name="Brouillon")
+        draft = self.make_sequence(status="DRAFT", name="Brouillon")
         url = reverse(
             "teacher_catalogue_assign",
             args=[draft.chapter.matiere.id, draft.chapter.id, draft.id],

@@ -130,7 +130,7 @@ class SequenceActivitiesTests(RevisetechTestCase):
 class SequenceVersionBannerTests(RevisetechTestCase):
     def test_a_submitted_sequence_is_flagged_as_a_test_version(self):
         sequence = self.make_sequence(
-            status="SOUMISE", creator=self.teacher, name="Version test"
+            status="SUBMITTED", creator=self.teacher, name="Version test"
         )
         self.classe.sequences.add(sequence)
         self.login(self.student)
@@ -158,7 +158,7 @@ class ScoringTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
         self.sequence = self.make_sequence(
-            status="VALIDEE",
+            status="VALIDATED",
             points=100,
             credits=1,
             challenge_level3_points=5,

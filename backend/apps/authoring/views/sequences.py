@@ -67,7 +67,7 @@ def create_sequence(request):
                     name=name,
                     chapter=chapter,
                     creator=request.user,
-                    status='EN_COURS'
+                    status='DRAFT'
                 )
                 messages.success(request, "Séquence créée avec succès.")
             except Chapter.DoesNotExist:
@@ -190,7 +190,7 @@ def session_construction_guide(request, sequence_id):
     """Display the session guide and append imported sessions to the sequence."""
     editable_sequences = Sequence.objects.filter(
         creator=request.user,
-        status__in=["EN_COURS"],
+        status__in=["DRAFT"],
     )
     sequence = get_object_or_404(editable_sequences, pk=sequence_id)
 
@@ -236,7 +236,7 @@ def sessions_generation(request, sequence_id):
         Sequence,
         pk=sequence_id,
         creator=request.user,
-        status="EN_COURS",
+        status="DRAFT",
     )
 
     if request.method == "POST":
@@ -359,7 +359,7 @@ def manage_sequence(request, sequence_id):
             }
 
             if (
-                sequence.status not in {"EN_COURS"}
+                sequence.status not in {"DRAFT"}
                 or not selected_ids.issubset(deletable_ids)
             ):
                 messages.error(
@@ -410,7 +410,7 @@ def manage_sequence(request, sequence_id):
                 )
 
                 if intention_form.is_valid():
-                    if sequence.status != "EN_COURS":
+                    if sequence.status != "DRAFT":
                         intention_form.add_error(
                             None, "Cette séquence n’est plus en brouillon."
                         )
@@ -429,7 +429,7 @@ def manage_sequence(request, sequence_id):
         
         # 2. Handle adding a new session after intention validation
         elif "add_session" in request.POST:
-            if sequence.status != "EN_COURS":
+            if sequence.status != "DRAFT":
                 messages.error(
                     request,
                     "Tu peux ajouter une séance uniquement lorsque la séquence est en cours.",
@@ -509,7 +509,7 @@ def save_sequence_characteristics(request, sequence_id):
         Sequence,
         pk=sequence_id,
         creator=request.user,
-        status="EN_COURS",
+        status="DRAFT",
     )
     form = SequenceIntentionForm(request.POST, instance=sequence)
     for field in form.fields.values():
@@ -525,11 +525,11 @@ def save_sequence_characteristics(request, sequence_id):
 @is_designer
 def delete_sequence(request, sequence_id):
     """
-    Allows the designer to delete a sequence ONLY if it is in EN_COURS status.
+    Allows the designer to delete a sequence ONLY if it is in DRAFT status.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id, creator=request.user)
     
-    if sequence.status == 'EN_COURS':
+    if sequence.status == 'DRAFT':
         sequence.delete()
         messages.success(request, _("La séquence a été supprimée définitivement."))
         return redirect('designer_dashboard')
@@ -545,7 +545,7 @@ def create_variant(request, sequence_id):
     """Create an editable copy of a validated or archived sequence."""
     original = get_object_or_404(Sequence, id=sequence_id)
 
-    if original.status not in {"VALIDEE", "ARCHIVEE"}:
+    if original.status not in {"VALIDATED", "ARCHIVED"}:
         messages.error(
             request,
             _("Seule une séquence validée ou archivée peut être reprise en variante."),

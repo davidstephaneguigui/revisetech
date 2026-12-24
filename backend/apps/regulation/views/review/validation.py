@@ -46,13 +46,13 @@ def invalidate_sequence(request, sequence_id):
     """
     Sends a validated sequence back to work.
 
-    Only ``VALIDEE`` can be invalidated: the four-state model has no validated
+    Only ``VALIDATED`` can be invalidated: the four-state model has no validated
     intention left to cancel, and cancelling a submission is the designer's
     ``cancel_submission``, not a regulator action.
     """
     sequence = get_object_or_404(Sequence, id=sequence_id)
 
-    if sequence.status != "VALIDEE":
+    if sequence.status != "VALIDATED":
         messages.error(request, "Cette action n'est pas autorisée pour cette séquence.")
         return redirect("regulator_dashboard")
 
@@ -83,7 +83,7 @@ def validate_content(request, sequence_id):
     )
     comment = request.POST.get('regulator_comment', '')
 
-    if sequence.status != 'SOUMISE':
+    if sequence.status != 'SUBMITTED':
         return redirect(reverse('regulator_dashboard') + '?section=contents')
 
     try:
@@ -123,7 +123,7 @@ def submit_content(request, sequence_id):
     sequence = get_object_or_404(Sequence, id=sequence_id, creator=request.user)
 
     try:
-        # Use the centralised workflow (checks the EN_COURS -> SOUMISE status)
+        # Use the centralised workflow (checks the DRAFT -> SUBMITTED status)
         workflow.apply(sequence, "submit_content", request.user)
         messages.success(request, "Le contenu de la séquence a été soumis au régulateur pour validation.")
     except (ValueError, PermissionDenied) as e:

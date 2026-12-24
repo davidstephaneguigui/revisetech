@@ -281,7 +281,7 @@ class StudentFollowUpTests(RevisetechTestCase):
         self.assertFalse(Suggestion.objects.exists())
 
     def test_a_class_suggestion_refuses_a_session_outside_the_class(self):
-        other = self.make_sequence(status="VALIDEE", name="Hors classe")
+        other = self.make_sequence(status="VALIDATED", name="Hors classe")
         session = self.make_session(other, is_validated=True)
         self.login(self.teacher)
 
@@ -343,7 +343,7 @@ class StudentFollowUpTests(RevisetechTestCase):
         )
 
     def test_a_sequence_of_another_class_stays_out_of_the_profile(self):
-        other = self.make_sequence(status="VALIDEE", name="Hors classe")
+        other = self.make_sequence(status="VALIDATED", name="Hors classe")
         StudentSequencePlan.objects.create(
             student=self.student,
             sequence=other,

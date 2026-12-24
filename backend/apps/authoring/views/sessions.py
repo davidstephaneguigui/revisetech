@@ -34,7 +34,7 @@ def session_detail_construction_guide(request, session_id):
     """Import an ordered outline and its draft activities into a session."""
     editable_sequences = Sequence.objects.filter(
         creator=request.user,
-        status__in=["EN_COURS"],
+        status__in=["DRAFT"],
     )
     session = get_object_or_404(
         Session,
@@ -95,7 +95,7 @@ def session_generation(request, session_id):
     """Generate a session outline from one editable document."""
     editable_sessions = Session.objects.filter(
         sequence__creator=request.user,
-        sequence__status="EN_COURS",
+        sequence__status="DRAFT",
     ).select_related("sequence__chapter")
     session = get_object_or_404(editable_sessions, pk=session_id)
 
@@ -197,7 +197,7 @@ def activity_generation(request, session_id):
         Session.objects.select_related("sequence__chapter"),
         pk=session_id,
         sequence__creator=request.user,
-        sequence__status="EN_COURS",
+        sequence__status="DRAFT",
     )
     sequence = session.sequence
 
@@ -298,7 +298,7 @@ def activity_construction_guide(request, session_id):
     """Import a validated activity JSON into a draft session."""
     editable_sessions = Session.objects.filter(
         sequence__creator=request.user,
-        sequence__status="EN_COURS",
+        sequence__status="DRAFT",
     ).select_related("sequence__chapter")
     session = get_object_or_404(editable_sessions, pk=session_id)
     sequence = session.sequence
@@ -438,7 +438,7 @@ def edit_session(request, session_id):
     """
     session = get_object_or_404(Session, id=session_id, sequence__creator=request.user)
 
-    if session.sequence.status != "EN_COURS":
+    if session.sequence.status != "DRAFT":
         messages.error(
             request,
             "Une séance peut être modifiée uniquement lorsque la séquence est en cours.",
@@ -481,7 +481,7 @@ def move_session(request, session_id, direction):
     
     session = get_object_or_404(Session, id=session_id, sequence__creator=request.user)
 
-    if session.sequence.status != "EN_COURS":
+    if session.sequence.status != "DRAFT":
         messages.error(
             request,
             "Les séances peuvent être déplacées ou supprimées uniquement lorsque la séquence est en cours.",
@@ -523,7 +523,7 @@ def delete_session(request, session_id):
     """
     session = get_object_or_404(Session, id=session_id, sequence__creator=request.user)
 
-    if session.sequence.status != "EN_COURS":
+    if session.sequence.status != "DRAFT":
         messages.error(
             request,
             "Les séances peuvent être déplacées ou supprimées uniquement lorsque la séquence est en cours.",

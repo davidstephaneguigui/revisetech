@@ -41,20 +41,20 @@ with a mandatory reason, aggregate statistics on validated sequences.
 ## Sequence lifecycle
 
 A sequence moves through four states (`SequenceStatus`, `apps/pedagogy/models.py`):
-`EN_COURS`, `SOUMISE`, `VALIDEE`, `ARCHIVEE`. Every transition goes through
+`DRAFT`, `SUBMITTED`, `VALIDATED`, `ARCHIVED`. Every transition goes through
 `workflow.apply()` (`apps/regulation/workflow.py`), which checks the caller's role
 and the starting state, stamps the dates and writes a `ReviewAction`:
 
 | Action | From | To | Role |
 |---|---|---|---|
-| `submit_content` | EN_COURS | SOUMISE | Concepteur |
-| `cancel_submission` | SOUMISE | EN_COURS | Concepteur |
-| `request_second_review` | SOUMISE | SOUMISE | Régulateur |
-| `validate_content` | SOUMISE | VALIDEE | Régulateur |
-| `reject_content` | SOUMISE | ARCHIVEE | Régulateur |
-| `invalidate_content` | VALIDEE | EN_COURS | Régulateur |
-| `abandon` | VALIDEE | ARCHIVEE | Régulateur |
-| `auto_archive` | SOUMISE | ARCHIVEE | — |
+| `submit_content` | DRAFT | SUBMITTED | Concepteur |
+| `cancel_submission` | SUBMITTED | DRAFT | Concepteur |
+| `request_second_review` | SUBMITTED | SUBMITTED | Régulateur |
+| `validate_content` | SUBMITTED | VALIDATED | Régulateur |
+| `reject_content` | SUBMITTED | ARCHIVED | Régulateur |
+| `invalidate_content` | VALIDATED | DRAFT | Régulateur |
+| `abandon` | VALIDATED | ARCHIVED | Régulateur |
+| `auto_archive` | SUBMITTED | ARCHIVED | — |
 
 A rejection archives the sequence; to rework it, fork it. Validation makes a
 sequence prescriptible, so there is no separate publication step. Chapters,
@@ -73,11 +73,11 @@ are created in `/admin/`, where the add form asks for a single role.
 ## What a student sees
 
 A sequence is visible only if it is assigned to one of the student's classes
-(`can_student_access_sequence`, `apps/classroom/utils.py`): `VALIDEE` for
-everyone, `SOUMISE` only to the class's main teacher, when they created it. An
+(`can_student_access_sequence`, `apps/classroom/utils.py`): `VALIDATED` for
+everyone, `SUBMITTED` only to the class's main teacher, when they created it. An
 activity is reachable when it is selected for the class or local to it, its
 sequence is visible and its session is included. Outside the preview of a
-`SOUMISE` sequence, the session must also be validated, as must the
+`SUBMITTED` sequence, the session must also be validated, as must the
 session-activity link.
 
 ## Getting started

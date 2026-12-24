@@ -79,7 +79,7 @@ def student_profile(request, student_id):
         sequences = Sequence.objects.filter(
             chapter__matiere=matiere,
             classes__students=student,
-            status="VALIDEE",
+            status="VALIDATED",
         ).distinct()
         summary = summarize_sequences(student, sequences)
         if not summary["has_results"]:

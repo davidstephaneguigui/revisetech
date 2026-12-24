@@ -179,7 +179,7 @@ def api_student_progression(request):
             "id": sequence.pk,
             "name": sequence.name,
             "chapter_name": sequence.chapter.name,
-            "is_test": sequence.status == "SOUMISE",
+            "is_test": sequence.status == "SUBMITTED",
             "position": plans[sequence.pk].position if sequence.pk in plans else 0,
             "is_postponed": (
                 plans[sequence.pk].is_postponed if sequence.pk in plans else False
@@ -330,7 +330,7 @@ def api_student_score(request):
     visible_sequences = list(
         Sequence.objects.filter(
             classes__students=subject,
-            status='VALIDEE',
+            status='VALIDATED',
         ).distinct()
     )
     summary = summarize_sequences(subject, visible_sequences)

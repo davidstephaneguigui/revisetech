@@ -17,7 +17,7 @@ class SequenceTests(RevisetechTestCase):
         )
         sequence = Sequence.objects.get(name="Codage")
         self.assertEqual(sequence.creator, self.designer)
-        self.assertEqual(sequence.status, "EN_COURS")
+        self.assertEqual(sequence.status, "DRAFT")
 
     def test_designer_cannot_open_someone_elses_sequence(self):
         sequence = self.make_sequence(creator=self.other_designer)
@@ -32,7 +32,7 @@ class SequenceTests(RevisetechTestCase):
             reverse("manage_sequence", args=[sequence.id]), {**INTENTION, "save_intention": "1"}
         )
         sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "EN_COURS")
+        self.assertEqual(sequence.status, "DRAFT")
         self.assertEqual(sequence.tags, "binaire, logique")
 
     def test_the_new_session_modal_announces_no_notification(self):
@@ -52,7 +52,7 @@ class SequenceTests(RevisetechTestCase):
         )
 
     def test_a_submitted_sequence_hides_the_prompt_guide(self):
-        sequence = self.make_sequence(status="SOUMISE")
+        sequence = self.make_sequence(status="SUBMITTED")
         self.login(self.designer)
         response = self.client.get(reverse("manage_sequence", args=[sequence.id]))
         self.assertNotContains(
@@ -67,7 +67,7 @@ class SequenceTests(RevisetechTestCase):
         self.assertFalse(Sequence.objects.filter(id=sequence.id).exists())
 
     def test_sequence_under_review_cannot_be_deleted(self):
-        sequence = self.make_sequence(status="SOUMISE")
+        sequence = self.make_sequence(status="SUBMITTED")
         self.login(self.designer)
         self.client.post(reverse("delete_sequence", args=[sequence.id]))
         self.assertTrue(Sequence.objects.filter(id=sequence.id).exists())
@@ -76,7 +76,7 @@ class SequenceTests(RevisetechTestCase):
 class SessionTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
-        self.sequence = self.make_sequence(status="EN_COURS")
+        self.sequence = self.make_sequence(status="DRAFT")
         self.first = self.make_session(self.sequence, order=1)
         self.second = self.make_session(self.sequence, order=2)
         self.third = self.make_session(self.sequence, order=3)
@@ -260,7 +260,7 @@ class ValidatedSequenceReadOnlyTests(RevisetechTestCase):
 
 class ForkViewTests(RevisetechTestCase):
     def test_designer_forks_a_validated_sequence(self):
-        original = self.make_sequence(status="VALIDEE")
+        original = self.make_sequence(status="VALIDATED")
         self.make_session(original)
         self.login(self.designer)
 
@@ -269,10 +269,10 @@ class ForkViewTests(RevisetechTestCase):
         variant = original.variants.get()
         self.assertRedirects(response, reverse("manage_sequence", args=[variant.id]))
         self.assertEqual(variant.creator, self.designer)
-        self.assertEqual(variant.status, "EN_COURS")
+        self.assertEqual(variant.status, "DRAFT")
 
     def test_any_designer_can_fork_a_validated_sequence(self):
-        original = self.make_sequence(status="VALIDEE")
+        original = self.make_sequence(status="VALIDATED")
         self.login(self.other_designer)
 
         response = self.client.post(reverse("create_variant", args=[original.id]))
@@ -282,7 +282,7 @@ class ForkViewTests(RevisetechTestCase):
         self.assertEqual(variant.creator, self.other_designer)
 
     def test_designer_cannot_fork_a_draft(self):
-        original = self.make_sequence(status="EN_COURS")
+        original = self.make_sequence(status="DRAFT")
         self.login(self.designer)
 
         response = self.client.post(reverse("create_variant", args=[original.id]))
@@ -291,7 +291,7 @@ class ForkViewTests(RevisetechTestCase):
         self.assertFalse(original.variants.exists())
 
     def test_validated_sequence_page_offers_the_variant_button(self):
-        original = self.make_sequence(status="VALIDEE")
+        original = self.make_sequence(status="VALIDATED")
         self.login(self.designer)
 
         response = self.client.get(reverse("manage_sequence", args=[original.id]))
@@ -299,7 +299,7 @@ class ForkViewTests(RevisetechTestCase):
         self.assertContains(response, reverse("create_variant", args=[original.id]))
 
     def test_draft_sequence_page_has_no_variant_button(self):
-        original = self.make_sequence(status="EN_COURS")
+        original = self.make_sequence(status="DRAFT")
         self.login(self.designer)
 
         response = self.client.get(reverse("manage_sequence", args=[original.id]))
@@ -309,11 +309,11 @@ class ForkViewTests(RevisetechTestCase):
 
 class DesignerValidatedTests(RevisetechTestCase):
     def test_validated_page_splits_own_and_other_sequences_by_chapter(self):
-        mine = self.make_sequence(name="Ma séquence validée", status="VALIDEE")
+        mine = self.make_sequence(name="Ma séquence validée", status="VALIDATED")
         self.make_session(mine, name="Séance validée")
         self.make_sequence(
             name="Autre séquence validée",
-            status="VALIDEE",
+            status="VALIDATED",
             creator=self.other_designer,
         )
         self.make_sequence(name="Brouillon")
@@ -332,10 +332,10 @@ class DesignerValidatedTests(RevisetechTestCase):
         self.designer.save()
         self.other_designer.first_name = "Bob"
         self.other_designer.save()
-        self.make_sequence(name="Ma séquence validée", status="VALIDEE")
+        self.make_sequence(name="Ma séquence validée", status="VALIDATED")
         self.make_sequence(
             name="Autre séquence validée",
-            status="VALIDEE",
+            status="VALIDATED",
             creator=self.other_designer,
         )
         self.login(self.designer)
@@ -366,7 +366,7 @@ class DesignerValidatedTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_a_validated_sequence_returns_to_the_validated_list(self):
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
         self.login(self.designer)
 
         response = self.client.get(
@@ -379,7 +379,7 @@ class DesignerValidatedTests(RevisetechTestCase):
         )
 
     def test_a_draft_sequence_still_returns_to_the_atelier(self):
-        sequence = self.make_sequence(status="EN_COURS")
+        sequence = self.make_sequence(status="DRAFT")
         self.login(self.designer)
 
         response = self.client.get(
@@ -464,7 +464,7 @@ class DesignerAtelierTests(RevisetechTestCase):
         self.assertContains(response, reverse("designer_other_sequences"))
 
     def test_the_atelier_hides_validated_sequences(self):
-        self.make_sequence(name="Séquence validée", status="VALIDEE")
+        self.make_sequence(name="Séquence validée", status="VALIDATED")
         self.login(self.designer)
 
         response = self.client.get(reverse("designer_dashboard"))
@@ -472,8 +472,8 @@ class DesignerAtelierTests(RevisetechTestCase):
         self.assertNotContains(response, "Séquence validée")
 
     def test_the_atelier_shows_submitted_sequences_in_a_separate_accordion(self):
-        self.make_sequence(name="Séquence soumise", status="SOUMISE")
-        self.make_sequence(name="Séquence en cours", status="EN_COURS")
+        self.make_sequence(name="Séquence soumise", status="SUBMITTED")
+        self.make_sequence(name="Séquence en cours", status="DRAFT")
         self.login(self.designer)
 
         response = self.client.get(reverse("designer_dashboard"))
@@ -488,20 +488,20 @@ class DesignerOtherSequencesTests(RevisetechTestCase):
     def test_other_page_lists_submitted_and_in_progress_from_others(self):
         self.make_sequence(
             name="Soumise autre",
-            status="SOUMISE",
+            status="SUBMITTED",
             creator=self.other_designer,
         )
         self.make_sequence(
             name="En cours autre",
-            status="EN_COURS",
+            status="DRAFT",
             creator=self.other_designer,
         )
         self.make_sequence(
             name="Validée autre",
-            status="VALIDEE",
+            status="VALIDATED",
             creator=self.other_designer,
         )
-        self.make_sequence(name="Ma séquence", status="EN_COURS")
+        self.make_sequence(name="Ma séquence", status="DRAFT")
         self.login(self.designer)
 
         response = self.client.get(reverse("designer_other_sequences"))

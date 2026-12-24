@@ -46,7 +46,7 @@ class StudentHomeTests(RevisetechTestCase):
 
     def test_sequences_api_hides_unvalidated_assigned_sequences(self):
         """Exclude unvalidated sequences even when assigned to the student's class."""
-        sequence = self.make_sequence(status="EN_COURS")
+        sequence = self.make_sequence(status="DRAFT")
         self.classe.sequences.add(sequence)
         self.client.force_login(self.student)
 

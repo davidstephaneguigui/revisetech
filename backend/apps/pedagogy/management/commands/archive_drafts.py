@@ -19,7 +19,7 @@ class Command(BaseCommand):
             Sequence.objects.annotate(
                 reference_date=Coalesce("submitted_at", "created_at"),
             )
-            .filter(status="SOUMISE")
+            .filter(status="SUBMITTED")
             .select_related("creator")
         )
         archived_count = 0

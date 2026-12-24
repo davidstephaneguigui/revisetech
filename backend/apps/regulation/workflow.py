@@ -9,14 +9,14 @@ from apps.regulation.models import ReviewAction
 # Format : "action": (statuts_de_depart, statut_d_arrivee, role_requis)
 # A role_requis of None means an automatic action, without a user.
 TRANSITIONS = {
-    "submit_content": ({"EN_COURS"}, "SOUMISE", "Concepteur"),
-    "cancel_submission": ({"SOUMISE"}, "EN_COURS", "Concepteur"),
-    "request_second_review": ({"SOUMISE"}, "SOUMISE", "Régulateur"),
-    "validate_content": ({"SOUMISE"}, "VALIDEE", "Régulateur"),
-    "reject_content": ({"SOUMISE"}, "ARCHIVEE", "Régulateur"),
-    "invalidate_content": ({"VALIDEE"}, "EN_COURS", "Régulateur"),
-    "abandon": ({"VALIDEE"}, "ARCHIVEE", "Régulateur"),
-    "auto_archive": ({"SOUMISE"}, "ARCHIVEE", None),
+    "submit_content": ({"DRAFT"}, "SUBMITTED", "Concepteur"),
+    "cancel_submission": ({"SUBMITTED"}, "DRAFT", "Concepteur"),
+    "request_second_review": ({"SUBMITTED"}, "SUBMITTED", "Régulateur"),
+    "validate_content": ({"SUBMITTED"}, "VALIDATED", "Régulateur"),
+    "reject_content": ({"SUBMITTED"}, "ARCHIVED", "Régulateur"),
+    "invalidate_content": ({"VALIDATED"}, "DRAFT", "Régulateur"),
+    "abandon": ({"VALIDATED"}, "ARCHIVED", "Régulateur"),
+    "auto_archive": ({"SUBMITTED"}, "ARCHIVED", None),
 }
 # Archive reason, derived from the action.
 # Do not confuse with the `reason` parameter of apply(), which describes
@@ -62,7 +62,7 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
 
     if (
         action == "submit_content"
-        and sequence.status == "EN_COURS"
+        and sequence.status == "DRAFT"
         and not has_content_in_every_session(sequence)
     ):
         raise ValueError(
@@ -88,15 +88,15 @@ def apply(sequence, action, user, comment="", reason="OTHER"):
     if comment and action in ["validate_content"]:
         sequence.regulator_comment = comment
 
-    if target == SequenceStatus.VALIDEE:
+    if target == SequenceStatus.VALIDATED:
         sequence.has_unreviewed_changes = False
 
     if target != previous:
         now = timezone.now()
-        sequence.submitted_at = now if target == SequenceStatus.SOUMISE else None
-        sequence.validated_at = now if target == SequenceStatus.VALIDEE else None
-        sequence.archived_at = now if target == SequenceStatus.ARCHIVEE else None
-        if target == SequenceStatus.ARCHIVEE:
+        sequence.submitted_at = now if target == SequenceStatus.SUBMITTED else None
+        sequence.validated_at = now if target == SequenceStatus.VALIDATED else None
+        sequence.archived_at = now if target == SequenceStatus.ARCHIVED else None
+        if target == SequenceStatus.ARCHIVED:
             sequence.archive_reason = ARCHIVE_REASONS[action]
 
     sequence.save()

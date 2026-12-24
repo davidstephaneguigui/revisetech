@@ -32,7 +32,7 @@ from apps.testing import RevisetechTestCase
 class StudentVisibilityTests(RevisetechTestCase):
     def setUp(self):
         self.sequence, self.session, self.quiz = self.make_published_quiz()
-        self.draft = self.make_sequence(status="EN_COURS", name="Brouillon")
+        self.draft = self.make_sequence(status="DRAFT", name="Brouillon")
         self.draft_session = self.make_session(self.draft)
         self.draft_quiz = self.make_quiz(self.draft_session)
         self.login(self.student)
@@ -159,11 +159,11 @@ class DataIntegrityTests(RevisetechTestCase):
         self.assertEqual(Session.objects.filter(order=1).count(), 2)
 
     def test_new_sequence_starts_in_progress(self):
-        self.assertEqual(self.make_sequence().status, "EN_COURS")
+        self.assertEqual(self.make_sequence().status, "DRAFT")
 
     def test_deleting_a_designer_keeps_the_sequences(self):
         """Report 1 (item from 7 November): CASCADE on the creator deletes their content."""
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
 
         self.designer.delete()
 
@@ -177,36 +177,36 @@ class DataIntegrityTests(RevisetechTestCase):
 class ArchiveDraftsCommandTests(RevisetechTestCase):
     def test_archives_a_long_submitted_sequence(self):
         sequence = self.make_sequence(
-            status="SOUMISE",
+            status="SUBMITTED",
             submitted_at=timezone.now() - timedelta(days=100),
         )
         call_command("archive_drafts", stdout=StringIO())
         sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "ARCHIVEE")
+        self.assertEqual(sequence.status, "ARCHIVED")
         self.assertEqual(sequence.archive_reason, "AUTO")
         self.assertTrue(sequence.review_actions.filter(action_type="AUTO_ARCHIVE").exists())
 
     def test_leaves_a_recent_submission_alone(self):
         sequence = self.make_sequence(
-            status="SOUMISE",
+            status="SUBMITTED",
             submitted_at=timezone.now() - timedelta(days=10),
         )
         call_command("archive_drafts", stdout=StringIO())
         sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "SOUMISE")
+        self.assertEqual(sequence.status, "SUBMITTED")
 
     def test_leaves_an_old_draft_alone(self):
-        sequence = self.make_sequence(status="EN_COURS")
+        sequence = self.make_sequence(status="DRAFT")
         Sequence.objects.filter(pk=sequence.pk).update(
             created_at=timezone.now() - timedelta(days=100)
         )
         call_command("archive_drafts", stdout=StringIO())
         sequence.refresh_from_db()
-        self.assertEqual(sequence.status, "EN_COURS")
+        self.assertEqual(sequence.status, "DRAFT")
 
     def test_warns_the_creator_seven_days_before_archiving(self):
         sequence = self.make_sequence(
-            status="SOUMISE",
+            status="SUBMITTED",
             submitted_at=timezone.now() - timedelta(days=84, hours=1),
         )
         call_command("archive_drafts", stdout=StringIO())
@@ -221,7 +221,7 @@ class ArchiveDraftsCommandTests(RevisetechTestCase):
 
     def test_warns_the_creator_twenty_four_hours_before_archiving(self):
         sequence = self.make_sequence(
-            status="SOUMISE",
+            status="SUBMITTED",
             submitted_at=timezone.now() - timedelta(days=89, hours=12),
         )
         call_command("archive_drafts", stdout=StringIO())
@@ -232,7 +232,7 @@ class ArchiveDraftsCommandTests(RevisetechTestCase):
 
     def test_archive_notices_are_not_duplicated(self):
         self.make_sequence(
-            status="SOUMISE",
+            status="SUBMITTED",
             submitted_at=timezone.now() - timedelta(days=84, hours=1),
         )
         call_command("archive_drafts", stdout=StringIO())
@@ -244,7 +244,7 @@ class ArchiveDraftsCommandTests(RevisetechTestCase):
 
 class UnvalidatedActivityTests(RevisetechTestCase):
     def test_student_cannot_open_an_unvalidated_activity(self):
-        sequence = self.make_sequence(status="VALIDEE")
+        sequence = self.make_sequence(status="VALIDATED")
         session = self.make_session(sequence, is_validated=True)
         quiz = self.make_quiz(session)
         self.classe.sequences.add(sequence)
@@ -258,13 +258,13 @@ class UnvalidatedActivityTests(RevisetechTestCase):
 
 class ForkTests(RevisetechTestCase):
     def test_fork_copies_the_sessions_and_links_the_origin(self):
-        original = self.make_sequence(status="VALIDEE")
+        original = self.make_sequence(status="VALIDATED")
         session = self.make_session(original)
         quiz = self.make_quiz(session)
 
         variant = fork_sequence(original, self.other_designer, "Variante pour la 6e B")
 
-        self.assertEqual(variant.status, "EN_COURS")
+        self.assertEqual(variant.status, "DRAFT")
         self.assertEqual(variant.parent_sequence, original)
         self.assertEqual(variant.variant_comment, "Variante pour la 6e B")
         self.assertEqual(variant.creator, self.other_designer)
@@ -275,7 +275,7 @@ class ForkTests(RevisetechTestCase):
         self.assertFalse(copied.session_activities.get().is_validated)
 
     def test_fork_keeps_the_global_activities_only(self):
-        original = self.make_sequence(status="VALIDEE")
+        original = self.make_sequence(status="VALIDATED")
         session = self.make_session(original)
         quiz = self.make_quiz(session)
         self.make_quiz(
@@ -292,7 +292,7 @@ class ForkTests(RevisetechTestCase):
         self.assertEqual(list(copied.activities.all()), [quiz])
 
     def test_fork_keeps_the_session_order(self):
-        original = self.make_sequence(status="VALIDEE")
+        original = self.make_sequence(status="VALIDATED")
         self.make_session(original, order=1, name="Séance A")
         self.make_session(original, order=2, name="Séance B")
 
@@ -304,7 +304,7 @@ class ForkTests(RevisetechTestCase):
         )
 
     def test_fork_copies_the_session_phases(self):
-        original = self.make_sequence(status="VALIDEE")
+        original = self.make_sequence(status="VALIDATED")
         session = self.make_session(original)
         quiz = self.make_quiz(session)
         SessionPhase.objects.create(
@@ -326,7 +326,7 @@ class ForkTests(RevisetechTestCase):
         self.assertEqual(copied.activity, quiz)
 
     def test_fork_copies_the_planned_sessions(self):
-        original = self.make_sequence(status="VALIDEE")
+        original = self.make_sequence(status="VALIDATED")
         PlannedSession.objects.create(
             sequence=original,
             order=1,

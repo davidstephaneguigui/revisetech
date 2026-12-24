@@ -347,7 +347,7 @@ class PreparedSessionsTests(RevisetechTestCase):
 class PreparationPageTests(RevisetechTestCase):
     def setUp(self):
         super().setUp()
-        self.assigned = self.make_sequence(status="VALIDEE", name="Séquence affectée")
+        self.assigned = self.make_sequence(status="VALIDATED", name="Séquence affectée")
         self.session = self.make_session(self.assigned)
         self.classe.sequences.add(self.assigned)
 
@@ -363,7 +363,7 @@ class PreparationPageTests(RevisetechTestCase):
             name="2nde B", level="Seconde", specialty="SNT",
             main_teacher=self.other_teacher,
         )
-        other = self.make_sequence(status="VALIDEE", name="Séquence d'ailleurs")
+        other = self.make_sequence(status="VALIDATED", name="Séquence d'ailleurs")
         foreign.sequences.add(other)
         self.login(self.teacher)
         response = self.client.get(reverse("teacher:preparation"))
@@ -429,7 +429,7 @@ class PreparationPageTests(RevisetechTestCase):
         self.assertEqual((tab["prepared_count"], tab["pending_count"]), (0, 1))
 
     def test_the_default_tab_lists_the_sessions_to_prepare(self):
-        second = self.make_sequence(status="VALIDEE", name="Séquence voisine")
+        second = self.make_sequence(status="VALIDATED", name="Séquence voisine")
         self.make_session(second)
         self.classe.sequences.add(second)
         self.login(self.teacher)
@@ -442,7 +442,7 @@ class PreparationPageTests(RevisetechTestCase):
         )
 
     def test_a_sequence_tab_only_shows_its_own_sessions(self):
-        second = self.make_sequence(status="VALIDEE", name="Séquence voisine")
+        second = self.make_sequence(status="VALIDATED", name="Séquence voisine")
         self.make_session(second, name="Séance voisine")
         self.classe.sequences.add(second)
         self.login(self.teacher)

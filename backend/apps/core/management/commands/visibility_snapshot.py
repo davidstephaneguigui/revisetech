@@ -1,20 +1,20 @@
-"""Photo de non-régression : ce que chaque rôle peut consulter et administrer.
+"""Non-regression snapshot: what each role can view and administer.
 
-La commande enregistre, dans un fichier JSON, le périmètre réel de cinq comptes
-représentatifs avant le refactor du cycle de vie :
+The command writes to a JSON file the actual scope of five representative
+accounts before the lifecycle refactor:
 
-- l'élève : séquences et activités visibles, progression, et la réponse de
-  ``can_student_access_activity`` pour *toutes* les activités de la base ;
-- l'enseignant : pour chaque classe, les séquences prescrites, celles encore
-  prescriptibles, les séances incluses et les activités activées ;
-- le concepteur : ses séquences éditables, celles des autres qu'il consulte,
-  et le nombre de propositions d'activités en attente ;
-- un second concepteur : même périmètre, pour vérifier le contrôle d'auteur
-  (aujourd'hui ``creator=request.user``, demain un test d'authorship) ;
-- le régulateur : les files d'instruction, de second avis et de publication.
+- the student: visible sequences and activities, progress, and the answer of
+  ``can_student_access_activity`` for *every* activity in the database;
+- the teacher: for each class, assigned sequences, still-assignable ones,
+  included sessions and enabled activities;
+- the designer: their editable sequences, those of others they can view,
+  and the number of pending activity proposals;
+- a second designer: same scope, to check authorship control
+  (today ``creator=request.user``, tomorrow an authorship test);
+- the regulator: instruction, second-review and publishing queues.
 
-Relancée après chaque étape avec ``--compare``, la commande signale toute
-différence sous forme de diff unifié.
+Run again after each step with ``--compare``, the command reports any
+difference as a unified diff.
 """
 
 import difflib
@@ -37,10 +37,9 @@ from apps.pedagogy.models import Activity, Sequence
 SCHEMA_VERSION = 1
 
 def users_with_role(role):
-    """Comptes dont l'ensemble des groupes est exactement celui du rôle.
+    """Accounts whose groups are exactly those of the role.
 
-    Sélectionner sur un seul groupe ne suffit plus : tous les comptes ont
-    désormais le groupe Élève.
+    Selecting on a single group is no longer enough: every account now has the Élève group.
     """
     names = ROLE_DEFAULTS[role]
     users = User.objects.all()
@@ -51,8 +50,8 @@ def users_with_role(role):
         users = users.exclude(groups__name__in=extra)
     return users
 
-# Statuts dans lesquels un concepteur peut encore modifier la structure.
-# C'est la règle appliquée par `authoring.views.sequences.session_construction_guide`.
+# Statuses in which a designer can still change the structure.
+# This is the rule applied by `authoring.views.sequences.session_construction_guide`.
 EDITABLE_STATUSES = ("EN_COURS",)
 
 
@@ -84,9 +83,9 @@ class Command(BaseCommand):
         if compare and not compare.exists():
             raise CommandError(f"Photo de référence introuvable : {compare}")
 
-        # Le contexte des templates n'est capturé que lorsque l'environnement
-        # de test est installé (c'est lui qui branche le signal
-        # `template_rendered`). Sous la suite de tests, il l'est déjà et Django
+        # Template context is only captured when the test
+        # environment is installed (it wires the
+        # `template_rendered` signal). Under the test suite it already is and Django
         # refuse un second appel.
         try:
             setup_test_environment()
@@ -109,10 +108,10 @@ class Command(BaseCommand):
     def build_snapshot(self, student_username=None):
         personas = self.pick_personas(student_username)
 
-        # Le client de test s'annonce sous le nom d'hôte "testserver" ; les
-        # sessions en cookie signé évitent d'écrire des lignes dans la table
-        # des sessions à chaque exécution. La connexion doit se faire *après*
-        # le changement de moteur, sinon le cookie n'est plus lisible.
+        # The test client announces itself with host name "testserver"; signed
+        # cookie sessions avoid writing rows to the session
+        # table on each run. Logging in must happen *after*
+        # switching the engine, otherwise the cookie is no longer readable.
         with override_settings(
             ALLOWED_HOSTS=["testserver"],
             SESSION_ENGINE="django.contrib.sessions.backends.signed_cookies",
@@ -144,10 +143,10 @@ class Command(BaseCommand):
     # --------------------------------------------------------------- personas
 
     def pick_personas(self, student_username=None):
-        """Choisit un compte représentatif par colonne du tableau de visibilité.
+        """Choose a representative account per column of the visibility table.
 
-        Les deux concepteurs sont distincts : le second sert à vérifier le
-        contrôle d'auteur, pierre angulaire du refactor.
+        The two designers are distinct: the second is used to check authorship
+        control, the cornerstone of the refactor.
         """
         designer = self.top_user("Concepteur", "created_sequences")
         other_designer = self.top_user(
@@ -188,7 +187,7 @@ class Command(BaseCommand):
             raise CommandError("Aucun compte élève en base : impossible de photographier.")
         return student
 
-    # ---------------------------------------------------------------- élève
+    # ---------------------------------------------------------------- student
 
     def student_snapshot(self, student, client):
         sequences = self.get_json(client, "/eleve/api/sequences/")
@@ -216,10 +215,9 @@ class Command(BaseCommand):
         return response.json()
 
     def get_activity_ids(self, client, sequence_id):
-        """Identifiants d'activités d'une séquence, triés et sans doublon.
+        """Activity ids of a sequence, sorted and deduplicated.
 
-        L'API renvoie une ligne par couple (activité, séance) : une activité
-        rattachée à deux séances de la même séquence apparaîtrait deux fois.
+        The API returns one row per (activity, session) pair: an activity linked to two sessions of the same sequence would appear twice.
         """
         payload = self.get_json(client, f"/eleve/api/sequences/{sequence_id}/activities/")
         return sorted({item["id"] for item in payload})
@@ -227,11 +225,9 @@ class Command(BaseCommand):
     # ----------------------------------------------------------- enseignant
 
     def teacher_snapshot(self, teacher, client):
-        """Périmètre d'un enseignant : prescription par classe et programme.
+        """Teacher scope: assignment per class and programme.
 
-        Les séquences prescrites et prescriptibles viennent de la page de la
-        classe, donc de `get_assignable_sequences` : c'est la règle qu'on veut
-        voir évoluer consciemment.
+        Assigned and assignable sequences come from the class page, hence from `get_assignable_sequences`: this is the rule we want to see change consciously.
         """
         classes = []
         assignable = get_assignable_sequences(teacher)
@@ -265,11 +261,9 @@ class Command(BaseCommand):
     # ----------------------------------------------------------- concepteur
 
     def designer_snapshot(self, designer, client):
-        """Périmètre d'un concepteur, lu dans sa page d'atelier.
+        """Designer scope, read from their workshop page.
 
-        La page ne montre que les chapitres qui contiennent au moins une de ses
-        séquences ; les autres séquences de ces chapitres apparaissent en
-        lecture. `editable` reprend la règle de verrouillage de structure.
+        The page only shows chapters containing at least one of their sequences; other sequences in those chapters appear read-only. `editable` follows the structure-locking rule.
         """
         context = self.get_context(client, reverse("designer_dashboard"))
         mine, others = [], []
@@ -291,10 +285,10 @@ class Command(BaseCommand):
             ).count(),
         }
 
-    # ------------------------------------------------------------ régulateur
+    # ------------------------------------------------------------ regulator
 
     def regulator_snapshot(self, regulator, client):
-        """Files d'instruction du régulateur, telles que sa page les découpe."""
+        """Regulator instruction queues, as split by their page."""
         context = self.get_context(client, reverse("regulator_dashboard"))
         buckets = {
             "pending_contents": [],

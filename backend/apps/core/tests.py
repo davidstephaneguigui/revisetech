@@ -1,4 +1,4 @@
-"""Accueil commun, aide, statistiques générales et réglages de sécurité."""
+"""Shared home, help, global statistics and security settings."""
 
 import json
 import re
@@ -125,7 +125,7 @@ class DashboardHomeTests(RevisetechTestCase):
 
 
 class SpaceHomeRoutesTests(RevisetechTestCase):
-    """Chaque espace a son accueil, ouvert aux comptes qui en portent le rôle."""
+    """Each space has its home, open to accounts holding its role."""
 
     def test_every_space_home_opens_for_its_role(self):
         pages = {
@@ -167,7 +167,7 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
 
 
 class SpaceHomeTests(RevisetechTestCase):
-    """Chaque accueil d'espace ouvre les pages de son espace."""
+    """Each space home opens the pages of its space."""
 
     def test_the_designer_home_no_longer_offers_the_catalogue_button(self):
         self.login(self.designer)
@@ -197,7 +197,7 @@ class SpaceHomeTests(RevisetechTestCase):
 
 
 class MenuTests(RevisetechTestCase):
-    """Le déroulant mène aux espaces, pas aux pages de travail."""
+    """The dropdown leads to spaces, not to work pages."""
 
     def menu(self, user, page):
         self.login(user)
@@ -311,7 +311,7 @@ class VisibilitySnapshotTests(RevisetechTestCase):
         return path, json.loads(path.read_text(encoding="utf-8"))
 
     def test_snapshot_records_sequences_activities_and_access(self):
-        """La photo contient la liste, les activités par séquence et le guichet."""
+        """The snapshot contains the list, activities per sequence and the desk."""
         sequence, _, quiz = self.make_published_quiz()
 
         with TemporaryDirectory() as directory:
@@ -326,7 +326,7 @@ class VisibilitySnapshotTests(RevisetechTestCase):
         self.assertEqual(student["progression"]["total_sequences"], 1)
 
     def test_snapshot_covers_every_role(self):
-        """Les cinq colonnes du tableau de visibilité sont photographiées."""
+        """The five columns of the visibility table are captured."""
         sequence, _, _ = self.make_published_quiz()
 
         with TemporaryDirectory() as directory:
@@ -347,7 +347,7 @@ class VisibilitySnapshotTests(RevisetechTestCase):
         self.assertIn(sequence.id, snapshot["regulator"]["published"])
 
     def test_compare_succeeds_when_nothing_changed(self):
-        """Relancer la comparaison sur sa propre photo ne signale rien."""
+        """Running the comparison again on its own snapshot reports nothing."""
         self.make_published_quiz()
 
         with TemporaryDirectory() as directory:
@@ -358,7 +358,7 @@ class VisibilitySnapshotTests(RevisetechTestCase):
         self.assertIn("Visibilité identique", stdout.getvalue())
 
     def test_compare_fails_when_an_activity_disappears(self):
-        """Retirer une séance du programme fait échouer la comparaison."""
+        """Removing a session from the programme makes the comparison fail."""
         _, session, _ = self.make_published_quiz()
 
         with TemporaryDirectory() as directory:
@@ -379,7 +379,7 @@ class VisibilitySnapshotTests(RevisetechTestCase):
         self.assertIn("La visibilité a changé", str(caught.exception))
 
     def test_default_persona_is_the_student_with_the_most_results(self):
-        """Sans --student, on choisit l'élève au parcours le plus riche."""
+        """Without --student, the student with the richest path is chosen."""
         _, _, quiz = self.make_published_quiz()
         Result.objects.create(student=self.outsider, activity=quiz, score=1, max_score=1)
 
@@ -391,7 +391,7 @@ class VisibilitySnapshotTests(RevisetechTestCase):
 
 class SettingsTests(SimpleTestCase):
     def test_secret_key_is_not_the_one_published_in_the_repository(self):
-        """Rapport 2.6 : la clé secrète est écrite en clair dans settings.py."""
+        """Report 2.6: the secret key is written in plain text in settings.py."""
         self.assertFalse(settings.SECRET_KEY.startswith("django-insecure-"))
 
 
@@ -409,7 +409,7 @@ class HealthCheckTests(RevisetechTestCase):
 
 
 class BreadcrumbHomeTests(RevisetechTestCase):
-    """Le lien « Accueil » du fil d'Ariane ouvre l'espace de la page."""
+    """The « Accueil » breadcrumb link opens the space of the page."""
 
     def breadcrumb(self, page):
         self.login(self.designer)

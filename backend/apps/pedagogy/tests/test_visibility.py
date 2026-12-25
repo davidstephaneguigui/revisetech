@@ -113,6 +113,78 @@ class StudentVisibilityTests(RevisetechTestCase):
         response = self.client.get(reverse("catalogue_sequence", args=[self.subject.id, self.chapter.id, self.sequence.id],))
         self.assertEqual(response.status_code, 302)
 
+    def test_anonymous_activity_page_is_sent_to_login(self):
+        self.client.logout()
+        response = self.client.get(reverse("activity_detail", args=[self.quiz.id]))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response["Location"])
+
+
+class LocalActivityAccessTests(RevisetechTestCase):
+    def setUp(self):
+        self.sequence, self.session, self.quiz = self.make_published_quiz()
+        self.local = Activity.objects.create(
+            title="Exercice local",
+            activity_type="EXERCISE",
+            is_local=True,
+            classe=self.classe,
+            creator=self.teacher,
+        )
+        SessionActivity.objects.create(
+            session=self.session,
+            activity=self.local,
+            is_validated=True,
+        )
+        self.detail_url = reverse("activity_detail", args=[self.local.id])
+        self.quiz_url = reverse("api_get_quiz", args=[self.local.id])
+
+    def test_the_class_teacher_and_author_can_read_the_local_activity(self):
+        for user in (self.teacher, self.regulator, self.admin):
+            with self.subTest(user=user.username):
+                self.login(user)
+                self.assertEqual(self.client.get(self.detail_url).status_code, 200)
+                self.assertEqual(self.client.get(self.quiz_url).status_code, 200)
+
+    def test_an_author_who_is_not_the_class_teacher_can_read_the_local_activity(self):
+        local = Activity.objects.create(
+            title="Exercice local du concepteur",
+            activity_type="EXERCISE",
+            is_local=True,
+            classe=self.classe,
+            creator=self.designer,
+        )
+        SessionActivity.objects.create(
+            session=self.session,
+            activity=local,
+            is_validated=True,
+        )
+        self.login(self.designer)
+        self.assertEqual(
+            self.client.get(reverse("activity_detail", args=[local.id])).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(reverse("api_get_quiz", args=[local.id])).status_code,
+            200,
+        )
+
+    def test_other_staff_cannot_read_the_local_activity(self):
+        for user in (self.other_teacher, self.other_designer):
+            with self.subTest(user=user.username):
+                self.login(user)
+                self.assertEqual(self.client.get(self.detail_url).status_code, 404)
+                self.assertEqual(self.client.get(self.quiz_url).status_code, 403)
+
+    def test_a_student_from_the_class_can_read_the_local_activity(self):
+        ActivitySelection.objects.create(
+            classe=self.classe,
+            activity=self.local,
+            is_used=True,
+        )
+        self.login(self.student)
+        self.assertEqual(self.client.get(self.detail_url).status_code, 200)
+        self.assertEqual(self.client.get(self.quiz_url).status_code, 200)
+
 
 
 class SuggestionReadTests(RevisetechTestCase):

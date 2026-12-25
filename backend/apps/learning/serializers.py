@@ -15,10 +15,26 @@ class QuestionSerializer(serializers.ModelSerializer):
     choices = ChoiceSerializer(many=True, read_only=True)
     items = serializers.SerializerMethodField()
     blank_count = serializers.SerializerMethodField()
+    input_mode = serializers.SerializerMethodField()
+    positions = serializers.SerializerMethodField()
 
     class Meta:
         model = Question
-        fields = ['id', 'text', 'order', 'question_type', 'choices', 'items', 'blank_count']
+        fields = [
+            'id', 'text', 'order', 'question_type', 'choices', 'items',
+            'blank_count', 'input_mode', 'positions',
+        ]
+
+    def get_input_mode(self, obj):
+        return obj.payload.get("input_mode", "text")
+
+    def get_positions(self, obj):
+        if obj.question_type != "POSITION_SLOTS":
+            return []
+        return [
+            position.get("label", "")
+            for position in obj.payload.get("positions", [])
+        ]
 
     def get_items(self, obj):
         if obj.question_type != "ORDER_WORDS":
@@ -43,7 +59,7 @@ class QuizSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Activity
-        fields = ['id', 'title', 'content', 'questions']
+        fields = ['id', 'title', 'context', 'objective', 'content', 'questions']
 
 
 class StudentSequenceSerializer(serializers.ModelSerializer):

@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
+      - name: Audit backend dependencies
+        run: pip install pip-audit && pip-audit -r requirements.txt
+
       - name: Lint backend
         run: ruff check .
 
@@ -55,6 +58,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Audit frontend dependencies
+        # Known advisories remain in Excalidraw's transitive chain; keep the
+        # report visible without blocking every build until Excalidraw updates.
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Lint frontend
         run: npm run lint

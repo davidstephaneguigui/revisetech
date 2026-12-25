@@ -52,7 +52,10 @@ export default function ActivityPlayer() {
         <p>Ce quiz ne contient aucune question.</p>
       ) : (
         <>
-          <h4 className="fw-bold mb-3">{currentResult.quiz.title}</h4>
+          <h4 className="fw-bold mb-2">{currentResult.quiz.title}</h4>
+          {currentResult.quiz.context && (
+            <p className="text-muted mb-3">{currentResult.quiz.context}</p>
+          )}
           <QuizPlayer
             key={activityId}
             activityId={currentResult.quiz.id}

@@ -4,13 +4,14 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer, is_teacher
 from apps.classroom.models import ActivitySelection
 from apps.classroom.utils import get_assignable_sequences
 from apps.learning.catalogue import catalogue_all_activities
-from apps.pedagogy.models import Activity, Session
+from apps.pedagogy.models import Activity, Session, SessionActivity
 from apps.pedagogy.services import (
     READ_ONLY_SEQUENCE_STATUSES,
     activity_is_read_only,
@@ -39,7 +40,14 @@ def propose_activity(request, activity_id):
             messages.success(request, "Votre activité a été proposée au concepteur.")
         else:
             messages.warning(request, "Cette activité est déjà en attente de validation.")
-    return redirect(request.META.get('HTTP_REFERER', 'dashboard_home'))
+    referer = request.META.get("HTTP_REFERER", "")
+    if referer and url_has_allowed_host_and_scheme(
+        referer,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(referer)
+    return redirect("dashboard_home")
 
 
 @transaction.atomic
@@ -47,7 +55,11 @@ def propose_activity(request, activity_id):
 @login_required
 @is_designer
 def handle_proposal(request, proposal_id, action):
-    proposal = get_object_or_404(ActivityProposal, id=proposal_id)
+    proposal = get_object_or_404(
+        ActivityProposal,
+        id=proposal_id,
+        status="PENDING",
+    )
     
     if action == 'accept':
         activity = proposal.activity
@@ -253,7 +265,17 @@ def clone_bank_activity(request, activity_id):
 
     clone = clone_activity(activity, creator=request.user)
     if session is not None:
-        clone.sessions.add(session)
+        last_order = (
+            session.session_activities.order_by("-order")
+            .values_list("order", flat=True)
+            .first()
+            or 0
+        )
+        SessionActivity.objects.create(
+            session=session,
+            activity=clone,
+            order=last_order + 1,
+        )
         flag_activity_sequences_for_review(clone)
     messages.success(request, f"L'activité '{activity.title}' a été clonée.")
     return redirect("edit_activity", activity_id=clone.pk)
@@ -281,7 +303,17 @@ def attach_activity_to_session(request, activity_id):
         messages.error(request, "Choisissez une séance disponible.")
         return redirect("edit_activity", activity_id=activity.pk)
 
-    activity.sessions.add(session)
+    last_order = (
+        session.session_activities.order_by("-order")
+        .values_list("order", flat=True)
+        .first()
+        or 0
+    )
+    SessionActivity.objects.create(
+        session=session,
+        activity=activity,
+        order=last_order + 1,
+    )
     flag_activity_sequences_for_review(activity)
     messages.success(
         request,

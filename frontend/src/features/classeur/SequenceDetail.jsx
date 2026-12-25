@@ -28,6 +28,8 @@ export default function SequenceDetail() {
   const [sessions, setSessions] = useState(null);
   const [activities, setActivities] = useState(null);
   const [error, setError] = useState('');
+  const [openState, setOpenState] = useState({ sequenceId: null, ids: null });
+  const [keepOpen, setKeepOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -77,10 +79,33 @@ export default function SequenceDetail() {
   }
 
   const visibleSessions = (sessions ?? []).filter(
-    (session) =>
-      !session.is_postponed &&
-      (activitiesBySession.get(session.id) ?? []).length > 0
+    (session) => !session.is_postponed
   );
+
+  const openSessions =
+    openState.sequenceId === sequenceId ? openState.ids : null;
+  const highlightedVisibleId = visibleSessions.some(
+    (session) => session.id === highlightedSessionId,
+  )
+    ? highlightedSessionId
+    : null;
+  const currentOpenSessions = openSessions ?? (
+    highlightedVisibleId ? [highlightedVisibleId] : []
+  );
+
+  const setOpenSessions = (ids) => {
+    setOpenState({ sequenceId, ids });
+  };
+
+  const toggleSession = (sessionId) => {
+    if (currentOpenSessions.includes(sessionId)) {
+      setOpenSessions(currentOpenSessions.filter((id) => id !== sessionId));
+    } else {
+      setOpenSessions(
+        keepOpen ? [...currentOpenSessions, sessionId] : [sessionId],
+      );
+    }
+  };
 
   return (
     <div className="container py-3 px-2 mx-auto" style={{ maxWidth: '720px' }}>
@@ -119,12 +144,25 @@ export default function SequenceDetail() {
             <p className="text-muted">Aucune activité dans cette partie.</p>
           )}
 
+          {visibleSessions.length > 1 && (
+            <label className="d-flex align-items-center gap-2 small text-muted mb-2">
+              <input
+                type="checkbox"
+                className="form-check-input mt-0"
+                checked={keepOpen}
+                onChange={(event) => setKeepOpen(event.target.checked)}
+              />
+              Ouvrir plusieurs séances à la fois
+            </label>
+          )}
+
           {visibleSessions.length > 0 && (
             <ul className="list-unstyled mb-0">
               {visibleSessions.map((session) => {
                 const sessionActivities =
                   activitiesBySession.get(session.id) ?? [];
                 const isHighlighted = session.id === highlightedSessionId;
+                const isOpen = currentOpenSessions.includes(session.id);
 
                 return (
                   <li
@@ -136,24 +174,42 @@ export default function SequenceDetail() {
                     }}
                   >
                     <div className="card-body py-2">
-                      <div className="fw-semibold">{session.name}</div>
-                      <ul className="mb-0 mt-2 ps-3 small">
-                        {sessionActivities.map((activity) => (
-                          <li key={activity.id}>
-                            {['QUIZ', 'EXERCISE'].includes(activity.activity_type) ? (
-                              <Link
-                                to={`/classeur/sequence/${sequenceId}/activite/${activity.id}${tab}`}
-                              >
-                                {activity.title}
-                              </Link>
-                            ) : (
-                              <a href={`/activite/${activity.id}/`}>
-                                {activity.title}
-                              </a>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
+                      <button
+                        type="button"
+                        className="btn btn-link p-0 w-100 text-start text-decoration-none text-body d-flex justify-content-between align-items-center gap-2"
+                        aria-expanded={isOpen}
+                        onClick={() => toggleSession(session.id)}
+                      >
+                        <span className="fw-semibold">{session.name}</span>
+                        <span className="small text-muted" aria-hidden="true">
+                          {isOpen ? '▾' : '▸'}
+                        </span>
+                      </button>
+                      {isOpen && (
+                        sessionActivities.length > 0 ? (
+                          <ul className="mb-0 mt-2 ps-3 small">
+                            {sessionActivities.map((activity) => (
+                              <li key={activity.id}>
+                                {['QUIZ', 'EXERCISE'].includes(activity.activity_type) ? (
+                                  <Link
+                                    to={`/classeur/sequence/${sequenceId}/activite/${activity.id}${tab}`}
+                                  >
+                                    {activity.title}
+                                  </Link>
+                                ) : (
+                                  <a href={`/activite/${activity.id}/`}>
+                                    {activity.title}
+                                  </a>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="small text-muted mt-2 mb-0">
+                            Aucune activité disponible dans cette séance.
+                          </p>
+                        )
+                      )}
                     </div>
                   </li>
                 );

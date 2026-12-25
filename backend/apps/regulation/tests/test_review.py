@@ -168,16 +168,30 @@ class SecondReviewTests(RevisetechTestCase):
 
 
 class RegulatorPagesTests(RevisetechTestCase):
-    def test_the_section_breadcrumb_skips_the_regulator_space(self):
+    def test_the_dashboard_breadcrumb_names_the_regulator_space(self):
+        self.login(self.regulator2)
+        response = self.client.get(reverse("regulator_dashboard"))
+        labels = [crumb["label"] for crumb in response.context["breadcrumbs"]]
+        self.assertEqual(labels, ["Accueil", "Espace Régulateur"])
+
+    def test_the_second_review_queue_lists_submitted_requests(self):
+        sequence = self.make_sequence(status="SUBMITTED", name="Second avis")
+        sequence.needs_second_review = True
+        sequence.save(update_fields=["needs_second_review"])
         self.login(self.regulator2)
 
-        for section, label in (("contents", "Contenus"), ("published", "Publiées")):
-            with self.subTest(section=section):
-                response = self.client.get(
-                    reverse("regulator_dashboard"), {"section": section}
-                )
-                labels = [crumb["label"] for crumb in response.context["breadcrumbs"]]
-                self.assertEqual(labels, ["Accueil", label])  
+        response = self.client.get(reverse("regulator_dashboard"))
+
+        self.assertContains(response, "Demandes de second avis (1)")
+        self.assertContains(response, "Second avis")
+
+    def test_old_regulator_dashboards_redirect_to_the_unique_dashboard(self):
+        self.login(self.regulator2)
+        for suffix in ("review/", "publishing/"):
+            with self.subTest(suffix=suffix):
+                response = self.client.get(f"/regulation/{suffix}")
+                self.assertEqual(response.status_code, 301)
+                self.assertEqual(response["Location"], reverse("regulator_dashboard"))
      
     def test_exam_page_opens_for_regulator(self):
         sequence = self.make_sequence(status="SUBMITTED")

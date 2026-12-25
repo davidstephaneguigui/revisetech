@@ -5,10 +5,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from apps.accounts.decorators import get_user_roles, is_designer
-from apps.classroom.utils import can_student_access_activity
+from apps.classroom.utils import (
+    can_student_access_activity,
+    can_view_activity_content,
+)
 
 from ..models import Activity, Chapter, Matiere, Sequence, Session
-from .activities import can_view_unpublished
 
 
 def _catalogue_context(prefix, label):
@@ -237,11 +239,14 @@ def session_detail(request, subject_id, chapter_id, sequence_id, session_id):
     return _session_detail(request, subject_id, chapter_id, sequence_id, session_id)
 
 
+@login_required
 def activity_detail(request, activity_id):
     """Display an activity's content."""
     activity = get_object_or_404(Activity, id=activity_id)
 
-    if not can_view_unpublished(request.user) and not can_student_access_activity(request.user, activity):
+    if not can_view_activity_content(
+        request.user, activity
+    ) and not can_student_access_activity(request.user, activity):
         raise Http404("Vous n’avez pas accès à cette activité.")
 
     questions = None

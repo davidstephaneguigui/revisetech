@@ -129,7 +129,7 @@
         {% elif role == 'Régulateur' %}
             <!-- Contenus (à valider) -->
             <div>
-                <a href="{% url 'regulator_dashboard' %}?section=contents" class="text-decoration-none">
+                <a href="{% url 'regulator_dashboard' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">{% icon "book-open" %}</div>
                         <h5 class="fw-bold text-dark">Séquences à valider</h5>
@@ -139,14 +139,14 @@
                 </a>
             </div>
 
-            <!-- Projets / À publier -->
+            <!-- Séquences validées -->
             <div>
-                <a href="{% url 'regulator_dashboard' %}?section=published" class="text-decoration-none">
+                <a href="{% url 'regulator_dashboard' %}" class="text-decoration-none">
                     <div class="card shadow-sm border-0 h-100 text-center py-4" style="border-radius: 16px;">
                         <div class="fs-1 mb-2">{% icon "rocket" %}</div>
-                        <h5 class="fw-bold text-dark">Séquences publiées</h5>
+                        <h5 class="fw-bold text-dark">Séquences validées</h5>
                         <h2 class="display-5 fw-bold text-published mb-0">{{ published }}</h2>
-                        <p class="text-muted small mb-0">En ligne</p>
+                        <p class="text-muted small mb-0">Prescriptibles</p>
                     </div>
                 </a>
             </div>

@@ -26,7 +26,11 @@ from ..forms import (
     SessionsGenerationForm,
 )
 from ..generation import generate_document
-from ..importing import append_sessions, import_sequence_plan
+from ..importing import (
+    append_sessions,
+    import_sequence_full_plan,
+    import_sequence_plan,
+)
 from ..models import ActivityProposal
 from ..prompts import prompt_text
 
@@ -88,7 +92,7 @@ def construction_guide(request):
         schema_path = (
             Path(__file__).resolve().parents[1]
             / "schemas"
-            / "sequence.schema.json"
+            / "sequence-full.schema.json"
         )
         return FileResponse(
             schema_path.open("rb"),
@@ -102,11 +106,19 @@ def construction_guide(request):
     )
 
     if request.method == "POST" and form.is_valid():
-        sequence = import_sequence_plan(
-            request.user,
-            form.cleaned_data["chapter"],
-            form.cleaned_data["sequence_json"],
-        )
+        plan = form.cleaned_data["sequence_json"]
+        if "sessions" in plan:
+            sequence = import_sequence_full_plan(
+                request.user,
+                form.cleaned_data["chapter"],
+                plan,
+            )
+        else:
+            sequence = import_sequence_plan(
+                request.user,
+                form.cleaned_data["chapter"],
+                plan,
+            )
 
         messages.success(request, "La séquence a été importée en brouillon.")
         return redirect("manage_sequence", sequence_id=sequence.pk)
@@ -115,10 +127,10 @@ def construction_guide(request):
         request,
         "authoring/construction_guide.html",
         {
-            "page_title": "Schéma et prompt de séquence",
+            "page_title": "Schéma et prompt de la séquence complète",
             "import_form": form,
             "import_button": "Créer le brouillon",
-            "schema_filename": "sequence.schema.json",
+            "schema_filename": "sequence-full.schema.json",
             "import_prompt": prompt_text("sequence"),
             "simple_url": reverse("sequence_generation"),
             "simple_label": "Génération directe",
@@ -141,11 +153,18 @@ def sequence_generation(request):
             except GenerationError as error:
                 form.add_error(None, str(error))
             else:
-                sequence = import_sequence_plan(
-                    request.user,
-                    form.cleaned_data["chapter"],
-                    data,
-                )
+                if isinstance(data, dict) and "sessions" in data:
+                    sequence = import_sequence_full_plan(
+                        request.user,
+                        form.cleaned_data["chapter"],
+                        data,
+                    )
+                else:
+                    sequence = import_sequence_plan(
+                        request.user,
+                        form.cleaned_data["chapter"],
+                        data,
+                    )
                 messages.success(
                     request,
                     "La séquence a été générée en brouillon. "

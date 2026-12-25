@@ -122,6 +122,7 @@ class McpToolTests(RevisetechTestCase):
                 "get_prompt",
                 "get_schema",
                 "get_sequence",
+                "import_sequence_full",
                 "import_sequence_plan",
                 "import_session_detail",
                 "list_chapters",
@@ -208,6 +209,7 @@ mcp_server.build_server(FakeUser()).run(transport="stdio")
                 "get_prompt",
                 "get_schema",
                 "get_sequence",
+                "import_sequence_full",
                 "import_sequence_plan",
                 "import_session_detail",
                 "list_chapters",
@@ -243,6 +245,65 @@ class McpImportToolTests(RevisetechTestCase):
 
         with self.assertRaises(ToolError):
             mcp_server.import_sequence_plan(self.designer, self.chapter.pk, plan)
+
+        self.assertFalse(Sequence.objects.exists())
+
+    def test_a_complete_sequence_is_imported_with_its_sessions_and_activities(self):
+        plan = {
+            "schema_version": 1,
+            "sequence": {"name": "Séquence complète"},
+            "sessions": [
+                {
+                    "name": "Séance 1",
+                    "phases": [
+                        {
+                            "name": "Quiz",
+                            "instructions": "Répondre.",
+                            "activity": {
+                                "type": "QUIZ",
+                                "title": "Quiz binaire",
+                                "questions": [
+                                    {
+                                        "text": "Combien vaut 10 ?",
+                                        "choices": [
+                                            {"text": "2", "is_correct": True},
+                                            {"text": "1", "is_correct": False},
+                                        ],
+                                    }
+                                ],
+                            },
+                        }
+                    ],
+                }
+            ],
+        }
+
+        result = mcp_server.import_sequence_full(
+            self.designer, self.chapter.pk, plan
+        )
+
+        sequence = Sequence.objects.get(pk=result["id"])
+        self.assertEqual(result["sessions"], 1)
+        session = sequence.sessions.get()
+        self.assertEqual(session.phases.count(), 1)
+        self.assertEqual(session.phases.get().activity.title, "Quiz binaire")
+
+    def test_a_complete_sequence_without_activity_is_refused(self):
+        plan = {
+            "schema_version": 1,
+            "sequence": {"name": "Séquence vide"},
+            "sessions": [
+                {
+                    "name": "Séance vide",
+                    "phases": [
+                        {"name": "Cours", "instructions": "Écouter."}
+                    ],
+                }
+            ],
+        }
+
+        with self.assertRaises(ToolError):
+            mcp_server.import_sequence_full(self.designer, self.chapter.pk, plan)
 
         self.assertFalse(Sequence.objects.exists())
 

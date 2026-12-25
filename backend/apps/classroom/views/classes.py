@@ -22,6 +22,7 @@ from ..student_import import read_student_workbook
 from ..utils import (
     class_color,
     class_tabs,
+    prepare_sequence_for_class,
 )
 
 
@@ -232,8 +233,7 @@ def class_sequence_detail(request, class_id, sequence_id):
         return redirect('class_detail', class_id=classe.id)
         
     # Create missing tracking rows without breaking the existing order
-    for sess in sequence.sessions.all():
-        SessionCompletion.objects.get_or_create(classe=classe, session=sess)
+    prepare_sequence_for_class(classe, sequence)
 
     # Fetch the sessions in order
     completions = (

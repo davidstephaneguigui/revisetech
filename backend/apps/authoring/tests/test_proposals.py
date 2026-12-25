@@ -221,6 +221,10 @@ class PromptLibraryTests(RevisetechTestCase):
         self.assertIn("input_mode", text)
         self.assertIn("notion", text)
         self.assertIn("correction", text)
+        self.assertIn("350 à 450", text)
+        self.assertIn("list", text)
+        self.assertIn("table", text)
+        self.assertIn("surlignage", text)
 
     def test_the_activity_guide_imports_question_notion_and_correction(self):
         plan = {

@@ -373,28 +373,33 @@
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/course_block"
-          }
+          },
+          "description": "Blocs courts de la page ; privilégier 2 à 3 blocs et des encadrés pour les définitions, méthodes, rappels et synthèses."
         }
-      }
+      },
+      "description": "Page de cours limitée à une vue de smartphone : environ 350 à 450 caractères et 2 à 3 blocs courts."
     },
     "course_block": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "type",
-        "text"
+        "type"
       ],
       "properties": {
         "type": {
           "enum": [
             "heading",
             "paragraph",
+            "list",
+            "table",
             "callout"
-          ]
+          ],
+          "description": "Type de bloc : intertitre, paragraphe, liste, tableau ou encadré."
         },
         "text": {
           "type": "string",
-          "pattern": "\\S"
+          "pattern": "\\S",
+          "description": "Texte du bloc ; accepte **gras**, *italique* et ==surlignage==."
         },
         "title": {
           "type": "string"
@@ -406,8 +411,101 @@
             "success",
             "warning"
           ]
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "description": "Éléments d'une liste à puces."
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "description": "En-têtes d'un tableau."
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "Lignes d'un tableau, chacune avec une cellule par colonne."
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "list"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "text": false,
+              "columns": false,
+              "rows": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "table"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "columns",
+              "rows"
+            ],
+            "properties": {
+              "text": false,
+              "items": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "heading",
+                  "paragraph",
+                  "callout"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "items": false,
+              "columns": false,
+              "rows": false
+            }
+          }
+        }
+      ]
     }
   }
 }

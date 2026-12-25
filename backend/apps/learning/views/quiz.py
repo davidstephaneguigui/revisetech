@@ -24,6 +24,15 @@ from apps.classroom.utils import (
 )
 from apps.learning.badges import refresh_sequence_badge
 from apps.learning.catalogue import can_catalogue_access_activity
+from apps.learning.feedback import (
+    build_bilan,
+    choice_record,
+    fill_blank_record,
+    order_words_record,
+    position_slots_record,
+    skipped_record,
+    written_record,
+)
 from apps.learning.preview import is_catalogue, is_read_only, resolve_subject
 from apps.learning.serializers import QuizSerializer
 from apps.pedagogy.models import Activity, Choice
@@ -88,13 +97,13 @@ def api_submit_quiz(request, activity_id):
     if not isinstance(answers, dict):
         answers = {}
 
-    questions = activity.questions.all()
-    max_score = questions.count()
+    questions = list(activity.questions.all())
+    max_score = len(questions)
 
-    graded = []
+    graded = {}
     for question in questions:
         answer = answers.get(str(question.id))
-        if not answer:
+        if answer in (None, "", []):
             continue
         if question.question_type == "WRITTEN":
             text = str(answer).strip()
@@ -109,22 +118,22 @@ def api_submit_quiz(request, activity_id):
                     status=400,
                 )
             if text:
-                graded.append((question, text))
+                graded[question.id] = ("written", text)
             continue
         if question.question_type == "ORDER_WORDS":
             if isinstance(answer, list):
-                graded.append((question, answer))
+                graded[question.id] = ("order_words", answer)
             continue
         if question.question_type == "FILL_BLANK":
             if isinstance(answer, list):
-                graded.append((question, answer))
+                graded[question.id] = ("fill_blank", answer)
             continue
         if question.question_type == "POSITION_SLOTS":
             if isinstance(answer, list):
-                graded.append((question, answer))
+                graded[question.id] = ("position_slots", answer)
             continue
         try:
-            graded.append((question, question.choices.get(id=answer)))
+            graded[question.id] = ("choice", question.choices.get(id=answer))
         except (Choice.DoesNotExist, ValueError, TypeError):
             continue
 
@@ -137,7 +146,7 @@ def api_submit_quiz(request, activity_id):
             status=400,
         )
 
-    if any(question.question_type == "WRITTEN" for question, _ in graded):
+    if any(kind == "written" for kind, _ in graded.values()):
         now = timezone.now()
         cache_key = WRITTEN_GRADING_CACHE_KEY.format(request.user.pk)
         last_attempt = cache.get(cache_key)
@@ -160,34 +169,20 @@ def api_submit_quiz(request, activity_id):
 
     points = 0.0
     feedbacks = []
-    for question, answer in graded:
-        if question.question_type == "ORDER_WORDS":
-            expected = question.payload.get("words", [])
-            if answer == expected:
-                points += 1
-        elif question.question_type == "FILL_BLANK":
-            expected = [
-                str(item).strip().casefold()
-                for item in question.payload.get("answers", [])
-            ]
-            submitted = [
-                str(item).strip().casefold()
-                for item in answer
-            ]
-            if expected and submitted == expected:
-                points += 1
-        elif question.question_type == "POSITION_SLOTS":
-            expected = [
-                str(item.get("answer", "")).strip().casefold()
-                for item in question.payload.get("positions", [])
-            ]
-            submitted = [
-                str(item).strip().casefold()
-                for item in answer
-            ]
-            if expected and submitted == expected:
-                points += 1
-        elif question.question_type == "WRITTEN":
+    records = []
+    for question in questions:
+        entry = graded.get(question.id)
+        if entry is None:
+            records.append(skipped_record(question))
+            continue
+        kind, answer = entry
+        if kind == "order_words":
+            record, added = order_words_record(question, answer)
+        elif kind == "fill_blank":
+            record, added = fill_blank_record(question, answer)
+        elif kind == "position_slots":
+            record, added = position_slots_record(question, answer)
+        elif kind == "written":
             try:
                 fraction, feedback = score_written_answer(question, answer)
             except WrittenAnswerError:
@@ -201,10 +196,15 @@ def api_submit_quiz(request, activity_id):
             feedback = feedback.strip()
             if feedback:
                 feedbacks.append({"question_id": question.id, "feedback": feedback})
-            points += fraction
-        elif answer.is_correct:
-            points += 1
+            record, added = written_record(
+                question, answer, fraction, feedback
+            )
+        else:
+            record, added = choice_record(question, answer)
+        records.append(record)
+        points += added
 
+    bilan = build_bilan(records)
     # Half a point rounds up, so a half-right answer counts.
     score = int(points + 0.5)
 
@@ -212,7 +212,8 @@ def api_submit_quiz(request, activity_id):
         student=request.user,
         activity=activity,
         score=score,
-        max_score=max_score
+        max_score=max_score,
+        details={"questions": records, "bilan": bilan},
     )
 
     if activity.sessions.exists():
@@ -227,6 +228,8 @@ def api_submit_quiz(request, activity_id):
             'score': score,
             'max_score': max_score,
             'feedback': feedbacks,
+            'questions': records,
+            'bilan': bilan,
         }
     )
 

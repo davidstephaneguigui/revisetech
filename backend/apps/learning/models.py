@@ -9,6 +9,12 @@ class Result(models.Model):
     activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name="results", verbose_name="Activité")
     score = models.IntegerField(verbose_name="Score obtenu")
     max_score = models.IntegerField(verbose_name="Score maximum")
+    details = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name="Détail de la tentative",
+        help_text="Réponses, corrections et bilan par notions de la tentative.",
+    )
     date_attempt = models.DateTimeField(auto_now_add=True, verbose_name="Date de la tentative")
 
     class Meta:

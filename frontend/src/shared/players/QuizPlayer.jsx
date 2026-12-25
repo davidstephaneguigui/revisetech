@@ -12,7 +12,13 @@ export default function QuizPlayer({
   const [answers, setAnswers] = useState({});
   const [isFinished, setIsFinished] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [result, setResult] = useState({ score: 0, max_score: 0, feedback: [] });
+  const [result, setResult] = useState({
+    score: 0,
+    max_score: 0,
+    feedback: [],
+    questions: [],
+    bilan: null,
+  });
 
   useEffect(() => {
     if (propsQuestions) {
@@ -122,12 +128,15 @@ export default function QuizPlayer({
     try {
       const submittedAnswers = {};
       for (const question of questions) {
+        if (!hasAnswered(question)) {
+          continue;
+        }
         const answer = answers[question.id];
         if (question.question_type === 'ORDER_WORDS' && Array.isArray(answer)) {
           submittedAnswers[question.id] = answer.map(
             (index) => question.items[index],
           );
-        } else if (answer !== undefined) {
+        } else {
           submittedAnswers[question.id] = answer;
         }
       }
@@ -141,7 +150,13 @@ export default function QuizPlayer({
       const data = await response.json();
       
       if (data.status === 'success') {
-        setResult({ score: data.score, max_score: data.max_score, feedback: data.feedback || [] });
+        setResult({
+          score: data.score,
+          max_score: data.max_score,
+          feedback: data.feedback || [],
+          questions: data.questions || [],
+          bilan: data.bilan || null,
+        });
         setIsFinished(true);
       } else {
         alert(data.message || "Une erreur est survenue lors de l'envoi du quiz.");
@@ -157,49 +172,158 @@ export default function QuizPlayer({
   if (questions.length === 0) return <div className="text-center p-5">Chargement du quiz...</div>;
 
   if (isFinished) {
-    const percentage = (result.score / result.max_score) * 100;
+    const percentage = result.max_score > 0
+      ? (result.score / result.max_score) * 100
+      : 0;
     const scoreColor = percentage >= 70 ? 'text-success' : (percentage >= 50 ? 'text-warning' : 'text-danger');
-    
-    return (
-      <div className="card shadow-sm border-0 p-5 text-center" style={{ borderRadius: '12px' }}>
-        <h2 className="fw-bold mb-4">Quiz terminé !</h2>
-        <div className={`display-1 fw-bold ${scoreColor} mb-3`}>
-          {result.score} / {result.max_score}
-        </div>
-        <p className="text-muted mb-4">Ton score a bien été enregistré.</p>
+    const bilan = result.bilan;
+    const statusStyles = {
+      correct: { label: 'Juste', badge: 'success', border: 'success' },
+      incorrect: { label: 'Erreur', badge: 'danger', border: 'danger' },
+      skipped: { label: 'Non répondue', badge: 'secondary', border: 'secondary' },
+      partial: { label: 'Partielle', badge: 'warning', border: 'warning' },
+    };
 
-        {result.feedback?.length > 0 && (
-          <div className="text-start mb-4">
-            <h3 className="h6 fw-bold text-muted text-uppercase mb-2">Commentaires</h3>
-            <ul className="list-unstyled d-flex flex-column gap-2 mb-0">
-              {result.feedback.map((item) => {
-                const question = questions.find((candidate) => candidate.id === item.question_id);
-                if (!question) return null;
-                return (
-                  <li key={item.question_id} className="border rounded-3 px-3 py-2 bg-light">
-                    <div className="small fw-semibold mb-1">{question.text}</div>
-                    <div className="small text-muted">{item.feedback}</div>
-                  </li>
-                );
-              })}
-            </ul>
+    return (
+      <div className="card shadow-sm border-0 p-3 p-md-4" style={{ borderRadius: '12px' }}>
+        <div className="text-center mb-4">
+          <h2 className="fw-bold mb-3">Quiz terminé !</h2>
+          <div className={`display-5 fw-bold ${scoreColor} mb-2`}>
+            {result.score} / {result.max_score}
           </div>
+          <p className="text-muted mb-0">Ton score a bien été enregistré.</p>
+        </div>
+
+        {bilan && (
+          <section
+            className="rounded-3 p-3 mb-4"
+            style={{ backgroundColor: '#f8f5ff', borderLeft: '4px solid #6a1b9a' }}
+          >
+            <h3 className="h6 fw-bold text-uppercase mb-2" style={{ color: '#6a1b9a' }}>
+              Bilan
+            </h3>
+            <p className="fw-semibold mb-2">{bilan.summary}</p>
+            <p className="small text-muted mb-2">
+              {bilan.correct} bonne{bilan.correct > 1 ? 's' : ''} réponse{bilan.correct > 1 ? 's' : ''}
+              {' · '}
+              {bilan.incorrect + (bilan.partial || 0)} erreur{bilan.incorrect + (bilan.partial || 0) > 1 ? 's' : ''}
+              {' · '}
+              {bilan.skipped} question{bilan.skipped > 1 ? 's' : ''} passée{bilan.skipped > 1 ? 's' : ''}
+            </p>
+            {bilan.to_review?.length > 0 && (
+              <div className="small">
+                <div className="fw-semibold mb-1">À retravailler :</div>
+                <ul className="mb-0 ps-3">
+                  {bilan.to_review.map((item) => (
+                    <li key={item.question_id} className="mb-1">
+                      <strong>{item.notion}</strong>{' '}
+                      <span className="text-muted">
+                        ({item.status === 'skipped'
+                          ? 'non répondue'
+                          : item.status === 'partial'
+                            ? 'partielle'
+                            : 'à reprendre'})
+                      </span>
+                      {item.correction && <div>{item.correction}</div>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
         )}
-        
+
+        {result.questions?.length > 0 ? (
+          <div className="d-flex flex-column gap-2 mb-4">
+            <h3 className="h6 fw-bold text-muted text-uppercase mb-1">
+              Détail des questions
+            </h3>
+            {result.questions.map((item) => {
+              const style = statusStyles[item.status] || statusStyles.skipped;
+              return (
+                <article
+                  key={item.question_id}
+                  className={`border border-${style.border} rounded-3 p-3`}
+                >
+                  <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+                    <div className="small fw-semibold">
+                      {item.order}. {item.text}
+                    </div>
+                    <span className={`badge text-bg-${style.badge} flex-shrink-0`}>
+                      {style.label}
+                    </span>
+                  </div>
+                  {item.notion && (
+                    <div className="small text-muted mb-1">
+                      Notion : {item.notion}
+                    </div>
+                  )}
+                  {item.status !== 'skipped' && item.submitted && (
+                    <div className="small">
+                      <strong>Ta réponse :</strong> {item.submitted}
+                    </div>
+                  )}
+                  {item.status !== 'correct' && item.expected && (
+                    <div className="small">
+                      <strong>Réponse attendue :</strong> {item.expected}
+                    </div>
+                  )}
+                  {item.errors?.length > 0 && (
+                    <ul className="small mb-1 ps-3">
+                      {item.errors.map((error, index) => (
+                        <li key={index}>
+                          <strong>{error.label} :</strong> {error.submitted}{' '}
+                          (attendu : {error.expected})
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {item.feedback && (
+                    <div className="small text-muted mt-1">{item.feedback}</div>
+                  )}
+                  {item.correction && item.status !== 'correct' && (
+                    <div className="small fst-italic mt-1">{item.correction}</div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          result.feedback?.length > 0 && (
+            <div className="text-start mb-4">
+              <h3 className="h6 fw-bold text-muted text-uppercase mb-2">Commentaires</h3>
+              <ul className="list-unstyled d-flex flex-column gap-2 mb-0">
+                {result.feedback.map((item) => {
+                  const question = questions.find((candidate) => candidate.id === item.question_id);
+                  if (!question) return null;
+                  return (
+                    <li key={item.question_id} className="border rounded-3 px-3 py-2 bg-light">
+                      <div className="small fw-semibold mb-1">{question.text}</div>
+                      <div className="small text-muted">{item.feedback}</div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )
+        )}
+
         <div className="d-flex justify-content-center gap-3">
-           <button 
-             onClick={onComplete} // <-- Uses the onComplete prop
-             className="btn btn-primary rounded-pill px-4"
-             style={{ backgroundColor: '#6a1b9a', borderColor: '#6a1b9a' }}
-           >
-             {completionLabel}
-           </button>
+          <button
+            onClick={onComplete}
+            className="btn btn-primary rounded-pill px-4"
+            style={{ backgroundColor: '#6a1b9a', borderColor: '#6a1b9a' }}
+          >
+            {completionLabel}
+          </button>
         </div>
       </div>
     );
   }
 
   const currentQuestion = questions[currentQuestionIndex];
+  const currentAnswered = hasAnswered(currentQuestion);
+  const answeredCount = questions.filter(hasAnswered).length;
 
   const orderAnswer = Array.isArray(answers[currentQuestion.id])
     ? answers[currentQuestion.id]
@@ -211,9 +335,12 @@ export default function QuizPlayer({
 
   return (
     <div className="card shadow-sm border-0 p-4" style={{ borderRadius: '12px' }}>
-      <div className="d-flex justify-content-between align-items-center mb-4">
+      <div className="d-flex justify-content-between align-items-center mb-2">
         <h5 className="fw-bold text-muted mb-0">Question {currentQuestionIndex + 1} / {questions.length}</h5>
       </div>
+      <p className="small text-muted mb-3">
+        Tu peux passer une question et y revenir avec « Précédent ».
+      </p>
 
       <div
         className="rounded-3 p-3 p-md-4 mb-4"
@@ -359,24 +486,30 @@ export default function QuizPlayer({
         </button>
 
         {currentQuestionIndex < questions.length - 1 ? (
-          <button 
-            className="btn btn-primary rounded-pill px-4" 
+          <button
+            className={`btn rounded-pill px-4 ${currentAnswered ? 'btn-primary' : 'btn-outline-secondary'}`}
             onClick={() => setCurrentQuestionIndex(currentQuestionIndex + 1)}
-            disabled={!hasAnswered(currentQuestion) || isSubmitting}
-            style={{ backgroundColor: '#6a1b9a', borderColor: '#6a1b9a' }}
+            disabled={isSubmitting}
+            style={currentAnswered ? { backgroundColor: '#6a1b9a', borderColor: '#6a1b9a' } : undefined}
           >
-            Suivant
+            {currentAnswered ? 'Suivant' : 'Passer'}
           </button>
         ) : (
-          <button 
-            className="btn btn-success rounded-pill px-4" 
+          <button
+            className="btn btn-success rounded-pill px-4"
             onClick={handleSubmit}
-            disabled={!hasAnswered(currentQuestion) || isSubmitting}
+            disabled={answeredCount === 0 || isSubmitting}
+            title={answeredCount === 0 ? 'Réponds à au moins une question pour terminer.' : undefined}
           >
             {isSubmitting ? 'Envoi en cours...' : 'Terminer le quiz'}
           </button>
         )}
       </div>
+      {currentQuestionIndex === questions.length - 1 && answeredCount === 0 && (
+        <p className="small text-muted text-end mt-2 mb-0">
+          Réponds à au moins une question pour terminer.
+        </p>
+      )}
     </div>
   );
 }

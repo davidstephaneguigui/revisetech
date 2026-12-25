@@ -219,6 +219,40 @@ class PromptLibraryTests(RevisetechTestCase):
         self.assertIn("pages", text)
         self.assertIn("context", text)
         self.assertIn("input_mode", text)
+        self.assertIn("notion", text)
+        self.assertIn("correction", text)
+
+    def test_the_activity_guide_imports_question_notion_and_correction(self):
+        plan = {
+            "schema_version": 1,
+            "title": "Quiz avec notions",
+            "type": "QUIZ",
+            "is_challenge": False,
+            "questions": [
+                {
+                    "text": "Combien vaut 101 en décimal ?",
+                    "notion": "Conversion binaire → décimal",
+                    "correction": "101₂ = 4 + 0 + 1 = 5.",
+                    "choices": [
+                        {"text": "5", "is_correct": True},
+                        {"text": "7", "is_correct": False},
+                    ],
+                }
+            ],
+        }
+        self.login(self.designer)
+        session = self.make_session(
+            self.make_sequence(status="DRAFT"), order=1
+        )
+        response = self.client.post(
+            reverse("activity_construction_guide", args=[session.pk]),
+            {"activity_json": json.dumps(plan)},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question = Activity.objects.get(title="Quiz avec notions").questions.get()
+        self.assertEqual(question.notion, "Conversion binaire → décimal")
+        self.assertEqual(question.correction, "101₂ = 4 + 0 + 1 = 5.")
 
     def test_the_sequence_prompt_asks_for_a_complete_sequence(self):
         text = prompt_text("sequence")

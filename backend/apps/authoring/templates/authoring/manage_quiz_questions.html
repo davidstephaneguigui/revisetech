@@ -116,6 +116,22 @@
                                 <div class="form-text">Mots-clés séparés par des virgules ; pour une réponse écrite uniquement.</div>
                             </div>
                         </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <label for="{{ form.notion.id_for_label }}" class="form-label fw-bold">{{ form.notion.label }}</label>
+                                {{ form.notion }}
+                                <div class="form-text">Utilisée dans le bilan pour indiquer la notion à reprendre.</div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <label for="{{ form.correction.id_for_label }}" class="form-label fw-bold">{{ form.correction.label }}</label>
+                                {{ form.correction }}
+                                <div class="form-text">Courte phrase affichée à l'élève en cas d'erreur ou de question passée.</div>
+                            </div>
+                        </div>
                         <div class="row mb-3">
                             <div class="col-md-12">
                                 <label for="{{ form.order_words.id_for_label }}" class="form-label fw-bold">{{ form.order_words.label }}</label>

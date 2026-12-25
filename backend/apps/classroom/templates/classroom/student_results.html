@@ -97,6 +97,11 @@
                                             {{ result.score }} / {{ result.max_score }}
                                         </span>
                                     </div>
+                                    {% if result.details.bilan.summary %}
+                                        <div class="small text-muted mt-1">
+                                            {{ result.details.bilan.summary }}
+                                        </div>
+                                    {% endif %}
                                 </div>
                             </div>
                         {% empty %}

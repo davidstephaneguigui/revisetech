@@ -49,6 +49,8 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
             question_type="WRITTEN",
             expected_answer="Sa sortie vaut 1 si les deux entrées valent 1.",
             keywords="ET, sortie",
+            notion="Porte ET",
+            correction="Une porte ET vaut 1 seulement pour deux entrées à 1.",
         )
         self.login(self.student)
 
@@ -87,6 +89,15 @@ class WrittenAnswerSubmissionTests(QuizApiMixin, RevisetechTestCase):
             response.json()["feedback"],
             [{"question_id": self.question.id, "feedback": "Bien, à préciser."}],
         )
+        data = response.json()
+        record = data["questions"][0]
+        self.assertEqual(record["status"], "partial")
+        self.assertEqual(record["notion"], "Porte ET")
+        self.assertEqual(
+            record["correction"],
+            "Une porte ET vaut 1 seulement pour deux entrées à 1.",
+        )
+        self.assertIn("à consolider", data["bilan"]["summary"])
 
     def test_an_empty_feedback_is_left_out(self):
         with patch(

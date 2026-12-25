@@ -189,7 +189,17 @@ export default function ArenaHeader({ student = {} }) {
       {isMenuOpen && (
         <div ref={menu} className="position-absolute w-100 bg-white shadow border-top border-bottom">
           <div className="d-flex flex-column p-3 gap-3">
-            
+
+            {/* Installer l'application */}
+            <button
+              type="button"
+              onClick={closeMenu}
+              data-pwa-install
+              className="d-flex justify-content-between align-items-center border-bottom pb-2 bg-transparent border-0 w-100 text-start text-dark"
+            >
+              <span className="text-muted fw-bold">Installer l’application</span>
+            </button>
+
             {/* Langue */}
             <div className="d-flex justify-content-between align-items-center border-bottom pb-2">
               <span className="text-muted fw-bold">Langue</span>

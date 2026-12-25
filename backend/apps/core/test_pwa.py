@@ -86,7 +86,8 @@ class PwaTemplateTests(RevisetechTestCase):
         self.assertContains(response, "pwa/manifest.webmanifest")
         self.assertContains(response, "pwa/apple-touch-icon.png")
         self.assertContains(response, "js/pwa-install.js")
-        self.assertContains(response, "data-pwa-install-root")
+        self.assertContains(response, 'id="dashboardMenu"')
+        self.assertContains(response, "data-pwa-install")
 
     def test_the_templates_carry_the_ios_install_metadata_and_prompt(self):
         for user, page in (
@@ -116,22 +117,29 @@ class PwaTemplateTests(RevisetechTestCase):
                     'name="apple-mobile-web-app-status-bar-style" content="default"',
                 )
                 self.assertContains(response, "js/pwa-install.js")
-                self.assertContains(response, "data-pwa-install-root")
+                self.assertContains(response, 'id="pwa-install-dialog"')
                 self.assertContains(response, "Sur l’écran d’accueil")
 
-    def test_the_login_and_student_home_offer_an_install_button(self):
+    def test_the_install_button_lives_in_the_burger_menu(self):
         login = self.client.get(reverse("login"))
-        self.assertContains(login, 'data-pwa-install')
+        self.assertContains(login, "data-pwa-install")
         self.assertContains(login, "Installer l’application")
-        self.assertGreaterEqual(
-            login.content.decode().count("data-pwa-install"),
-            2,
-        )
+        self.assertNotContains(login, "data-pwa-install-root")
 
         self.login(self.student)
         student_home = self.client.get(reverse("student_home"))
         self.assertContains(student_home, "pwa/manifest-eleve.webmanifest")
         self.assertContains(student_home, "js/pwa-install.js")
+
+        arena_header = (
+            Path(settings.BASE_DIR).parent
+            / "frontend"
+            / "src"
+            / "app"
+            / "ArenaHeader.jsx"
+        ).read_text(encoding="utf-8")
+        self.assertIn("data-pwa-install", arena_header)
+        self.assertIn("Installer l’application", arena_header)
 
         student_hub = (
             Path(settings.BASE_DIR).parent
@@ -141,8 +149,7 @@ class PwaTemplateTests(RevisetechTestCase):
             / "accueil"
             / "StudentHub.jsx"
         ).read_text(encoding="utf-8")
-        self.assertIn("data-pwa-install", student_hub)
-        self.assertIn("Installer l’application", student_hub)
+        self.assertNotIn("data-pwa-install", student_hub)
 
     def test_the_service_worker_is_served_from_the_root(self):
         response = self.client.get("/sw.js")

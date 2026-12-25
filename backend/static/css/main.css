@@ -181,6 +181,25 @@ body {
 .text-published { color: #0dcaf0 !important; }
 .border-published { border-color: #0dcaf0 !important; }
 
+/* Pastilles des activités : type et nature lisibles et distincts */
+.badge-type-course { background-color: #0d6efd !important; color: #fff !important; }
+.badge-type-quiz { background-color: #6a1b9a !important; color: #fff !important; }
+.badge-type-exercise { background-color: #d9480f !important; color: #fff !important; }
+.badge-type-tp { background-color: #0f766e !important; color: #fff !important; }
+.badge-type-whiteboard { background-color: #495057 !important; color: #fff !important; }
+.badge-type-other { background-color: #6c757d !important; color: #fff !important; }
+
+.badge-nature-learning {
+    background-color: #e7f5ff !important;
+    color: #1864ab !important;
+    border: 1px solid #74c0fc !important;
+}
+.badge-nature-practice {
+    background-color: #fff3bf !important;
+    color: #8a5a00 !important;
+    border: 1px solid #ffd43b !important;
+}
+
 /*buttons for folding and unfolding the content of a sequence*/
 button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-chevron-down {
     display: inline-block;

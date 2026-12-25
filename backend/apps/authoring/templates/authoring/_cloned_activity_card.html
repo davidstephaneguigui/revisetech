@@ -7,7 +7,7 @@
                 </a>
             </h4>
             <div class="d-flex flex-wrap gap-1 mb-2">
-                <span class="badge bg-info text-dark">
+                <span class="badge {{ activity.type_badge_class }}">
                     {{ activity.get_activity_type_display }}
                 </span>
                 {% if activity.is_challenge %}

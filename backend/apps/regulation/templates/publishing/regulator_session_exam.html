@@ -37,7 +37,7 @@
                             aria-controls="activity-{{ activity.id }}"
                         >
                             {{ activity.title }}
-                            <span class="badge bg-info text-dark ms-2">
+                            <span class="badge {{ activity.type_badge_class }} ms-2">
                                 {{ activity.get_activity_type_display }}
                             </span>
                             {% if activity.is_challenge %}

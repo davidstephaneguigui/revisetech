@@ -71,8 +71,8 @@
                                 </h4>
 
                                 <div class="d-flex flex-wrap gap-1 mb-2">
-                                    <span class="badge bg-info text-dark">{{ activity.get_activity_type_display }}</span>
-                                    <span class="badge bg-secondary text-white">{{ activity.get_nature_display }}</span>
+                                    <span class="badge {{ activity.type_badge_class }}">{{ activity.get_activity_type_display }}</span>
+                                    <span class="badge {{ activity.nature_badge_class }}">{{ activity.get_nature_display }}</span>
                                     {% if activity.is_challenge %}
                                         <span class="badge rounded-pill" style="background-color: #6a1b9a;">Défi</span>
                                     {% endif %}

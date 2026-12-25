@@ -345,6 +345,25 @@ class Activity(models.Model):
     def __str__(self):
         return f"{self.title} ({self.get_activity_type_display()})"
 
+    @property
+    def type_badge_class(self):
+        """CSS class that distinguishes the activity type badge."""
+        return {
+            "COURSE": "badge-type-course",
+            "QUIZ": "badge-type-quiz",
+            "EXERCISE": "badge-type-exercise",
+            "TP": "badge-type-tp",
+            "WHITEBOARD": "badge-type-whiteboard",
+        }.get(self.activity_type, "badge-type-other")
+
+    @property
+    def nature_badge_class(self):
+        """CSS class that distinguishes learning from practice."""
+        return {
+            "LEARNING": "badge-nature-learning",
+            "PRACTICE": "badge-nature-practice",
+        }.get(self.nature, "badge-nature-learning")
+
     def clean(self):
         """Validate the challenge difficulty and the local/class relation."""
         super().clean()

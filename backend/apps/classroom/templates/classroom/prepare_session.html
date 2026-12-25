@@ -36,7 +36,7 @@
                         <div>
                             <div class="fw-bold">
                                 {{ activity.title }} 
-                                <span class="badge bg-info text-dark ms-1">{{ activity.get_activity_type_display }}</span>
+                                <span class="badge {{ activity.type_badge_class }} ms-1">{{ activity.get_activity_type_display }}</span>
                                 {% if activity.is_local %}
                                     <span class="badge bg-primary ms-1">Local</span>
                                 {% endif %}

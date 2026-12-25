@@ -366,3 +366,42 @@ class AiModalAccessTests(RevisetechTestCase):
         )
         self.assertContains(response, "Le document est envoyé à DeepSeek")
 
+
+
+class ActivityBadgeColorTests(RevisetechTestCase):
+    def setUp(self):
+        super().setUp()
+        self.sequence = self.make_sequence(status="DRAFT")
+        self.session = self.make_session(self.sequence, order=1)
+        self.course = Activity.objects.create(
+            title="Cours coloré",
+            activity_type="COURSE",
+            nature="LEARNING",
+        )
+        self.course.sessions.add(self.session)
+        self.quiz = self.make_quiz(
+            self.session,
+            title="Quiz coloré",
+            nature="PRACTICE",
+        )
+        self.login(self.designer)
+
+    def test_the_session_page_uses_distinct_type_and_nature_badges(self):
+        response = self.client.get(
+            reverse("manage_session", args=[self.sequence.pk, self.session.pk])
+        )
+
+        for css_class in (
+            "badge-type-course",
+            "badge-type-quiz",
+            "badge-nature-learning",
+            "badge-nature-practice",
+        ):
+            self.assertContains(response, css_class)
+
+    def test_the_activity_page_uses_the_type_badge_class(self):
+        response = self.client.get(
+            reverse("activity_detail", args=[self.quiz.id])
+        )
+
+        self.assertContains(response, "badge-type-quiz")

@@ -13,6 +13,27 @@ from apps.pedagogy.services import clone_activity
 from apps.testing import RevisetechTestCase
 
 
+class ActivityBadgeClassTests(RevisetechTestCase):
+    def test_type_and_nature_badge_classes_are_distinct(self):
+        course = Activity.objects.create(
+            title="Cours sur le binaire",
+            activity_type="COURSE",
+            nature="LEARNING",
+        )
+        quiz = Activity.objects.create(
+            title="Quiz sur le binaire",
+            activity_type="QUIZ",
+            nature="PRACTICE",
+        )
+
+        self.assertEqual(course.type_badge_class, "badge-type-course")
+        self.assertEqual(quiz.type_badge_class, "badge-type-quiz")
+        self.assertEqual(course.nature_badge_class, "badge-nature-learning")
+        self.assertEqual(quiz.nature_badge_class, "badge-nature-practice")
+        self.assertNotEqual(course.type_badge_class, quiz.type_badge_class)
+        self.assertNotEqual(course.nature_badge_class, quiz.nature_badge_class)
+
+
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="revisetech-tests-"))
 class ActivityCloneTests(RevisetechTestCase):
     def build_source(self):

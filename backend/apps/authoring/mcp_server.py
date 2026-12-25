@@ -17,13 +17,16 @@ from apps.pedagogy.models import Chapter, Sequence, Session
 
 SCHEMA_DIR = importing.SCHEMA_DIR
 
-SCHEMAS = importing.SCHEMAS
+SCHEMAS = importing.PROMPT_SCHEMAS
 
 INSTRUCTIONS = (
     "Revisetech authoring workspace. Read the JSON schema and the prompt of an "
     "authoring document (sequence, sessions, session_detail or activity), read "
     "the designer's chapters and sequences, and import a validated plan as a "
-    "draft owned by the designer. Never submit or publish. Answer in French."
+    "draft owned by the designer. A complete sequence is one JSON document with "
+    "the sequence, every session, its phases and its activities: prefer "
+    "import_sequence_full so the sequence is never empty for students. Never "
+    "submit or publish. Answer in French."
 )
 
 UNKNOWN_KIND = (
@@ -39,6 +42,8 @@ def require_designer(user):
 
 def get_schema(kind):
     """Return the JSON schema text of one authoring document."""
+    if kind == "sequence_full":
+        kind = "sequence"
     filename = SCHEMAS.get(kind)
     if filename is None:
         raise ToolError(UNKNOWN_KIND)
@@ -52,6 +57,8 @@ def editable_sessions(user):
 
 def get_prompt(user, kind, session_id=None):
     """Return the prompt text of one authoring document."""
+    if kind == "sequence_full":
+        kind = "sequence"
     if kind == "session_detail":
         if session_id is None:
             raise ToolError("session_id is required for the session_detail prompt.")
@@ -152,6 +159,22 @@ def import_sequence_plan(user, chapter_id, plan):
     }
 
 
+def import_sequence_full(user, chapter_id, plan):
+    """Create a complete draft sequence, its sessions and every activity."""
+    chapter = Chapter.objects.filter(pk=chapter_id).first()
+    if chapter is None:
+        raise ToolError(f"Chapter not found: {chapter_id}.")
+    _validated("sequence_full", plan)
+    sequence = importing.import_sequence_full_plan(user, chapter, plan)
+    return {
+        "id": sequence.pk,
+        "name": sequence.name,
+        "status": sequence.status,
+        "sessions": sequence.sessions.count(),
+        "url": reverse("manage_sequence", args=[sequence.pk]),
+    }
+
+
 def append_sessions(user, sequence_id, plan):
     """Append sessions from a plan to one of the designer's draft sequences."""
     sequence = Sequence.objects.filter(
@@ -195,8 +218,9 @@ def build_server(user):
     def get_schema_tool(kind: str) -> str:
         """Return the JSON schema for one authoring document.
 
-        kind is one of sequence, sessions or session_detail. The JSON the
-        assistant produces must validate against this schema.
+        kind is one of sequence (the complete sequence), sessions,
+        session_detail or activity. The JSON the assistant produces must
+        validate against this schema.
         """
         return get_schema(kind)
 
@@ -204,9 +228,10 @@ def build_server(user):
     def get_prompt_tool(kind: str, session_id: int | None = None) -> str:
         """Return the authoring prompt for one document kind.
 
-        kind is one of sequence, sessions or session_detail. session_detail
-        requires session_id, the id of one of the designer's draft sessions,
-        because its prompt names the session and its objective.
+        kind is one of sequence (the complete sequence), sessions,
+        session_detail or activity. session_detail requires session_id, the id
+        of one of the designer's draft sessions, because its prompt names the
+        session and its objective.
         """
         return get_prompt(user, kind, session_id)
 
@@ -238,6 +263,19 @@ def build_server(user):
         for the connected designer; nothing is submitted or published.
         """
         return import_sequence_plan(user, chapter_id, plan)
+
+    @server.tool(name="import_sequence_full")
+    def import_sequence_full_tool(
+        chapter_id: int, plan: dict[str, object]
+    ) -> dict[str, object]:
+        """Validate and import a complete sequence in one call.
+
+        plan must match the complete sequence schema: the sequence, all its
+        sessions, their phases and activities. Use this tool first so the draft
+        is not empty; append_sessions, import_session_detail and the activity
+        tools remain available to add forgotten content.
+        """
+        return import_sequence_full(user, chapter_id, plan)
 
     @server.tool(name="append_sessions")
     def append_sessions_tool(

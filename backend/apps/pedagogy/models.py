@@ -269,6 +269,17 @@ class Activity(models.Model):
         verbose_name="Modalités de mise en œuvre",
         help_text="Matériel nécessaire, organisation et conditions de mise en œuvre.",
     )
+    context = models.TextField(
+        blank=True,
+        verbose_name="Contexte de l'activité",
+        help_text="Très courte phrase pour contextualiser l'exercice ou le quiz.",
+    )
+    pages = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name="Pages de cours",
+        help_text="Pages structurées d'une activité de cours (titres, paragraphes, encadrés).",
+    )
     is_challenge = models.BooleanField(
         default=False,
         verbose_name="Défi",
@@ -444,6 +455,7 @@ class QuestionType(models.TextChoices):
     WRITTEN = "WRITTEN", "Réponse écrite"
     ORDER_WORDS = "ORDER_WORDS", "Mots dans l'ordre"
     FILL_BLANK = "FILL_BLANK", "Texte à trous"
+    POSITION_SLOTS = "POSITION_SLOTS", "Positions réservées"
 
 
 class Question(models.Model):

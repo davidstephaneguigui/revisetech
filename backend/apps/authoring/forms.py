@@ -121,8 +121,11 @@ class SequenceImportForm(forms.Form):
     )
 
     def clean_sequence_json(self):
-        """Check the parsed JSON against the published sequence schema."""
-        return validate_plan("sequence", self.cleaned_data["sequence_json"])
+        """Check the parsed JSON against the sequence or full-sequence schema."""
+        data = self.cleaned_data["sequence_json"]
+        if isinstance(data, dict) and "sessions" in data:
+            return validate_plan("sequence_full", data)
+        return validate_plan("sequence", data)
 
 
 class SequenceGenerationForm(forms.Form):
@@ -281,7 +284,7 @@ class ActivityForm(forms.ModelForm):
     class Meta:
         model = Activity
         fields = [
-            'title', 'activity_type', 'nature', 'modalities',
+            'title', 'activity_type', 'nature', 'modalities', 'context',
             'is_challenge', 'difficulty', 'objective',
             'content', 'external_url', 'file_upload',
         ]
@@ -293,6 +296,10 @@ class ActivityForm(forms.ModelForm):
                 'class': 'form-control',
                 'rows': 2,
                 'placeholder': 'Matériel, organisation, conditions de mise en œuvre...',
+            }),
+            'context': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Très courte phrase de contexte...',
             }),
             'is_challenge': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'difficulty': forms.Select(attrs={'class': 'form-select'}),
@@ -310,6 +317,7 @@ class ActivityForm(forms.ModelForm):
             'activity_type': 'Type d\'activité',
             'nature': 'Nature de l\'activité',
             'modalities': 'Modalités de mise en œuvre',
+            'context': 'Contexte de l\'activité',
             'is_challenge': 'Défi',
             'difficulty': 'Difficulté du défi',
             'objective': 'Objectif du défi',

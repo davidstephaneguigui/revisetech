@@ -2,10 +2,15 @@
 
 from django.urls import reverse
 
-from apps.authoring.importing import import_sequence_plan, import_session_detail
+from apps.authoring.importing import (
+    import_sequence_full_plan,
+    import_sequence_plan,
+    import_session_detail,
+)
 from apps.pedagogy.models import (
     Activity,
     ActivityNature,
+    Question,
     SessionActivity,
 )
 from apps.testing import RevisetechTestCase
@@ -73,6 +78,85 @@ class SessionDesignImportTests(RevisetechTestCase):
         self.assertFalse(link.is_movable)
         self.assertFalse(link.is_postponable)
         self.assertFalse(link.is_deletable)
+
+
+    def test_full_sequence_import_creates_everything_in_one_call(self):
+        data = {
+            "schema_version": 1,
+            "sequence": {
+                "name": "Séquence complète",
+                "objectives": "Objectifs",
+            },
+            "sessions": [
+                {
+                    "name": "Séance unique",
+                    "is_movable": False,
+                    "is_postponable": True,
+                    "phases": [
+                        {
+                            "name": "Cours structuré",
+                            "instructions": "Lire les pages.",
+                            "activity": {
+                                "type": "COURSE",
+                                "title": "Cours en pages",
+                                "nature": "LEARNING",
+                                "pages": [
+                                    {
+                                        "title": "Page 1",
+                                        "blocks": [
+                                            {
+                                                "type": "heading",
+                                                "text": "À retenir",
+                                            },
+                                            {
+                                                "type": "paragraph",
+                                                "text": "Le **binaire** est une base 2.",
+                                            },
+                                        ],
+                                    }
+                                ],
+                            },
+                        },
+                        {
+                            "name": "Question à positions",
+                            "instructions": "Répondre.",
+                            "activity": {
+                                "type": "QUIZ",
+                                "title": "Conversion en binaire",
+                                "nature": "PRACTICE",
+                                "context": "Convertis 2 en binaire.",
+                                "questions": [
+                                    {
+                                        "text": "Place les bits de 2.",
+                                        "question_type": "POSITION_SLOTS",
+                                        "input_mode": "numeric",
+                                        "positions": [
+                                            {"label": "2^1", "answer": "1"},
+                                            {"label": "2^0", "answer": "0"},
+                                        ],
+                                    }
+                                ],
+                            },
+                        },
+                    ],
+                }
+            ],
+        }
+
+        sequence = import_sequence_full_plan(self.designer, self.chapter, data)
+
+        session = sequence.sessions.get()
+        self.assertFalse(session.is_movable)
+        course = Activity.objects.get(title="Cours en pages")
+        self.assertEqual(len(course.pages), 1)
+        quiz = Activity.objects.get(title="Conversion en binaire")
+        self.assertEqual(quiz.context, "Convertis 2 en binaire.")
+        question = Question.objects.get(activity=quiz)
+        self.assertEqual(question.question_type, "POSITION_SLOTS")
+        self.assertEqual(
+            question.payload["positions"][0],
+            {"label": "2^1", "answer": "1"},
+        )
 
 
 class SessionActivityRemovalTests(RevisetechTestCase):

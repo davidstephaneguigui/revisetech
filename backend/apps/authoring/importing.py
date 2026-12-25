@@ -23,6 +23,14 @@ SCHEMAS = {
     "sessions": "session.schema.json",
     "session_detail": "session-detail.schema.json",
     "activity": "activity.schema.json",
+    "sequence_full": "sequence-full.schema.json",
+}
+
+PROMPT_SCHEMAS = {
+    "sequence": "sequence-full.schema.json",
+    "sessions": "session.schema.json",
+    "session_detail": "session-detail.schema.json",
+    "activity": "activity.schema.json",
 }
 
 
@@ -117,6 +125,8 @@ def import_activity_plan(user, session, data):
             activity_type=data["type"],
             nature=nature,
             modalities=data.get("modalities", ""),
+            context=data.get("context", ""),
+            pages=data.get("pages", []),
             is_challenge=data["is_challenge"],
             difficulty=data.get("difficulty") if data["is_challenge"] else None,
             objective=data.get("objective", ""),
@@ -141,6 +151,41 @@ def import_activity_plan(user, session, data):
         sequence.has_unreviewed_changes = True
         sequence.save(update_fields=["has_unreviewed_changes"])
     return activity
+
+
+def import_sequence_full_plan(user, chapter, data):
+    """Create a draft sequence, its sessions and every phase in one call."""
+    planned_sessions = [
+        {
+            "name": session["name"],
+            "objective": session.get("objective", ""),
+            "session_type": session.get("session_type", "COURSE"),
+            "is_movable": session.get("is_movable", True),
+            "is_postponable": session.get("is_postponable", True),
+        }
+        for session in data["sessions"]
+    ]
+    sequence_plan = {
+        "schema_version": 1,
+        "name": data["sequence"]["name"],
+        "objectives": data["sequence"].get("objectives", ""),
+        "modalities": data["sequence"].get("modalities", ""),
+        "tags": data["sequence"].get("tags", ""),
+        "planned_sessions": planned_sessions,
+    }
+    with transaction.atomic():
+        sequence = import_sequence_plan(user, chapter, sequence_plan)
+        sessions = list(sequence.sessions.order_by("order"))
+        for session, session_data in zip(sessions, data["sessions"]):
+            import_session_detail(
+                user,
+                session,
+                {
+                    "schema_version": 1,
+                    "phases": session_data["phases"],
+                },
+            )
+    return sequence
 
 
 def import_session_detail(user, session, data):
@@ -172,6 +217,8 @@ def import_session_detail(user, session, data):
                     activity_type=activity_data["type"],
                     nature=nature,
                     modalities=activity_data.get("modalities", ""),
+                    context=activity_data.get("context", ""),
+                    pages=activity_data.get("pages", []),
                     content=activity_data.get("content", ""),
                     creator=user,
                 )

@@ -48,6 +48,16 @@
           "type": "string",
           "description": "Modalités de mise en œuvre et matériel nécessaire."
         },
+        "context": {
+          "type": "string",
+          "description": "Très courte phrase de contexte affichée avant l'exercice ou le quiz."
+        },
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Pages d'un cours, chacune limitée à une vue d'écran.",
+          "items": {"$ref": "#/$defs/course_page"}
+        },
         "is_movable": {
           "type": "boolean",
           "description": "Indique si l'élève peut déplacer cette activité dans la séance."
@@ -73,8 +83,11 @@
       "if": {"properties": {"type": {"const": "QUIZ"}}},
       "then": {"required": ["questions"]},
       "else": {
-        "required": ["content"],
-        "properties": {"questions": false}
+        "properties": {"questions": false},
+        "anyOf": [
+          {"required": ["content"]},
+          {"required": ["pages"]}
+        ]
       }
     },
     "question": {
@@ -84,8 +97,18 @@
       "properties": {
         "text": {"$ref": "#/$defs/text"},
         "question_type": {
-          "enum": ["CHOICE", "ORDER_WORDS", "FILL_BLANK"],
+          "enum": ["CHOICE", "ORDER_WORDS", "FILL_BLANK", "POSITION_SLOTS"],
           "description": "Type de question ; CHOICE par défaut."
+        },
+        "input_mode": {
+          "enum": ["text", "numeric"],
+          "description": "Clavier attendu pour les champs de saisie."
+        },
+        "positions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/position_slot"},
+          "description": "Emplacements réservés pour une question de numération de position."
         },
         "choices": {
           "type": "array",
@@ -116,7 +139,7 @@
           },
           "then": {
             "required": ["words"],
-            "properties": {"choices": false, "answers": false}
+            "properties": {"choices": false, "answers": false, "positions": false}
           }
         },
         {
@@ -126,7 +149,17 @@
           },
           "then": {
             "required": ["answers"],
-            "properties": {"choices": false, "words": false}
+            "properties": {"choices": false, "words": false, "positions": false}
+          }
+        },
+        {
+          "if": {
+            "required": ["question_type"],
+            "properties": {"question_type": {"const": "POSITION_SLOTS"}}
+          },
+          "then": {
+            "required": ["positions"],
+            "properties": {"choices": false, "words": false, "answers": false}
           }
         },
         {
@@ -141,7 +174,7 @@
           },
           "then": {
             "required": ["choices"],
-            "properties": {"words": false, "answers": false}
+            "properties": {"words": false, "answers": false, "positions": false}
           }
         }
       ]
@@ -153,6 +186,39 @@
       "properties": {
         "text": {"$ref": "#/$defs/text", "maxLength": 255},
         "is_correct": {"type": "boolean"}
+      }
+    },
+    "position_slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "answer"],
+      "properties": {
+        "label": {"type": "string", "minLength": 1},
+        "answer": {"type": "string", "minLength": 1}
+      }
+    },
+    "course_page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blocks"],
+      "properties": {
+        "title": {"type": "string"},
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/course_block"}
+        }
+      }
+    },
+    "course_block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "text"],
+      "properties": {
+        "type": {"enum": ["heading", "paragraph", "callout"]},
+        "text": {"type": "string", "pattern": "\\S"},
+        "title": {"type": "string"},
+        "tone": {"enum": ["primary", "info", "success", "warning"]}
       }
     }
   }

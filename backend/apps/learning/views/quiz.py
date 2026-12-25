@@ -117,6 +117,10 @@ def api_submit_quiz(request, activity_id):
             if isinstance(answer, list):
                 graded.append((question, answer))
             continue
+        if question.question_type == "POSITION_SLOTS":
+            if isinstance(answer, list):
+                graded.append((question, answer))
+            continue
         try:
             graded.append((question, question.choices.get(id=answer)))
         except (Choice.DoesNotExist, ValueError, TypeError):
@@ -163,6 +167,17 @@ def api_submit_quiz(request, activity_id):
             expected = [
                 str(item).strip().casefold()
                 for item in question.payload.get("answers", [])
+            ]
+            submitted = [
+                str(item).strip().casefold()
+                for item in answer
+            ]
+            if expected and submitted == expected:
+                points += 1
+        elif question.question_type == "POSITION_SLOTS":
+            expected = [
+                str(item.get("answer", "")).strip().casefold()
+                for item in question.payload.get("positions", [])
             ]
             submitted = [
                 str(item).strip().casefold()

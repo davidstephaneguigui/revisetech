@@ -1,0 +1,496 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Revisetech — Séquence complète",
+  "description": "Une séquence complète : informations générales, séances ordonnées, phases et activités. Chaque séance doit contenir au moins une activité.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "sequence",
+    "sessions"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "sequence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S",
+          "description": "Titre général de la séquence."
+        },
+        "objectives": {
+          "type": "string",
+          "description": "Objectifs pédagogiques de la séquence."
+        },
+        "modalities": {
+          "type": "string",
+          "description": "Modalités et place dans la progression."
+        },
+        "tags": {
+          "type": "string",
+          "maxLength": 255,
+          "description": "Mots-clés séparés par des virgules."
+        }
+      }
+    },
+    "sessions": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Séances ordonnées, chacune avec ses phases et ses activités.",
+      "items": {
+        "$ref": "#/$defs/full_session"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "instructions"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/text",
+          "maxLength": 200
+        },
+        "duration_minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "objective": {
+          "$ref": "#/$defs/text"
+        },
+        "instructions": {
+          "$ref": "#/$defs/text",
+          "description": "Ce que font l’enseignant et les élèves pendant ce temps."
+        },
+        "activity": {
+          "$ref": "#/$defs/activity"
+        }
+      }
+    },
+    "activity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "title"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "COURSE",
+            "EXERCISE",
+            "TP",
+            "QUIZ",
+            "WHITEBOARD"
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/text",
+          "maxLength": 200
+        },
+        "nature": {
+          "enum": [
+            "LEARNING",
+            "PRACTICE"
+          ],
+          "description": "Nature de l'activité : apprentissage ou pratique."
+        },
+        "modalities": {
+          "type": "string",
+          "description": "Modalités de mise en œuvre et matériel nécessaire."
+        },
+        "context": {
+          "type": "string",
+          "description": "Très courte phrase de contexte affichée avant l'exercice ou le quiz."
+        },
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Pages d'un cours, chacune limitée à une vue d'écran.",
+          "items": {
+            "$ref": "#/$defs/course_page"
+          }
+        },
+        "is_movable": {
+          "type": "boolean",
+          "description": "Indique si l'élève peut déplacer cette activité dans la séance."
+        },
+        "is_postponable": {
+          "type": "boolean",
+          "description": "Indique si l'élève peut mettre cette activité en attente."
+        },
+        "is_deletable": {
+          "type": "boolean",
+          "description": "Indique si le concepteur peut retirer cette activité de la séance."
+        },
+        "content": {
+          "$ref": "#/$defs/text",
+          "description": "Texte du cours, énoncé ou protocole directement utilisable."
+        },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/question"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "type": {
+            "const": "QUIZ"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "questions"
+        ]
+      },
+      "else": {
+        "properties": {
+          "questions": false
+        },
+        "anyOf": [
+          {
+            "required": [
+              "content"
+            ]
+          },
+          {
+            "required": [
+              "pages"
+            ]
+          }
+        ]
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "question_type": {
+          "enum": [
+            "CHOICE",
+            "ORDER_WORDS",
+            "FILL_BLANK",
+            "POSITION_SLOTS"
+          ],
+          "description": "Type de question ; CHOICE par défaut."
+        },
+        "input_mode": {
+          "enum": [
+            "text",
+            "numeric"
+          ],
+          "description": "Clavier attendu pour les champs de saisie."
+        },
+        "positions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/position_slot"
+          },
+          "description": "Emplacements réservés pour une question de numération de position."
+        },
+        "choices": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/choice"
+          },
+          "contains": {
+            "properties": {
+              "is_correct": {
+                "const": true
+              }
+            }
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        "words": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "description": "Mots dans le bon ordre pour une question ORDER_WORDS."
+        },
+        "answers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "description": "Réponses attendues pour une question FILL_BLANK, dans l'ordre des ___."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "question_type"
+            ],
+            "properties": {
+              "question_type": {
+                "const": "ORDER_WORDS"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "words"
+            ],
+            "properties": {
+              "choices": false,
+              "answers": false,
+              "positions": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "question_type"
+            ],
+            "properties": {
+              "question_type": {
+                "const": "FILL_BLANK"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "answers"
+            ],
+            "properties": {
+              "choices": false,
+              "words": false,
+              "positions": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "question_type"
+            ],
+            "properties": {
+              "question_type": {
+                "const": "POSITION_SLOTS"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "positions"
+            ],
+            "properties": {
+              "choices": false,
+              "words": false,
+              "answers": false
+            }
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "not": {
+                  "required": [
+                    "question_type"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "question_type"
+                ],
+                "properties": {
+                  "question_type": {
+                    "const": "CHOICE"
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "choices"
+            ],
+            "properties": {
+              "words": false,
+              "answers": false,
+              "positions": false
+            }
+          }
+        }
+      ]
+    },
+    "choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "is_correct"
+      ],
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/text",
+          "maxLength": 255
+        },
+        "is_correct": {
+          "type": "boolean"
+        }
+      }
+    },
+    "position_slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "answer"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "course_page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "blocks"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/course_block"
+          }
+        }
+      }
+    },
+    "course_block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "heading",
+            "paragraph",
+            "callout"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "title": {
+          "type": "string"
+        },
+        "tone": {
+          "enum": [
+            "primary",
+            "info",
+            "success",
+            "warning"
+          ]
+        }
+      }
+    },
+    "full_session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "phases"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S",
+          "description": "Titre de la séance."
+        },
+        "objective": {
+          "type": "string",
+          "description": "Objectif principal de la séance."
+        },
+        "session_type": {
+          "enum": [
+            "COURSE",
+            "TD",
+            "TP",
+            "PROJECT"
+          ]
+        },
+        "is_movable": {
+          "type": "boolean"
+        },
+        "is_postponable": {
+          "type": "boolean"
+        },
+        "phases": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Temps de travail ordonnés de la séance.",
+          "items": {
+            "$ref": "#/$defs/phase"
+          },
+          "contains": {
+            "type": "object",
+            "required": [
+              "activity"
+            ],
+            "properties": {
+              "activity": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

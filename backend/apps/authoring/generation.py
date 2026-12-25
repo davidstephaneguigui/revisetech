@@ -7,6 +7,12 @@ from .importing import schema_path, validate_plan
 from .prompts import prompt_text
 
 GENERATION_KINDS = ("sequence", "sessions", "session_detail", "activity")
+GENERATION_SCHEMAS = {
+    "sequence": "sequence_full",
+    "sessions": "sessions",
+    "session_detail": "session_detail",
+    "activity": "activity",
+}
 OUTPUT_ENCODING_NOTE = (
     "Le document fourni peut utiliser un autre encodage : rédige la réponse "
     "en UTF-8, accents compris."
@@ -15,7 +21,7 @@ OUTPUT_ENCODING_NOTE = (
 
 def generation_instructions(kind, **context):
     """Return the system message: prompt, encoding note and schema."""
-    schema = schema_path(kind).read_text(encoding="utf-8")
+    schema = schema_path(GENERATION_SCHEMAS[kind]).read_text(encoding="utf-8")
     return (
         f"{prompt_text(kind, **context)}\n\n"
         f"{OUTPUT_ENCODING_NOTE}\n\n"
@@ -35,6 +41,6 @@ def generate_document(kind, document, context="", service=None, **prompt_context
         service=service,
     )
     try:
-        return validate_plan(kind, data)
+        return validate_plan(GENERATION_SCHEMAS[kind], data)
     except ValidationError as error:
         raise GenerationError(error.messages[0]) from error

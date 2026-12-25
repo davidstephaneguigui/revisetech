@@ -45,6 +45,10 @@
                     <form method="post" action="{% url 'class_students' selected_class.pk %}" class="d-flex flex-column flex-grow-1">
                         {% csrf_token %}
                         {{ student_form.as_p }}
+                        <p class="form-text">
+                            L’identifiant de l’élève est généré automatiquement à partir
+                            de son prénom et de son nom.
+                        </p>
                         <div class="mt-3">
                             <h4 class="h6 fw-bold mb-2">Élèves déjà dans la classe ({{ students|length }})</h4>
                             {% if students %}

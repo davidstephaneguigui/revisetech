@@ -97,19 +97,30 @@ class ClassTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual([entry["id"] for entry in response.json()], [sequence.id])
 
-    def test_teacher_cannot_add_a_staff_account_as_student(self):
-        """Report 2.5: any account can be added to a class by its username."""
+    def test_teacher_cannot_enroll_a_staff_account_with_the_same_name(self):
+        self.other_teacher.username = "profvoisin"
+        self.other_teacher.first_name = "Prof"
+        self.other_teacher.last_name = "Voisin"
+        self.other_teacher.save()
         self.login(self.teacher)
+
         self.client.post(
             reverse("class_students", args=[self.classe.id]),
             {
                 "add_student": "1",
-                "username": self.other_teacher.username,
                 "first_name": "Prof",
-                "last_name": "Vo voisin",
+                "last_name": "Voisin",
             },
         )
+
         self.assertNotIn(self.other_teacher, self.classe.students.all())
+        self.assertTrue(
+            self.classe.students.filter(
+                username="profvoisin2",
+                first_name="Prof",
+                last_name="Voisin",
+            ).exists()
+        )
 
     def test_teacher_cannot_add_a_student_who_belongs_to_another_class(self):
         """A teacher cannot take a student who already belongs to a class."""
@@ -119,6 +130,10 @@ class ClassTests(RevisetechTestCase):
             specialty="Générale",
             main_teacher=self.other_teacher,
         )
+        self.outsider.username = "elevevoisin"
+        self.outsider.first_name = "Élève"
+        self.outsider.last_name = "Voisin"
+        self.outsider.save()
         other_class.students.add(self.outsider)
         self.login(self.teacher)
 
@@ -126,7 +141,6 @@ class ClassTests(RevisetechTestCase):
             reverse("class_students", args=[self.classe.id]),
             {
                 "add_student": "1",
-                "username": self.outsider.username,
                 "first_name": "Élève",
                 "last_name": "Voisin",
             },
@@ -140,13 +154,16 @@ class ClassTests(RevisetechTestCase):
 
     def test_teacher_can_add_a_student_who_belongs_to_no_class(self):
         """A classless account can still be added directly."""
+        self.outsider.username = "elevelibre"
+        self.outsider.first_name = "Élève"
+        self.outsider.last_name = "Libre"
+        self.outsider.save()
         self.login(self.teacher)
 
         self.client.post(
             reverse("class_students", args=[self.classe.id]),
             {
                 "add_student": "1",
-                "username": self.outsider.username,
                 "first_name": "Élève",
                 "last_name": "Libre",
             },
@@ -154,33 +171,59 @@ class ClassTests(RevisetechTestCase):
 
         self.assertIn(self.outsider, self.classe.students.all())
 
-    def test_teacher_creates_a_student_with_first_and_last_name(self):
+    def test_teacher_creates_a_student_with_a_generated_username(self):
         self.login(self.teacher)
 
         self.client.post(
             reverse("class_students", args=[self.classe.id]),
             {
                 "add_student": "1",
-                "username": "camille.martin",
+                "username": "identifiant-manuel-ignore",
                 "first_name": "Camille",
                 "last_name": "Martin",
             },
         )
 
-        student = self.classe.students.get(username="camille.martin")
+        student = self.classe.students.get(username="camillemartin")
         self.assertEqual((student.first_name, student.last_name), ("Camille", "Martin"))
+        self.assertFalse(
+            self.classe.students.filter(username="identifiant-manuel-ignore").exists()
+        )
 
-    def test_adding_a_student_requires_first_and_last_name(self):
+    def test_the_generated_username_removes_accents_and_cedillas(self):
         self.login(self.teacher)
 
         self.client.post(
             reverse("class_students", args=[self.classe.id]),
-            {"add_student": "1", "username": "camille.martin"},
+            {
+                "add_student": "1",
+                "first_name": "François",
+                "last_name": "Lefèvre",
+            },
         )
 
-        self.assertFalse(
-            self.classe.students.filter(username="camille.martin").exists()
+        self.assertTrue(
+            self.classe.students.filter(
+                username="francoislefevre",
+                first_name="François",
+                last_name="Lefèvre",
+            ).exists()
         )
+
+    def test_adding_a_student_requires_first_and_last_name(self):
+        self.login(self.teacher)
+        initial_count = self.classe.students.count()
+
+        for data in (
+            {"add_student": "1", "first_name": "Camille"},
+            {"add_student": "1", "last_name": "Martin"},
+        ):
+            with self.subTest(data=data):
+                self.client.post(
+                    reverse("class_students", args=[self.classe.id]),
+                    data,
+                )
+                self.assertEqual(self.classe.students.count(), initial_count)
 
     def test_the_enrollment_page_lists_the_class_students(self):
         self.login(self.teacher)
@@ -192,6 +235,8 @@ class ClassTests(RevisetechTestCase):
         self.assertContains(response, self.student.username)
         self.assertContains(response, 'name="first_name"')
         self.assertContains(response, 'name="last_name"')
+        self.assertNotContains(response, 'name="username"')
+        self.assertContains(response, "généré automatiquement")
         self.assertContains(response, "Élèves déjà dans la classe (1)")
         self.assertLess(
             content.index(self.student.username),

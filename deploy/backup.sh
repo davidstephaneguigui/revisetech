@@ -102,7 +102,8 @@ if [ -n "$BACKUP_S3_BUCKET" ]; then
         "$bundle" \
         || die "Le chiffrement GPG de la sauvegarde a échoué."
     test -s "$encrypted" || die "Le fichier chiffré est vide."
-    gpg --batch --list-packets "$encrypted" >/dev/null 2>&1 \
+    gpg --batch --list-packets "$encrypted" >"$tmp/packets.txt" 2>/dev/null || true
+    grep -q "pubkey enc packet" "$tmp/packets.txt" \
         || die "Le fichier chiffré GPG est illisible."
     ok "bundle chiffré : $bundle_name.gpg"
 

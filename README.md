@@ -4,9 +4,13 @@ A Learning Management System for technology students (initially STI2D), built by
 David Guigui, a contract teacher, around everyday classroom constraints rather
 than institutional ones.
 
-> **Status: active development.** One developer, no CI, no release. The sequence
-> lifecycle refactor is delivered; the designer workspace and notifications are
-> next — see [Roadmap](#roadmap).
+> **Live instance:** <https://revisetech.palneo.fr> — deployed on AWS EC2
+> with HTTPS (Caddy / Let's Encrypt), persistent PostgreSQL and daily S3
+> backups.
+>
+> **Status: active development.** The sequence lifecycle refactor is delivered;
+> see [Roadmap](#roadmap). GitHub Actions runs the backend tests, frontend
+> lint/build and secret scanning on every pull request.
 
 ## Two applications, one database
 

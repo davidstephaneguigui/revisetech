@@ -168,11 +168,24 @@ class SecondReviewTests(RevisetechTestCase):
 
 
 class RegulatorPagesTests(RevisetechTestCase):
-    def test_the_dashboard_breadcrumb_names_the_regulator_space(self):
+    def test_the_regulator_urls_use_the_requested_slugs(self):
+        self.assertEqual(reverse("regulator_space_home"), "/regulation/")
+        self.assertEqual(reverse("regulator_to_validate"), "/regulation/tovalidate/")
+        self.assertEqual(reverse("regulator_validated"), "/regulation/validated/")
+        self.assertEqual(reverse("regulator_results"), "/regulation/results/")
+
+    def test_the_section_breadcrumbs_link_to_the_regulator_home(self):
         self.login(self.regulator2)
-        response = self.client.get(reverse("regulator_dashboard"))
-        labels = [crumb["label"] for crumb in response.context["breadcrumbs"]]
-        self.assertEqual(labels, ["Accueil", "Espace Régulateur"])
+        for name, label in (
+            ("regulator_to_validate", "À valider"),
+            ("regulator_validated", "Séquences validées"),
+        ):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                crumbs = response.context["breadcrumbs"]
+                self.assertEqual([crumb["label"] for crumb in crumbs], ["Accueil", label])
+                self.assertEqual(crumbs[0]["url"], reverse("regulator_space_home"))
+                self.assertNotContains(response, "Espace Régulateur")
 
     def test_the_second_review_queue_lists_submitted_requests(self):
         sequence = self.make_sequence(status="SUBMITTED", name="Second avis")
@@ -180,18 +193,75 @@ class RegulatorPagesTests(RevisetechTestCase):
         sequence.save(update_fields=["needs_second_review"])
         self.login(self.regulator2)
 
-        response = self.client.get(reverse("regulator_dashboard"))
+        response = self.client.get(reverse("regulator_to_validate"))
 
         self.assertContains(response, "Demandes de second avis (1)")
         self.assertContains(response, "Second avis")
 
-    def test_old_regulator_dashboards_redirect_to_the_unique_dashboard(self):
+    def test_the_second_review_is_a_cartouche_of_the_to_validate_page(self):
+        sequence = self.make_sequence(status="SUBMITTED", name="Avis demandé")
+        sequence.needs_second_review = True
+        sequence.save(update_fields=["needs_second_review"])
         self.login(self.regulator2)
-        for suffix in ("review/", "publishing/"):
+
+        to_validate = self.client.get(reverse("regulator_to_validate"))
+        validated = self.client.get(reverse("regulator_validated"))
+
+        self.assertContains(to_validate, "Demandes de second avis (1)")
+        self.assertContains(to_validate, "Avis demandé")
+        self.assertNotContains(validated, "Avis demandé")
+
+    def test_the_queue_pages_use_pill_tabs(self):
+        self.make_sequence(status="SUBMITTED", name="Séquence soumise")
+        self.make_sequence(status="VALIDATED", name="Séquence validée")
+        self.login(self.regulator2)
+
+        for name in ("regulator_to_validate", "regulator_validated"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertContains(response, "nav-pills")
+                self.assertContains(response, 'data-bs-toggle="pill"')
+
+    def test_the_regulator_results_page_is_open_and_protected(self):
+        self.login(self.regulator2)
+        response = self.client.get(reverse("regulator_results"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Suivi des apprentissages")
+
+        self.login(self.student)
+        self.assertEqual(
+            self.client.get(reverse("regulator_results")).status_code,
+            403,
+        )
+
+    def test_old_regulator_dashboards_redirect_to_their_pages(self):
+        self.login(self.regulator2)
+        for suffix, target in (
+            ("review/", "regulator_to_validate"),
+            ("publishing/", "regulator_validated"),
+        ):
             with self.subTest(suffix=suffix):
                 response = self.client.get(f"/regulation/{suffix}")
                 self.assertEqual(response.status_code, 301)
-                self.assertEqual(response["Location"], reverse("regulator_dashboard"))
+                self.assertEqual(response["Location"], reverse(target))
+
+    def test_the_exam_breadcrumb_links_to_the_section_and_home(self):
+        sequence = self.make_sequence(status="VALIDATED", name="Validée")
+        self.login(self.regulator2)
+
+        response = self.client.get(
+            reverse("regulator_sequence_exam", args=[sequence.id]),
+            {"type": "validated"},
+        )
+
+        crumbs = response.context["breadcrumbs"]
+        self.assertEqual(
+            [crumb["label"] for crumb in crumbs],
+            ["Accueil", "Séquences validées", "Validée"],
+        )
+        self.assertEqual(crumbs[0]["url"], reverse("regulator_space_home"))
+        self.assertEqual(crumbs[1]["url"], reverse("regulator_validated"))
+        self.assertNotContains(response, "Espace Régulateur")
      
     def test_exam_page_opens_for_regulator(self):
         sequence = self.make_sequence(status="SUBMITTED")
@@ -236,10 +306,7 @@ class RegulatorPagesTests(RevisetechTestCase):
         self.make_quiz(second, title="Quiz 3")
         self.login(self.regulator2)
 
-        response = self.client.get(
-            reverse("regulator_dashboard"),
-            {"section": "contents"},
-        )
+        response = self.client.get(reverse("regulator_to_validate"))
 
         self.assertContains(response, "row-cols-lg-4")
         self.assertContains(response, "2 séances")
@@ -260,10 +327,7 @@ class RegulatorPagesTests(RevisetechTestCase):
         second.sequences.add(sequence)
         self.login(self.regulator2)
 
-        response = self.client.get(
-            reverse("regulator_dashboard"),
-            {"section": "published"},
-        )
+        response = self.client.get(reverse("regulator_validated"))
 
         self.assertContains(response, "row-cols-lg-4")
         self.assertContains(response, "Prescrit à 2 classes")

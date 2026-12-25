@@ -3,6 +3,7 @@
   "short_name": "Revisetech",
   "description": "Plateforme d'apprentissage et de révision.",
   "lang": "fr",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

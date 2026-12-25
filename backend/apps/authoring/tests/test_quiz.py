@@ -177,6 +177,80 @@ class ActivityAndQuizTests(RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(exercise.questions.exists())
 
+    def test_designer_adds_a_position_slots_question(self):
+        exercise = Activity.objects.create(
+            title="Conversion en binaire",
+            activity_type="EXERCISE",
+        )
+        exercise.sessions.add(self.session)
+
+        response = self.client.post(
+            reverse("manage_quiz_questions", args=[exercise.id]),
+            {
+                "text": "14(10) = … en binaire.",
+                "order": 1,
+                "question_type": "POSITION_SLOTS",
+                "position_slots": "8 | 1\n4 | 1\n2 | 1\n1 | 0",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question = exercise.questions.get()
+        self.assertEqual(question.question_type, "POSITION_SLOTS")
+        self.assertEqual(
+            question.payload,
+            {
+                "positions": [
+                    {"label": "8", "answer": "1"},
+                    {"label": "4", "answer": "1"},
+                    {"label": "2", "answer": "1"},
+                    {"label": "1", "answer": "0"},
+                ],
+                "input_mode": "numeric",
+            },
+        )
+
+    def test_position_slots_with_letters_use_the_text_keyboard(self):
+        exercise = Activity.objects.create(
+            title="Conversion en hexadécimal",
+            activity_type="EXERCISE",
+        )
+        exercise.sessions.add(self.session)
+
+        response = self.client.post(
+            reverse("manage_quiz_questions", args=[exercise.id]),
+            {
+                "text": "255(10) = … en hexadécimal.",
+                "order": 1,
+                "question_type": "POSITION_SLOTS",
+                "position_slots": "16 | F\n1 | F",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question = exercise.questions.get()
+        self.assertEqual(question.payload["input_mode"], "text")
+
+    def test_position_slots_need_label_and_answer_per_line(self):
+        exercise = Activity.objects.create(
+            title="Positions invalides",
+            activity_type="EXERCISE",
+        )
+        exercise.sessions.add(self.session)
+
+        response = self.client.post(
+            reverse("manage_quiz_questions", args=[exercise.id]),
+            {
+                "text": "Conversion.",
+                "order": 1,
+                "question_type": "POSITION_SLOTS",
+                "position_slots": "8 1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(exercise.questions.exists())
+
     def test_designer_adds_a_question_to_a_quiz(self):
         quiz = Activity.objects.create(
             title="Quiz de fin de séquence",

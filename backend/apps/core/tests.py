@@ -27,7 +27,7 @@ class DashboardHomeTests(RevisetechTestCase):
         expected = {
             "teacher": "teacher_space_home",
             "designer": "designer_space_home",
-            "regulator": "regulator_dashboard",
+            "regulator": "regulator_space_home",
             "student": "student_home",
         }
         for attribute, name in expected.items():
@@ -81,18 +81,23 @@ class DashboardHomeTests(RevisetechTestCase):
         self.assertContains(response, f'href="{reverse("designer_validated")}"')
         self.assertContains(response, f'href="{reverse("apprenticeship_stats")}"')
 
-    def test_regulator_home_shows_the_three_queues(self):
-        self.make_sequence(name="Séquence à examiner", status="DRAFT")
+    def test_regulator_home_is_a_three_tile_grid(self):
+        self.make_sequence(name="Séquence à examiner", status="SUBMITTED")
+        self.make_sequence(name="Séquence validée", status="VALIDATED")
         self.login(self.regulator2)
-        response = self.client.get(reverse("regulator_dashboard"))
+        response = self.client.get(reverse("regulator_space_home"))
 
-        for label in ("À valider", "Demandes de second avis", "Séquences validées"):
+        for label in (
+            "Séquences à valider",
+            "Séquences validées",
+            "Suivi des apprentissages",
+        ):
             self.assertContains(response, label)
+        self.assertContains(response, 'class="space-grid space-grid--three"')
+        self.assertContains(response, f'href="{reverse("regulator_to_validate")}"')
+        self.assertContains(response, f'href="{reverse("regulator_validated")}"')
+        self.assertContains(response, f'href="{reverse("regulator_results")}"')
         self.assertNotContains(response, "Intentions")
-        self.assertContains(
-            response,
-            f'href="{reverse("regulator_dashboard")}"',
-        )
 
     def test_teacher_counters_only_count_own_classes(self):
         self.login(self.teacher)
@@ -130,7 +135,7 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
         pages = {
             "designer": "designer_space_home",
             "teacher": "teacher_space_home",
-            "regulator2": "regulator_dashboard",
+            "regulator2": "regulator_space_home",
         }
         for attribute, name in pages.items():
             with self.subTest(account=attribute):
@@ -141,7 +146,7 @@ class SpaceHomeRoutesTests(RevisetechTestCase):
         pages = {
             "designer": ("designer_space_home", "Concepteur"),
             "teacher": ("teacher_space_home", "Enseignant"),
-            "regulator2": ("regulator_dashboard", "Régulateur"),
+            "regulator2": ("regulator_space_home", "Régulateur"),
         }
         for attribute, (name, role) in pages.items():
             with self.subTest(account=attribute):
@@ -190,11 +195,17 @@ class SpaceHomeTests(RevisetechTestCase):
         self.assertNotContains(response, "Banque des activités")
         self.assertContains(response, f'href="{reverse("teacher_preparation_new")}"')
     
-    def test_the_regulator_dashboard_is_unique(self):
+    def test_the_regulator_working_pages_have_no_title(self):
         self.login(self.regulator2)
-        response = self.client.get(reverse("regulator_dashboard"))
-        self.assertContains(response, "Espace Régulateur")
-        self.assertNotContains(response, "Publication")
+        for name in (
+            "regulator_to_validate",
+            "regulator_validated",
+            "regulator_results",
+        ):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 200)
+                self.assertNotContains(response, "Espace Régulateur")
 
 
 class MenuTests(RevisetechTestCase):
@@ -223,8 +234,8 @@ class MenuTests(RevisetechTestCase):
         self.assertNotIn(f'href="{reverse("teacher_classes")}"', menu)
 
     def test_a_regulator_sees_his_four_spaces(self):
-        menu = self.menu(self.regulator2, "regulator_dashboard")
-        for name in ("student_space_home", "teacher_space_home", "designer_space_home", "regulator_dashboard"):
+        menu = self.menu(self.regulator2, "regulator_space_home")
+        for name in ("student_space_home", "teacher_space_home", "designer_space_home", "regulator_space_home"):
             self.assertIn(f'href="{reverse(name)}"', menu)
         self.assertNotIn("Espace administrateur", menu)
 
@@ -234,11 +245,41 @@ class MenuTests(RevisetechTestCase):
         self.assertNotIn("Espace enseignant", menu)
         self.assertIn("Notifications", menu)
 
+    def test_the_menu_stays_french_whatever_the_browser_language(self):
+        self.login(self.teacher)
+        self.client.cookies["django_language"] = "en"
+        response = self.client.get(
+            reverse("teacher_space_home"),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertContains(response, "Aide")
+        self.assertContains(response, "Déconnexion")
+        self.assertNotContains(response, "Help")
+        self.assertNotContains(response, "Logout")
+
+    def test_the_menu_has_no_language_selector(self):
+        for user, page in (
+            (self.teacher, "teacher_space_home"),
+            (self.designer, "designer_space_home"),
+            (self.student, "join_class"),
+            (None, "login"),
+        ):
+            with self.subTest(account=user.username if user else "anonymous"):
+                if user:
+                    menu = self.menu(user, page)
+                else:
+                    self.client.logout()
+                    html = self.client.get(reverse(page)).content.decode()
+                    menu = html.split('id="dashboardMenu"', 1)[1].split("</nav>", 1)[0]
+                self.assertNotIn("Langue", menu)
+                self.assertNotIn("setlang", menu)
+
     def test_an_administrator_sees_five_spaces(self):
         self.admin.is_staff = True
         self.admin.save()
         menu = self.menu(self.admin, "designer_space_home")
-        for name in ("student_space_home", "teacher_space_home", "designer_space_home", "regulator_dashboard", "admin:index"):
+        for name in ("student_space_home", "teacher_space_home", "designer_space_home", "regulator_space_home", "admin:index"):
             self.assertIn(f'href="{reverse(name)}"', menu)
 
     def test_the_menu_keeps_no_home_entry(self):

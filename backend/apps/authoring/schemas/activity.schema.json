@@ -207,7 +207,7 @@
           "items": {
             "$ref": "#/$defs/position_slot"
           },
-          "description": "Emplacements réservés pour une question de numération de position."
+          "description": "Une case dédiée par position pour une conversion ou une numération de position : label du rang ou du poids, answer du chiffre ou de la lettre attendu."
         },
         "choices": {
           "type": "array",

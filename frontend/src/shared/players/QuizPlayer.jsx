@@ -77,6 +77,14 @@ export default function QuizPlayer({
     });
   };
 
+  const focusPositionSlot = (questionId, index) => {
+    const field = document.getElementById(`position-slot-${questionId}-${index}`);
+    if (field) {
+      field.focus();
+      field.select();
+    }
+  };
+
   const hasAnswered = (question) => {
     const answer = answers[question.id];
     if (question.question_type === 'WRITTEN') {
@@ -426,20 +434,36 @@ export default function QuizPlayer({
           <div className="d-flex flex-wrap align-items-end justify-content-center gap-2">
             {currentQuestion.positions.map((label, index) => (
               <label key={index} className="text-center">
-                <div className="small fw-semibold mb-1">{label}</div>
+                <div className="small fw-semibold text-muted mb-1">{label}</div>
                 <input
+                  id={`position-slot-${currentQuestion.id}-${index}`}
                   type="text"
                   inputMode={currentQuestion.input_mode === 'text' ? 'text' : 'numeric'}
+                  maxLength={1}
+                  autoComplete="off"
                   className="form-control text-center"
                   style={{ width: '3.5rem' }}
                   value={blankAnswer[index] || ''}
-                  onChange={(event) =>
-                    handleBlankChange(
-                      currentQuestion.id,
-                      index,
-                      event.target.value,
-                    )
-                  }
+                  onFocus={(event) => event.target.select()}
+                  onChange={(event) => {
+                    const value = event.target.value.trim().slice(0, 1);
+                    handleBlankChange(currentQuestion.id, index, value);
+                    if (
+                      value
+                      && index < currentQuestion.positions.length - 1
+                    ) {
+                      focusPositionSlot(currentQuestion.id, index + 1);
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'Backspace'
+                      && !(blankAnswer[index] || '')
+                      && index > 0
+                    ) {
+                      focusPositionSlot(currentQuestion.id, index - 1);
+                    }
+                  }}
                   disabled={isSubmitting}
                   aria-label={`Position ${label}`}
                 />

@@ -12,7 +12,7 @@ from apps.testing import RevisetechTestCase, make_user
 SPACES = {
         "teacher_classes": "teacher",
         "designer_dashboard": "designer",
-        "regulator_dashboard": "regulator2",
+        "regulator_space_home": "regulator2",
     }
 
 class RoleTests(RevisetechTestCase):
@@ -77,14 +77,14 @@ class SpaceAccessTests(RevisetechTestCase):
 
     def test_teacher_cannot_open_higher_spaces(self):
         self.login(self.teacher)
-        for url_name in ("designer_dashboard", "regulator_dashboard"):
+        for url_name in ("designer_dashboard", "regulator_space_home"):
             with self.subTest(space=url_name):
                 self.assertEqual(self.client.get(reverse(url_name)).status_code, 403)
 
     def test_designer_cannot_open_regulator_space(self):
         self.login(self.designer)
         self.assertEqual(
-            self.client.get(reverse("regulator_dashboard")).status_code,
+            self.client.get(reverse("regulator_space_home")).status_code,
             403,
         )
 

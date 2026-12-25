@@ -7,4 +7,5 @@ urlpatterns = [
     path('help/', views.help_page, name='help_page'),
     path('stats/', views.apprenticeship_stats, name='apprenticeship_stats'),
     path('healthz', views.healthz, name='healthz'),
+    path('sw.js', views.service_worker, name='service_worker'),
 ]

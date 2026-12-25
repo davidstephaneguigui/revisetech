@@ -296,18 +296,23 @@ class Command(BaseCommand):
     # ------------------------------------------------------------ regulator
 
     def regulator_snapshot(self, regulator, client):
-        """Regulator instruction queues, as split by their page."""
-        context = self.get_context(client, reverse("regulator_dashboard"))
+        """Regulator instruction queues, read from their two pages."""
         buckets = {
             "pending_contents": [],
             "second_reviews": [],
             "published": [],
             "all": [],
         }
+        context = self.get_context(client, reverse("regulator_to_validate"))
         for tab in context["chapter_tabs"]:
-            for key in ("pending_contents", "second_reviews", "published"):
+            for key in ("pending_contents", "second_reviews"):
                 buckets[key].extend(sequence.pk for sequence in tab[key])
             buckets["all"].extend(sequence.pk for sequence in tab["all_sequences"])
+        context = self.get_context(client, reverse("regulator_validated"))
+        for tab in context["chapter_tabs"]:
+            buckets["published"].extend(
+                sequence.pk for sequence in tab["published"]
+            )
         return {key: sorted(set(values)) for key, values in buckets.items()}
 
     # ------------------------------------------------------------------ outils

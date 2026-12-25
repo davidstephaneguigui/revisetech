@@ -36,4 +36,4 @@ def request_second_review(request, sequence_id):
     except (ValueError, PermissionDenied) as exc:
         messages.error(request, str(exc))
 
-    return redirect("regulator_dashboard")
+    return redirect("regulator_to_validate")

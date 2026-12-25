@@ -1,10 +1,12 @@
 import logging
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.contrib.staticfiles import finders
 from django.core.exceptions import PermissionDenied
 from django.db import connection
-from django.http import JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET
@@ -34,6 +36,21 @@ def healthz(request):
     if database_is_ready():
         return JsonResponse({"status": "ok"})
     return JsonResponse({"status": "unavailable"}, status=503)
+
+
+@require_GET
+def service_worker(request):
+    """Serve the PWA service worker at the root so it controls the whole app."""
+    path = finders.find("pwa/sw.js")
+    if not path:
+        raise Http404
+    response = HttpResponse(
+        Path(path).read_bytes(),
+        content_type="application/javascript",
+    )
+    response["Cache-Control"] = "no-cache"
+    response["Service-Worker-Allowed"] = "/"
+    return response
 
 
 @login_required

@@ -12,9 +12,11 @@
     <link rel="manifest" href="{% if user.is_authenticated and pwa_role == 'Élève' %}{% static 'pwa/manifest-eleve.webmanifest' %}{% else %}{% static 'pwa/manifest.webmanifest' %}{% endif %}">
     <meta name="theme-color" content="#6a1b9a">
     <link rel="icon" type="image/svg+xml" href="{% static 'pwa/favicon.svg' %}">
-    <link rel="apple-touch-icon" href="{% static 'pwa/apple-touch-icon.png' %}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'pwa/apple-touch-icon.png' %}">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Revisetech">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     
     <!-- Roboto (assets locaux) -->
     <link rel="stylesheet" href="{% static 'vendor/roboto/roboto.css' %}">
@@ -72,8 +74,11 @@
         {% endblock %}
     </div>
 
+    {% include 'partials/pwa_install.html' %}
+
     <!-- Bootstrap 5 JS -->
     <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+    <script src="{% static 'js/pwa-install.js' %}" defer></script>
     
     
     <!-- Barre de navigation mobile (uniquement pour les élèves) -->

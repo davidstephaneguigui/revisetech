@@ -537,3 +537,20 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
         bottom: .35rem;
     }
 }
+
+.pwa-install {
+    position: fixed;
+    right: 1rem;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    z-index: 1040;
+}
+
+@media (max-width: 767.98px) {
+    .pwa-install {
+        bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    }
+}
+
+#pwa-install-dialog {
+    max-width: min(420px, calc(100% - 2rem));
+}

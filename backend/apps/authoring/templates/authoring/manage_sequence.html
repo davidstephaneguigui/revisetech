@@ -75,30 +75,46 @@
 
             <!-- History of review actions -->
             {% if review_actions %}
-                <div class="card mb-4 shadow-sm border-0 border-start border-5 border-warning" style="border-radius: 12px;">
-                    <div class="card-header bg-white border-0 pt-3 pb-0 position-relative pe-5">
-                        <h5 class="fw-bold text-warning">Historique des révisions</h5>
-                    </div>
-                    <div class="card-body">
-                        <ul class="list-group list-group-flush">
-                            {% for action in review_actions %}
-                                <li class="list-group-item px-0 py-3">
-                                    <div class="d-flex justify-content-between align-items-start">
-                                        <div>
-                                            <span class="badge bg-danger mb-2">{{ action.get_action_type_display }}</span><br>
-                                            <strong class="text-dark">Motif :</strong> {{ action.get_reason_display }}<br>
-                                            <span class="text-muted">{{ action.comment|linebreaksbr }}</span>
+                <section class="card accordion mb-4 shadow-sm border-0 border-start border-5 border-warning" style="border-radius: 12px;">
+                    <h3 class="card-header p-0 border-0">
+                        <button
+                            class="accordion-button collapsed fw-bold text-warning"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#collapseReviewHistory"
+                            aria-controls="collapseReviewHistory"
+                            aria-expanded="false"
+                        >
+                            <span>
+                                <span class="d-block fw-bold text-warning">Historique des révisions</span>
+                                <span class="d-block small text-muted mt-1">
+                                    {{ review_actions|length }} action{{ review_actions|length|pluralize }} de révision
+                                </span>
+                            </span>
+                        </button>
+                    </h3>
+                    <div id="collapseReviewHistory" class="collapse">
+                        <div class="card-body">
+                            <ul class="list-group list-group-flush">
+                                {% for action in review_actions %}
+                                    <li class="list-group-item px-0 py-3">
+                                        <div class="d-flex justify-content-between align-items-start">
+                                            <div>
+                                                <span class="badge bg-danger mb-2">{{ action.get_action_type_display }}</span><br>
+                                                <strong class="text-dark">Motif :</strong> {{ action.get_reason_display }}<br>
+                                                <span class="text-muted">{{ action.comment|linebreaksbr }}</span>
+                                            </div>
+                                            <small class="text-muted text-end" style="min-width: 120px;">
+                                                Par {{ action.user.username|default:"Inconnu" }}<br>
+                                                le {{ action.created_at|date:"d/m/Y à H:i" }}
+                                            </small>
                                         </div>
-                                        <small class="text-muted text-end" style="min-width: 120px;">
-                                            Par {{ action.user.username|default:"Inconnu" }}<br>
-                                            le {{ action.created_at|date:"d/m/Y à H:i" }}
-                                        </small>
-                                    </div>
-                                </li>
-                            {% endfor %}
-                        </ul>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
                     </div>
-                </div>
+                </section>
             {% endif %}
 
             {% with form_errors=intention_form.errors plan_errors=planned_sessions_formset.total_error_count planned_count=planned_sessions_formset.initial_form_count %}

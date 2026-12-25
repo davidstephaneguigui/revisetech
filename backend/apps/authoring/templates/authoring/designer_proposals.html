@@ -18,7 +18,7 @@
                         <div class="d-flex justify-content-between align-items-start mb-3">
                             <div>
                                 <h5 class="fw-bold mb-1">{{ prop.activity.title }}</h5>
-                                <span class="badge {{ prop.activity.type_badge_class }} mb-2">{{ prop.activity.get_activity_type_display }}</span>
+                                <span class="badge {{ prop.activity.type_badge_class }} mb-2" style="{{ prop.activity.type_badge_style }}">{{ prop.activity.get_activity_type_display }}</span>
                                 <p class="text-muted small mb-1">Proposé par : <strong>{{ prop.teacher.username }}</strong> le {{ prop.created_at|date:"d/m/Y à H:i" }}</p>
                                 <p class="text-muted small mb-0">Séance(s) concernée(s) : 
                                     {% for session in prop.activity.sessions.all %}

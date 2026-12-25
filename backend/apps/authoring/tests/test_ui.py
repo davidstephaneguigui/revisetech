@@ -392,16 +392,18 @@ class ActivityBadgeColorTests(RevisetechTestCase):
         )
 
         for css_class in (
-            "badge-type-course",
-            "badge-type-quiz",
+            "badge-type-learning",
+            "badge-type-practice",
             "badge-nature-learning",
             "badge-nature-practice",
         ):
             self.assertContains(response, css_class)
+        self.assertContains(response, "background-color: hsl(")
 
     def test_the_activity_page_uses_the_type_badge_class(self):
         response = self.client.get(
             reverse("activity_detail", args=[self.quiz.id])
         )
 
-        self.assertContains(response, "badge-type-quiz")
+        self.assertContains(response, "badge-type-practice")
+        self.assertContains(response, "background-color: hsl(")

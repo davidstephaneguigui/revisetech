@@ -5,7 +5,10 @@
 {% block content %}
     <div class="text-center mt-4 mb-5">
         <h1 class="fw-bold" style="color: #6a1b9a;">Bienvenue {{ user.username }}</h1>
-        <h4 class="text-muted mb-4">Espace {{ role }}</h4>
+        <h4 class="text-muted mb-3">Espace {{ role }}</h4>
+        <div class="text-center">
+            {% include 'partials/pwa_install_button.html' %}
+        </div>
     </div>
 
     <div class="space-grid{% if role == 'Régulateur' %} space-grid--three{% endif %}">

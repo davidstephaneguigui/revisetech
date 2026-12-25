@@ -181,23 +181,21 @@ body {
 .text-published { color: #0dcaf0 !important; }
 .border-published { border-color: #0dcaf0 !important; }
 
-/* Pastilles des activités : type et nature lisibles et distincts */
-.badge-type-course { background-color: #0d6efd !important; color: #fff !important; }
-.badge-type-quiz { background-color: #6a1b9a !important; color: #fff !important; }
-.badge-type-exercise { background-color: #d9480f !important; color: #fff !important; }
-.badge-type-tp { background-color: #0f766e !important; color: #fff !important; }
-.badge-type-whiteboard { background-color: #495057 !important; color: #fff !important; }
-.badge-type-other { background-color: #6c757d !important; color: #fff !important; }
+/* Pastilles des activités : violet pour l'apprentissage, bleu pour la pratique */
+.badge-type-learning,
+.badge-type-practice {
+    color: #fff !important;
+}
 
 .badge-nature-learning {
-    background-color: #e7f5ff !important;
-    color: #1864ab !important;
-    border: 1px solid #74c0fc !important;
+    background-color: #f3e8ff !important;
+    color: #5b167d !important;
+    border: 1px solid #c084fc !important;
 }
 .badge-nature-practice {
-    background-color: #fff3bf !important;
-    color: #8a5a00 !important;
-    border: 1px solid #ffd43b !important;
+    background-color: #e0f2fe !important;
+    color: #075985 !important;
+    border: 1px solid #38bdf8 !important;
 }
 
 /*buttons for folding and unfolding the content of a sequence*/
@@ -553,4 +551,8 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
 
 #pwa-install-dialog {
     max-width: min(420px, calc(100% - 2rem));
+}
+
+[data-pwa-standalone] [data-pwa-install] {
+    display: none !important;
 }

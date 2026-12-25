@@ -59,13 +59,20 @@ export default function StudentHub() {
     <main className="hub-page px-3 py-3 py-md-4">
       <header className="text-center mb-4">
         <h1 className="h4 fw-bold mb-2">Bonjour {userData.firstName} !</h1>
-        <p className="text-muted mb-0 mx-auto" style={{ maxWidth: '36ch', fontSize: '0.95rem' }}>
+        <p className="text-muted mb-2 mx-auto" style={{ maxWidth: '36ch', fontSize: '0.95rem' }}>
           {lastSequenceTitle ? (
             <>Dernière séquence travaillée : <strong>{lastSequenceTitle}</strong>.</>
           ) : (
             'Choisis une rubrique.'
           )}
         </p>
+        <button
+          type="button"
+          className="btn btn-outline-primary btn-sm rounded-pill px-3"
+          data-pwa-install
+        >
+          Installer l’application
+        </button>
       </header>
 
       <div className="hub-grid">

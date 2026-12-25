@@ -94,7 +94,7 @@
                             aria-controls="activity-{{ row.activity.id }}">
                         <span class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 me-3">
                             <span class="fw-semibold">{{ row.activity.title }}</span>
-                            <span class="badge {{ row.activity.type_badge_class }} rounded-pill">
+                            <span class="badge {{ row.activity.type_badge_class }} rounded-pill" style="{{ row.activity.type_badge_style }}">
                                 {{ row.activity.get_activity_type_display }}
                             </span>
                             {% if not row.is_validated %}

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.test import SimpleTestCase
 from django.urls import reverse
@@ -94,6 +95,31 @@ class PwaTemplateTests(RevisetechTestCase):
                 self.assertContains(response, "js/pwa-install.js")
                 self.assertContains(response, "data-pwa-install-root")
                 self.assertContains(response, "Sur l’écran d’accueil")
+
+    def test_the_login_and_home_pages_offer_an_install_button(self):
+        login = self.client.get(reverse("login"))
+        self.assertContains(login, 'data-pwa-install')
+        self.assertContains(login, "Installer l’application")
+
+        self.login(self.teacher)
+        home = self.client.get(reverse("teacher_space_home"))
+        self.assertContains(home, 'data-pwa-install')
+        self.assertContains(home, "Installer l’application")
+
+        self.login(self.designer)
+        designer_home = self.client.get(reverse("designer_space_home"))
+        self.assertContains(designer_home, 'data-pwa-install')
+
+        student_hub = (
+            Path(settings.BASE_DIR).parent
+            / "frontend"
+            / "src"
+            / "features"
+            / "accueil"
+            / "StudentHub.jsx"
+        ).read_text(encoding="utf-8")
+        self.assertIn("data-pwa-install", student_hub)
+        self.assertIn("Installer l’application", student_hub)
 
     def test_the_service_worker_is_served_from_the_root(self):
         response = self.client.get("/sw.js")

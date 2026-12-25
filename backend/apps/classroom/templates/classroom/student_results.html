@@ -89,7 +89,7 @@
                                                 <span class="fw-semibold text-dark">{{ result.activity.title }}</span>
                                             {% endif %}
                                             <span class="text-muted">
-                                                — <span class="badge {{ result.activity.type_badge_class }}">{{ result.activity.get_activity_type_display }}</span>
+                                                — <span class="badge {{ result.activity.type_badge_class }}" style="{{ result.activity.type_badge_style }}">{{ result.activity.get_activity_type_display }}</span>
                                                 — le {{ result.date_attempt|date:"d/m/Y à H:i" }}
                                             </span>
                                         </div>

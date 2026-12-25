@@ -1,32 +1,35 @@
 (() => {
-  const root = document.querySelector('[data-pwa-install-root]');
-  if (!root) return;
-
   const standalone =
     window.matchMedia('(display-mode: standalone)').matches
     || window.navigator.standalone === true;
-  if (standalone) return;
+  if (standalone) {
+    document.documentElement.dataset.pwaStandalone = 'true';
+  }
 
+  const root = document.querySelector('[data-pwa-install-root]');
+  const dialog = document.getElementById('pwa-install-dialog');
+  const dialogClose = dialog?.querySelector('[data-pwa-install-close]');
   const userAgent = window.navigator.userAgent || '';
   const isIOS =
     /iphone|ipad|ipod/i.test(userAgent)
     || (window.navigator.platform === 'MacIntel'
       && window.navigator.maxTouchPoints > 1);
-  const buttons = root.querySelectorAll('[data-pwa-install]');
-  const dialog = document.getElementById('pwa-install-dialog');
-  const dialogClose = dialog?.querySelector('[data-pwa-install-close]');
 
   let deferredPrompt = null;
 
-  const show = () => {
-    root.hidden = false;
+  const showFloating = () => {
+    if (root && !standalone) {
+      root.hidden = false;
+    }
   };
-  const hide = () => {
-    root.hidden = true;
+  const hideFloating = () => {
+    if (root) {
+      root.hidden = true;
+    }
   };
 
   const openInstructions = () => {
-    if (!dialog) return;
+    if (!dialog || dialog.open) return;
     if (typeof dialog.showModal === 'function') {
       dialog.showModal();
     } else {
@@ -47,35 +50,36 @@
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     deferredPrompt = event;
-    show();
+    showFloating();
   });
 
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
-    hide();
+    document.documentElement.dataset.pwaStandalone = 'true';
+    hideFloating();
   });
 
-  buttons.forEach((button) => {
-    button.addEventListener('click', async () => {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        try {
-          await deferredPrompt.userChoice;
-        } catch {
-          // The browser refused the prompt; nothing else to do.
-        }
-        deferredPrompt = null;
-        hide();
-        return;
+  document.addEventListener('click', async (event) => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest('[data-pwa-install]');
+    if (!button) return;
+    if (standalone) return;
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      try {
+        await deferredPrompt.userChoice;
+      } catch {
+        // The browser refused the prompt; nothing else to do.
       }
-      if (isIOS) {
-        openInstructions();
-      }
-    });
+      deferredPrompt = null;
+      hideFloating();
+      return;
+    }
+    openInstructions();
   });
 
-  if (isIOS) {
-    show();
+  if (!standalone && isIOS) {
+    showFloating();
   }
 
   if ('serviceWorker' in window.navigator) {

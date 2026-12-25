@@ -62,7 +62,7 @@ class PwaTemplateTests(RevisetechTestCase):
         for user, page in (
             (self.teacher, "teacher_space_home"),
             (self.designer, "designer_space_home"),
-            (self.regulator2, "regulator_dashboard"),
+            (self.regulator2, "regulator_space_home"),
         ):
             with self.subTest(account=user.username):
                 self.login(user)

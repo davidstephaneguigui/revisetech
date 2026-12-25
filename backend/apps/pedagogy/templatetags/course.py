@@ -11,8 +11,9 @@ register = template.Library()
 
 @register.filter
 def course_inline(value):
-    """Escape text, then render **bold** and *italic* markers."""
+    """Escape text, then render bold, italic and highlight markers."""
     text = escape(str(value or ""))
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
-    text = re.sub(r"\*(.+?)\*", r"<em>\1</em>", text)
+    text = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"<em>\1</em>", text)
+    text = re.sub(r"==(.+?)==", r"<mark>\1</mark>", text)
     return mark_safe(text)

@@ -394,6 +394,54 @@ class FillBlankQuizTests(QuizApiMixin, RevisetechTestCase):
             ],
         )
 
+    def test_the_api_serves_position_labels_without_their_answers(self):
+        self.question.question_type = "POSITION_SLOTS"
+        self.question.text = "14(10) = … en binaire."
+        self.question.payload = {
+            "positions": [
+                {"label": "8", "answer": "1"},
+                {"label": "4", "answer": "1"},
+                {"label": "2", "answer": "1"},
+                {"label": "1", "answer": "0"},
+            ],
+            "input_mode": "numeric",
+        }
+        self.question.save(update_fields=["question_type", "text", "payload"])
+
+        response = self.client.get(
+            reverse("api_get_quiz", args=[self.quiz.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        question = response.json()["questions"][0]
+        self.assertEqual(question["positions"], ["8", "4", "2", "1"])
+        self.assertEqual(question["input_mode"], "numeric")
+        self.assertNotIn("payload", question)
+        self.assertNotIn("positions_answers", question)
+
+    def test_a_full_position_slots_answer_gives_one_point(self):
+        self.question.question_type = "POSITION_SLOTS"
+        self.question.text = "14(10) = … en binaire."
+        self.question.payload = {
+            "positions": [
+                {"label": "8", "answer": "1"},
+                {"label": "4", "answer": "1"},
+                {"label": "2", "answer": "1"},
+                {"label": "1", "answer": "0"},
+            ],
+            "input_mode": "numeric",
+        }
+        self.question.save(update_fields=["question_type", "text", "payload"])
+
+        data = self.submit(
+            self.quiz,
+            {str(self.question.id): ["1", "1", "1", "0"]},
+        ).json()
+
+        self.assertEqual(data["score"], 1)
+        self.assertEqual(data["questions"][0]["status"], "correct")
+        self.assertEqual(data["questions"][0]["errors"], [])
+
 
 
 class WrittenQuestionTests(RevisetechTestCase):

@@ -367,6 +367,22 @@ class QuestionForm(forms.ModelForm):
             }
         ),
     )
+    position_slots = forms.CharField(
+        required=False,
+        label="Positions réservées",
+        help_text=(
+            "Pour une question « Positions réservées » (conversion, "
+            "numération de position) : une position par ligne, au format "
+            "étiquette | réponse, dans l'ordre des cases."
+        ),
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 3,
+                "placeholder": "128 | 1\n64 | 1\n32 | 0",
+            }
+        ),
+    )
 
     
     def clean_question_type(self):
@@ -383,6 +399,14 @@ class QuestionForm(forms.ModelForm):
             elif self.instance.question_type == "FILL_BLANK":
                 self.initial.setdefault(
                     "fill_answers", " | ".join(payload.get("answers", []))
+                )
+            elif self.instance.question_type == "POSITION_SLOTS":
+                self.initial.setdefault(
+                    "position_slots",
+                    "\n".join(
+                        f"{position.get('label', '')} | {position.get('answer', '')}"
+                        for position in payload.get("positions", [])
+                    ),
                 )
 
     class Meta:

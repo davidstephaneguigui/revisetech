@@ -251,6 +251,65 @@ class QuizQuestionEditingTests(RevisetechTestCase):
             {"answers": ["chien", "tapis"]},
         )
 
+    def test_the_edit_page_prefills_the_position_slots(self):
+        question = Question.objects.create(
+            activity=self.quiz,
+            text="14(10) = … en binaire.",
+            order=1,
+            question_type="POSITION_SLOTS",
+            payload={
+                "positions": [
+                    {"label": "8", "answer": "1"},
+                    {"label": "4", "answer": "1"},
+                ],
+                "input_mode": "numeric",
+            },
+        )
+
+        response = self.client.get(
+            reverse("edit_question", args=[question.id])
+        )
+
+        self.assertContains(response, "8 | 1")
+        self.assertContains(response, "4 | 1")
+
+    def test_editing_a_position_slots_question_updates_its_positions(self):
+        question = Question.objects.create(
+            activity=self.quiz,
+            text="14(10) = … en binaire.",
+            order=1,
+            question_type="POSITION_SLOTS",
+            payload={
+                "positions": [
+                    {"label": "8", "answer": "1"},
+                    {"label": "4", "answer": "1"},
+                ],
+                "input_mode": "numeric",
+            },
+        )
+
+        response = self.client.post(
+            reverse("edit_question", args=[question.id]),
+            {
+                "text": "14(10) = … en binaire.",
+                "order": 1,
+                "question_type": "POSITION_SLOTS",
+                "position_slots": "8 | 1\n4 | 1\n2 | 1\n1 | 0",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question.refresh_from_db()
+        self.assertEqual(
+            question.payload["positions"],
+            [
+                {"label": "8", "answer": "1"},
+                {"label": "4", "answer": "1"},
+                {"label": "2", "answer": "1"},
+                {"label": "1", "answer": "0"},
+            ],
+        )
+
     def test_editing_a_question_to_another_type_removes_its_choices(self):
         question = Question.objects.create(
             activity=self.quiz,

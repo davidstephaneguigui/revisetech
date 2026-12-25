@@ -93,6 +93,19 @@ def _question_feedback_fields(question_data):
     }
 
 
+def position_slots_input_mode(positions, requested=None):
+    """Choose the keyboard mode for dedicated position slots."""
+    answers = [
+        str(position.get("answer", "")).strip() for position in positions
+    ]
+    numeric = bool(answers) and all(answer.isdigit() for answer in answers)
+    if requested == "numeric" and numeric:
+        return "numeric"
+    if requested == "text":
+        return "text"
+    return "numeric" if numeric else "text"
+
+
 def create_activity_questions(activity, questions):
     """Create typed questions and choices from a validated activity schema."""
     for question_order, question_data in enumerate(questions, start=1):
@@ -120,13 +133,16 @@ def create_activity_questions(activity, questions):
             )
             continue
         if question_type == "POSITION_SLOTS":
+            positions = list(question_data["positions"])
             activity.questions.create(
                 text=question_data["text"],
                 order=question_order,
                 question_type="POSITION_SLOTS",
                 payload={
-                    "positions": list(question_data["positions"]),
-                    "input_mode": question_data.get("input_mode", "numeric"),
+                    "positions": positions,
+                    "input_mode": position_slots_input_mode(
+                        positions, question_data.get("input_mode")
+                    ),
                 },
                 **feedback,
             )

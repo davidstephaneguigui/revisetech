@@ -180,6 +180,18 @@ class ValidatedSequenceReadOnlyTests(RevisetechTestCase):
         )
         self.assertNotContains(response, 'id="addActivityModal"')
 
+    def test_a_validated_session_opens_its_activities_for_reading(self):
+        response = self.client.get(
+            reverse("manage_session", args=[self.sequence.id, self.session.id])
+        )
+
+        activity_url = reverse("activity_detail", args=[self.quiz.id])
+        self.assertContains(response, activity_url)
+
+        detail = self.client.get(activity_url)
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, self.quiz.title)
+
     def test_the_sequence_page_hides_session_editing(self):
         response = self.client.get(reverse("manage_sequence", args=[self.sequence.id]))
 

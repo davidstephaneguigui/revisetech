@@ -2,6 +2,7 @@
 from django.urls import reverse
 
 from apps.classroom.models import ActivitySelection, SessionCompletion
+from apps.pedagogy.models import Activity
 from apps.regulation.models import ReviewAction
 from apps.testing import RevisetechTestCase
 
@@ -186,6 +187,50 @@ class RegulatorPagesTests(RevisetechTestCase):
         self.assertContains(response, f'id="activity-{quiz.id}"')
         self.assertContains(response, "Question 1")
         self.assertContains(response, "Bonne réponse")
+
+    def test_the_session_exam_shows_pages_and_typed_answers(self):
+        sequence = self.make_sequence(status="SUBMITTED", name="Séquence")
+        session = self.make_session(sequence, order=1, name="Séance")
+        course = Activity.objects.create(
+            title="Cours en pages",
+            activity_type="COURSE",
+            pages=[
+                {
+                    "title": "Page du cours",
+                    "blocks": [
+                        {
+                            "type": "paragraph",
+                            "text": "Le **binaire** est une base 2.",
+                        }
+                    ],
+                }
+            ],
+        )
+        course.sessions.add(session)
+        quiz = self.make_quiz(session, title="Quiz à positions", questions=0)
+        quiz.questions.create(
+            text="14(10) = … en binaire.",
+            order=1,
+            question_type="POSITION_SLOTS",
+            payload={
+                "positions": [
+                    {"label": "8", "answer": "1"},
+                    {"label": "4", "answer": "1"},
+                ],
+                "input_mode": "numeric",
+            },
+        )
+        self.login(self.regulator)
+
+        response = self.client.get(
+            reverse("regulator_session_exam", args=[session.id])
+        )
+
+        self.assertContains(response, "Page du cours")
+        self.assertContains(response, "Le <strong>binaire</strong> est une base 2.")
+        self.assertContains(response, "Positions attendues")
+        self.assertContains(response, "8 → 1")
+        self.assertContains(response, "4 → 1")
 
     def test_student_cannot_open_a_session_exam(self):
         sequence = self.make_sequence(status="SUBMITTED", name="Séquence")

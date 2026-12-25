@@ -1,7 +1,6 @@
 import csv
 from collections import defaultdict
 from itertools import count
-from unicodedata import normalize
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -15,7 +14,11 @@ from apps.accounts.decorators import can_enroll_as_student, is_teacher
 from apps.learning.models import Result
 from apps.pedagogy.models import Sequence
 
-from ..enrollment import enroll_student, is_enrolled_in_another_class
+from ..enrollment import (
+    enroll_student,
+    is_enrolled_in_another_class,
+    student_username,
+)
 from ..forms import AddStudentForm, ClasseForm, ImportStudentsCSVForm
 from ..models import Classe, SessionCompletion
 from ..student_import import read_student_workbook
@@ -169,39 +172,66 @@ def class_students(request, class_id):
     if request.method == 'POST' and 'add_student' in request.POST:
         student_form = AddStudentForm(request.POST)
         if student_form.is_valid():
-            username = student_form.cleaned_data['username'].strip()
-            User = get_user_model()
-            
-            existing_user = User.objects.filter(username=username).first()
-            
-            if existing_user:
-                # Safety check: ensure this is not a staff member
-                if not can_enroll_as_student(existing_user):
-                    messages.error(request, f"Erreur : '{username}' est un membre du personnel et ne peut pas être ajouté comme élève.")
-                elif classe.students.filter(id=existing_user.id).exists():
-                    messages.warning(request, f"L'élève {username} est déjà dans cette classe.")
-                elif is_enrolled_in_another_class(classe, existing_user):
-                    messages.error(
-                        request,
-                        f"L'élève {username} appartient déjà à une classe. "
-                        "Il doit rejoindre celle-ci avec le code d'invitation.",
-                    )
-                else:
-                    enroll_student(classe, existing_user)
-                    messages.success(request, f"L'élève existant {username} a été ajouté à la classe.")
-            else:
-                # The user does not exist, create them
-                new_student = User.objects.create_user(
-                    username=username,
-                    first_name=student_form.cleaned_data.get('first_name', ''),
-                    last_name=student_form.cleaned_data.get('last_name', '')
+            first_name = student_form.cleaned_data['first_name'].strip()
+            last_name = student_form.cleaned_data['last_name'].strip()
+            base = student_username(first_name, last_name)
+            if not base:
+                student_form.add_error(
+                    None,
+                    "Impossible de générer un identifiant à partir du prénom et du nom.",
                 )
-                new_student.set_unusable_password()
-                new_student.save()
-                enroll_student(classe, new_student)
-                messages.success(request, f"L'élève {username} a été créé et ajouté à la classe.")
-                
-            return redirect('class_students', class_id=classe.id)
+            else:
+                User = get_user_model()
+                existing_user = None
+                username = None
+                for index in count(1):
+                    suffix = '' if index == 1 else str(index)
+                    candidate = base[:150 - len(suffix)] + suffix
+                    user = User.objects.filter(username=candidate).first()
+                    if user is None:
+                        username = candidate
+                        break
+                    if (
+                        user.first_name == first_name
+                        and user.last_name == last_name
+                        and can_enroll_as_student(user)
+                    ):
+                        existing_user = user
+                        username = candidate
+                        break
+
+                if existing_user is not None:
+                    if classe.students.filter(id=existing_user.id).exists():
+                        messages.warning(
+                            request,
+                            f"L'élève {first_name} {last_name} est déjà dans cette classe.",
+                        )
+                    elif is_enrolled_in_another_class(classe, existing_user):
+                        messages.error(
+                            request,
+                            f"L'élève {first_name} {last_name} appartient déjà à une classe. "
+                            "Il doit rejoindre celle-ci avec le code d'invitation.",
+                        )
+                    else:
+                        enroll_student(classe, existing_user)
+                        messages.success(
+                            request,
+                            f"L'élève {first_name} {last_name} ({username}) a été ajouté à la classe.",
+                        )
+                else:
+                    new_student = User.objects.create_user(
+                        username=username,
+                        first_name=first_name,
+                        last_name=last_name,
+                    )
+                    new_student.set_unusable_password()
+                    new_student.save()
+                    enroll_student(classe, new_student)
+                    messages.success(
+                        request,
+                        f"L'élève {first_name} {last_name} ({username}) a été créé et ajouté à la classe.",
+                    )
+                return redirect('class_students', class_id=classe.id)
                 
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
@@ -315,12 +345,7 @@ def import_students_csv(request, class_id):
                             )
                             continue
 
-                        name = (first_name + last_name).lower()
-                        name = name.replace('œ', 'oe').replace('æ', 'ae')
-                        base = ''.join(
-                            char for char in normalize('NFKD', name)
-                            if char.isascii() and char.isalnum()
-                        )
+                        base = student_username(first_name, last_name)
                         if not base:
                             messages.warning(request, "Impossible de générer un identifiant pour une ligne Excel.")
                             continue

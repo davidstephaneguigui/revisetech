@@ -46,11 +46,6 @@ class LocalActivityForm(forms.ModelForm):
 
 
 class AddStudentForm(forms.Form):
-    username = forms.CharField(
-        max_length=150,
-        label="Nom d'utilisateur de l'élève",
-        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: jean.dupont'}),
-    )
     first_name = forms.CharField(
         max_length=150,
         label="Prénom",

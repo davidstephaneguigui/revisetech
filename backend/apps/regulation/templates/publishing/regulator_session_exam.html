@@ -1,5 +1,5 @@
 {% extends 'base_dashboard.html' %}
-{% load static %}
+{% load static course %}
 
 {% block title %}Examen : {{ session.name }}{% endblock %}
 
@@ -54,7 +54,62 @@
                                 </div>
                             {% endif %}
 
-                            {% if activity.content %}
+                            {% if activity.pages %}
+                                <div class="mb-3">
+                                    <h6 class="fw-bold text-muted mb-1">Cours</h6>
+                                    {% for page in activity.pages %}
+                                        <section class="course-page is-active">
+                                            {% if page.title %}
+                                                <h5 class="course-page__title">{{ page.title|course_inline }}</h5>
+                                            {% endif %}
+                                            {% for block in page.blocks %}
+                                                {% if block.type == 'heading' %}
+                                                    <h3 class="course-page__heading">{{ block.text|course_inline }}</h3>
+                                                {% elif block.type == 'callout' %}
+                                                    <aside class="course-callout course-callout--{{ block.tone|default:'info' }}">
+                                                        {% if block.title %}
+                                                            <div class="course-callout__title">{{ block.title|course_inline }}</div>
+                                                        {% endif %}
+                                                        <div>{{ block.text|course_inline|linebreaksbr }}</div>
+                                                    </aside>
+                                                {% elif block.type == 'list' %}
+                                                    <ul class="course-list">
+                                                        {% for item in block.items %}
+                                                            <li>{{ item|course_inline }}</li>
+                                                        {% endfor %}
+                                                    </ul>
+                                                {% elif block.type == 'table' %}
+                                                    <div class="table-responsive">
+                                                        <table class="course-table">
+                                                            {% if block.title %}
+                                                                <caption>{{ block.title|course_inline }}</caption>
+                                                            {% endif %}
+                                                            <thead>
+                                                                <tr>
+                                                                    {% for column in block.columns %}
+                                                                        <th scope="col">{{ column|course_inline }}</th>
+                                                                    {% endfor %}
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                {% for row in block.rows %}
+                                                                    <tr>
+                                                                        {% for cell in row %}
+                                                                            <td>{{ cell|course_inline }}</td>
+                                                                        {% endfor %}
+                                                                    </tr>
+                                                                {% endfor %}
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                {% else %}
+                                                    <p class="course-paragraph">{{ block.text|course_inline|linebreaksbr }}</p>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </section>
+                                    {% endfor %}
+                                </div>
+                            {% elif activity.content %}
                                 <div class="mb-3">
                                     <h6 class="fw-bold text-muted mb-1">Contenu</h6>
                                     <div>{{ activity.content|linebreaksbr }}</div>
@@ -91,6 +146,27 @@
                                                         </li>
                                                     {% endfor %}
                                                 </ul>
+                                            {% elif question.question_type == 'ORDER_WORDS' %}
+                                                <p class="text-muted small ms-3 mb-0">
+                                                    <strong>Ordre attendu :</strong>
+                                                    {{ question.payload.words|join:" " }}
+                                                </p>
+                                            {% elif question.question_type == 'FILL_BLANK' %}
+                                                <p class="text-muted small ms-3 mb-0">
+                                                    <strong>Réponses attendues :</strong>
+                                                    {{ question.payload.answers|join:" | " }}
+                                                </p>
+                                            {% elif question.question_type == 'POSITION_SLOTS' %}
+                                                <div class="small text-muted ms-3 mb-0">
+                                                    <strong>Positions attendues :</strong>
+                                                    <span class="d-inline-flex flex-wrap gap-2 mt-1">
+                                                        {% for position in question.payload.positions %}
+                                                            <span class="badge bg-light text-body border">
+                                                                {{ position.label }} → {{ position.answer }}
+                                                            </span>
+                                                        {% endfor %}
+                                                    </span>
+                                                </div>
                                             {% elif question.expected_answer %}
                                                 <p class="text-muted small ms-3 mb-0">
                                                     <strong>Réponse attendue :</strong> {{ question.expected_answer }}

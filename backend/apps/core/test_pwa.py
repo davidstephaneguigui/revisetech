@@ -38,6 +38,12 @@ class PwaManifestTests(SimpleTestCase):
                 static_name = icon["src"].removeprefix("/static/")
                 self.assertIsNotNone(finders.find(static_name), static_name)
 
+    def test_the_server_declares_the_manifest_mime_type(self):
+        self.assertEqual(
+            settings.WHITENOISE_MIMETYPES.get(".webmanifest"),
+            "application/manifest+json",
+        )
+
     def test_the_icons_exist(self):
         for name in (
             "pwa/icon-192.png",

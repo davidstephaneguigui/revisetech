@@ -3,14 +3,21 @@
   "title": "Revisetech — Déroulé d’une séance",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "phases"],
+  "required": [
+    "schema_version",
+    "phases"
+  ],
   "properties": {
-    "schema_version": {"const": 1},
+    "schema_version": {
+      "const": 1
+    },
     "phases": {
       "type": "array",
       "minItems": 1,
       "description": "Temps de travail dans l’ordre de la séance.",
-      "items": {"$ref": "#/$defs/phase"}
+      "items": {
+        "$ref": "#/$defs/phase"
+      }
     }
   },
   "$defs": {
@@ -21,27 +28,57 @@
     "phase": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "instructions"],
+      "required": [
+        "name",
+        "instructions"
+      ],
       "properties": {
-        "name": {"$ref": "#/$defs/text", "maxLength": 200},
-        "duration_minutes": {"type": "integer", "minimum": 1},
-        "objective": {"$ref": "#/$defs/text"},
+        "name": {
+          "$ref": "#/$defs/text",
+          "maxLength": 200
+        },
+        "duration_minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "objective": {
+          "$ref": "#/$defs/text"
+        },
         "instructions": {
           "$ref": "#/$defs/text",
           "description": "Ce que font l’enseignant et les élèves pendant ce temps."
         },
-        "activity": {"$ref": "#/$defs/activity"}
+        "activity": {
+          "$ref": "#/$defs/activity"
+        }
       }
     },
     "activity": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "title"],
+      "required": [
+        "type",
+        "title"
+      ],
       "properties": {
-        "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ", "WHITEBOARD"]},
-        "title": {"$ref": "#/$defs/text", "maxLength": 200},
+        "type": {
+          "enum": [
+            "COURSE",
+            "EXERCISE",
+            "TP",
+            "QUIZ",
+            "WHITEBOARD"
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/text",
+          "maxLength": 200
+        },
         "nature": {
-          "enum": ["LEARNING", "PRACTICE"],
+          "enum": [
+            "LEARNING",
+            "PRACTICE"
+          ],
           "description": "Nature de l'activité : apprentissage ou pratique."
         },
         "modalities": {
@@ -56,7 +93,9 @@
           "type": "array",
           "minItems": 1,
           "description": "Pages d'un cours, chacune limitée à une vue d'écran.",
-          "items": {"$ref": "#/$defs/course_page"}
+          "items": {
+            "$ref": "#/$defs/course_page"
+          }
         },
         "is_movable": {
           "type": "boolean",
@@ -77,104 +116,274 @@
         "questions": {
           "type": "array",
           "minItems": 1,
-          "items": {"$ref": "#/$defs/question"}
+          "items": {
+            "$ref": "#/$defs/question"
+          }
         }
       },
-      "if": {"properties": {"type": {"const": "QUIZ"}}},
-      "then": {"required": ["questions"]},
-      "else": {
-        "properties": {"questions": false},
-        "anyOf": [
-          {"required": ["content"]},
-          {"required": ["pages"]}
+      "if": {
+        "properties": {
+          "type": {
+            "const": "QUIZ"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "questions"
         ]
+      },
+      "else": {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "EXERCISE"
+            }
+          }
+        },
+        "then": {
+          "anyOf": [
+            {
+              "required": [
+                "questions"
+              ]
+            },
+            {
+              "required": [
+                "content"
+              ]
+            },
+            {
+              "required": [
+                "pages"
+              ]
+            }
+          ]
+        },
+        "else": {
+          "properties": {
+            "questions": false
+          },
+          "anyOf": [
+            {
+              "required": [
+                "content"
+              ]
+            },
+            {
+              "required": [
+                "pages"
+              ]
+            }
+          ]
+        }
       }
     },
     "question": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["text"],
+      "required": [
+        "text"
+      ],
       "properties": {
-        "text": {"$ref": "#/$defs/text"},
+        "text": {
+          "$ref": "#/$defs/text"
+        },
         "question_type": {
-          "enum": ["CHOICE", "ORDER_WORDS", "FILL_BLANK", "POSITION_SLOTS"],
+          "enum": [
+            "CHOICE",
+            "ORDER_WORDS",
+            "FILL_BLANK",
+            "POSITION_SLOTS",
+            "WRITTEN"
+          ],
           "description": "Type de question ; CHOICE par défaut."
         },
         "input_mode": {
-          "enum": ["text", "numeric"],
+          "enum": [
+            "text",
+            "numeric"
+          ],
           "description": "Clavier attendu pour les champs de saisie."
         },
         "positions": {
           "type": "array",
           "minItems": 1,
-          "items": {"$ref": "#/$defs/position_slot"},
+          "items": {
+            "$ref": "#/$defs/position_slot"
+          },
           "description": "Emplacements réservés pour une question de numération de position."
         },
         "choices": {
           "type": "array",
           "minItems": 2,
-          "items": {"$ref": "#/$defs/choice"},
-          "contains": {"properties": {"is_correct": {"const": true}}},
+          "items": {
+            "$ref": "#/$defs/choice"
+          },
+          "contains": {
+            "properties": {
+              "is_correct": {
+                "const": true
+              }
+            }
+          },
           "minContains": 1,
           "maxContains": 1
         },
         "words": {
           "type": "array",
           "minItems": 2,
-          "items": {"$ref": "#/$defs/text"},
+          "items": {
+            "$ref": "#/$defs/text"
+          },
           "description": "Mots dans le bon ordre pour une question ORDER_WORDS."
         },
         "answers": {
           "type": "array",
           "minItems": 1,
-          "items": {"$ref": "#/$defs/text"},
+          "items": {
+            "$ref": "#/$defs/text"
+          },
           "description": "Réponses attendues pour une question FILL_BLANK, dans l'ordre des ___."
+        },
+        "notion": {
+          "type": "string",
+          "description": "Notion courte évaluée, utilisée dans le bilan (ex. « Conversion décimal → binaire »)."
+        },
+        "correction": {
+          "type": "string",
+          "description": "Courte phrase de correction affichée en cas d'erreur ou de question passée."
+        },
+        "expected_answer": {
+          "type": "string",
+          "description": "Réponse attendue pour une question WRITTEN (réponse écrite)."
+        },
+        "keywords": {
+          "type": "string",
+          "description": "Vocabulaire attendu d'une question WRITTEN, séparé par des virgules."
         }
       },
       "allOf": [
         {
           "if": {
-            "required": ["question_type"],
-            "properties": {"question_type": {"const": "ORDER_WORDS"}}
+            "required": [
+              "question_type"
+            ],
+            "properties": {
+              "question_type": {
+                "const": "WRITTEN"
+              }
+            }
           },
           "then": {
-            "required": ["words"],
-            "properties": {"choices": false, "answers": false, "positions": false}
+            "required": [
+              "expected_answer"
+            ],
+            "properties": {
+              "choices": false,
+              "words": false,
+              "answers": false,
+              "positions": false
+            }
           }
         },
         {
           "if": {
-            "required": ["question_type"],
-            "properties": {"question_type": {"const": "FILL_BLANK"}}
+            "required": [
+              "question_type"
+            ],
+            "properties": {
+              "question_type": {
+                "const": "ORDER_WORDS"
+              }
+            }
           },
           "then": {
-            "required": ["answers"],
-            "properties": {"choices": false, "words": false, "positions": false}
+            "required": [
+              "words"
+            ],
+            "properties": {
+              "choices": false,
+              "answers": false,
+              "positions": false
+            }
           }
         },
         {
           "if": {
-            "required": ["question_type"],
-            "properties": {"question_type": {"const": "POSITION_SLOTS"}}
+            "required": [
+              "question_type"
+            ],
+            "properties": {
+              "question_type": {
+                "const": "FILL_BLANK"
+              }
+            }
           },
           "then": {
-            "required": ["positions"],
-            "properties": {"choices": false, "words": false, "answers": false}
+            "required": [
+              "answers"
+            ],
+            "properties": {
+              "choices": false,
+              "words": false,
+              "positions": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "question_type"
+            ],
+            "properties": {
+              "question_type": {
+                "const": "POSITION_SLOTS"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "positions"
+            ],
+            "properties": {
+              "choices": false,
+              "words": false,
+              "answers": false
+            }
           }
         },
         {
           "if": {
             "anyOf": [
-              {"not": {"required": ["question_type"]}},
               {
-                "required": ["question_type"],
-                "properties": {"question_type": {"const": "CHOICE"}}
+                "not": {
+                  "required": [
+                    "question_type"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "question_type"
+                ],
+                "properties": {
+                  "question_type": {
+                    "const": "CHOICE"
+                  }
+                }
               }
             ]
           },
           "then": {
-            "required": ["choices"],
-            "properties": {"words": false, "answers": false, "positions": false}
+            "required": [
+              "choices"
+            ],
+            "properties": {
+              "words": false,
+              "answers": false,
+              "positions": false
+            }
           }
         }
       ]
@@ -182,44 +391,186 @@
     "choice": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["text", "is_correct"],
+      "required": [
+        "text",
+        "is_correct"
+      ],
       "properties": {
-        "text": {"$ref": "#/$defs/text", "maxLength": 255},
-        "is_correct": {"type": "boolean"}
+        "text": {
+          "$ref": "#/$defs/text",
+          "maxLength": 255
+        },
+        "is_correct": {
+          "type": "boolean"
+        }
       }
     },
     "position_slot": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["label", "answer"],
+      "required": [
+        "label",
+        "answer"
+      ],
       "properties": {
-        "label": {"type": "string", "minLength": 1},
-        "answer": {"type": "string", "minLength": 1}
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "course_page": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["blocks"],
+      "required": [
+        "blocks"
+      ],
       "properties": {
-        "title": {"type": "string"},
+        "title": {
+          "type": "string"
+        },
         "blocks": {
           "type": "array",
           "minItems": 1,
-          "items": {"$ref": "#/$defs/course_block"}
+          "items": {
+            "$ref": "#/$defs/course_block"
+          },
+          "description": "Blocs courts de la page ; privilégier 2 à 3 blocs et des encadrés pour les définitions, méthodes, rappels et synthèses."
         }
-      }
+      },
+      "description": "Page de cours limitée à une vue de smartphone : environ 350 à 450 caractères et 2 à 3 blocs courts."
     },
     "course_block": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "text"],
+      "required": [
+        "type"
+      ],
       "properties": {
-        "type": {"enum": ["heading", "paragraph", "callout"]},
-        "text": {"type": "string", "pattern": "\\S"},
-        "title": {"type": "string"},
-        "tone": {"enum": ["primary", "info", "success", "warning"]}
-      }
+        "type": {
+          "enum": [
+            "heading",
+            "paragraph",
+            "list",
+            "table",
+            "callout"
+          ],
+          "description": "Type de bloc : intertitre, paragraphe, liste, tableau ou encadré."
+        },
+        "text": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Texte du bloc ; accepte **gras**, *italique* et ==surlignage==."
+        },
+        "title": {
+          "type": "string"
+        },
+        "tone": {
+          "enum": [
+            "primary",
+            "info",
+            "success",
+            "warning"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "description": "Éléments d'une liste à puces."
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "description": "En-têtes d'un tableau."
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "Lignes d'un tableau, chacune avec une cellule par colonne."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "list"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "text": false,
+              "columns": false,
+              "rows": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "table"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "columns",
+              "rows"
+            ],
+            "properties": {
+              "text": false,
+              "items": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "heading",
+                  "paragraph",
+                  "callout"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "items": false,
+              "columns": false,
+              "rows": false
+            }
+          }
+        }
+      ]
     }
   }
 }

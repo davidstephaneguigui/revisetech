@@ -130,6 +130,8 @@ class SessionDesignImportTests(RevisetechTestCase):
                                         "text": "Place les bits de 2.",
                                         "question_type": "POSITION_SLOTS",
                                         "input_mode": "numeric",
+                                        "notion": "Poids binaires",
+                                        "correction": "2 = 10 en binaire.",
                                         "positions": [
                                             {"label": "2^1", "answer": "1"},
                                             {"label": "2^0", "answer": "0"},
@@ -153,6 +155,8 @@ class SessionDesignImportTests(RevisetechTestCase):
         self.assertEqual(quiz.context, "Convertis 2 en binaire.")
         question = Question.objects.get(activity=quiz)
         self.assertEqual(question.question_type, "POSITION_SLOTS")
+        self.assertEqual(question.notion, "Poids binaires")
+        self.assertEqual(question.correction, "2 = 10 en binaire.")
         self.assertEqual(
             question.payload["positions"][0],
             {"label": "2^1", "answer": "1"},

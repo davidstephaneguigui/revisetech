@@ -120,6 +120,85 @@ class StudentVisibilityTests(RevisetechTestCase):
         self.assertIn("/login/", response["Location"])
 
 
+class CoursePageRenderingTests(RevisetechTestCase):
+    def setUp(self):
+        self.sequence, self.session, self.quiz = self.make_published_quiz()
+        self.course = Activity.objects.create(
+            title="Cours structuré",
+            activity_type="COURSE",
+            pages=[
+                {
+                    "title": "Page 1",
+                    "blocks": [
+                        {
+                            "type": "callout",
+                            "title": "À retenir",
+                            "tone": "primary",
+                            "text": "Le **binaire** est ==essentiel== et *rapide*.\n13 = 8 + 4 + 1 = 1101.",
+                        },
+                        {
+                            "type": "table",
+                            "columns": ["Base", "Chiffres"],
+                            "rows": [["2", "0, 1"]],
+                        },
+                    ],
+                },
+                {
+                    "title": "Page 2",
+                    "blocks": [
+                        {
+                            "type": "list",
+                            "items": ["Premier point", "Deuxième point"],
+                        },
+                        {
+                            "type": "paragraph",
+                            "text": "<script>alert(1)</script>",
+                        },
+                    ],
+                },
+            ],
+        )
+        self.course.sessions.add(self.session)
+        SessionActivity.objects.filter(
+            session=self.session, activity=self.course
+        ).update(is_validated=True)
+        ActivitySelection.objects.get_or_create(
+            classe=self.classe,
+            activity=self.course,
+            defaults={"is_used": True},
+        )
+        self.login(self.student)
+
+    def test_structured_blocks_are_rendered_with_navigation(self):
+        response = self.client.get(
+            reverse("activity_detail", args=[self.course.id])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        for expected in (
+            'class="course-reader"',
+            'course-callout--primary',
+            'class="course-list"',
+            'class="course-table"',
+            "data-course-next",
+            "Page 2",
+            "<strong>binaire</strong>",
+            "<em>rapide</em>",
+            "<mark>essentiel</mark>",
+            "13 =<br>8 + 4 + 1 =<br>1101.",
+            'class="course-page" data-course-page hidden',
+        ):
+            self.assertContains(response, expected)
+
+    def test_course_text_is_escaped_before_rendering(self):
+        response = self.client.get(
+            reverse("activity_detail", args=[self.course.id])
+        )
+
+        self.assertNotContains(response, "<script>alert(1)</script>")
+        self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;")
+
+
 class LocalActivityAccessTests(RevisetechTestCase):
     def setUp(self):
         self.sequence, self.session, self.quiz = self.make_published_quiz()

@@ -387,17 +387,24 @@ class QuestionForm(forms.ModelForm):
 
     class Meta:
         model = Question
-        fields = ['text', 'question_type', 'expected_answer', 'keywords', 'order']
+        fields = [
+            'text', 'question_type', 'expected_answer', 'keywords',
+            'notion', 'correction', 'order',
+        ]
         widgets = {
             'text': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Texte de la question'}),
             'expected_answer': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
             'keywords': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: ET, sortie, table de vérité'}),
+            'notion': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: Conversion décimal → binaire'}),
+            'correction': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': "Courte phrase de correction affichée à l'élève"}),
             'order': forms.NumberInput(attrs={'class': 'form-control', 'style': 'width: 80px;'}),
         }
         labels = {
             'text': 'Question',
             'expected_answer': 'Réponse attendue',
             'keywords': 'Vocabulaire attendu',
+            'notion': 'Notion évaluée',
+            'correction': 'Phrase de correction',
             'order': 'N°',
         }
 

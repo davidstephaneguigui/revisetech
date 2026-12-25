@@ -35,9 +35,9 @@
                         {% endif %}
 
                         {% if activity.pages %}
-                            <div class="course-pages" data-course-pages>
+                            <div class="course-reader" data-course-pages>
                                 {% for page in activity.pages %}
-                                    <section class="course-page{% if forloop.first %} is-active{% endif %}" data-course-page>
+                                    <section class="course-page{% if forloop.first %} is-active{% endif %}" data-course-page{% if not forloop.first %} hidden{% endif %}>
                                         {% if page.title %}
                                             <h2 class="course-page__title">{{ page.title|course_inline }}</h2>
                                         {% endif %}
@@ -47,30 +47,60 @@
                                             {% elif block.type == 'callout' %}
                                                 <aside class="course-callout course-callout--{{ block.tone|default:'info' }}">
                                                     {% if block.title %}
-                                                        <div class="course-callout__title">{{ block.title }}</div>
+                                                        <div class="course-callout__title">{{ block.title|course_inline }}</div>
                                                     {% endif %}
-                                                    <div>{{ block.text|linebreaksbr }}</div>
+                                                    <div>{{ block.text|course_inline|linebreaksbr }}</div>
                                                 </aside>
+                                            {% elif block.type == 'list' %}
+                                                <ul class="course-list">
+                                                    {% for item in block.items %}
+                                                        <li>{{ item|course_inline }}</li>
+                                                    {% endfor %}
+                                                </ul>
+                                            {% elif block.type == 'table' %}
+                                                <div class="table-responsive">
+                                                    <table class="course-table">
+                                                        {% if block.title %}
+                                                            <caption>{{ block.title|course_inline }}</caption>
+                                                        {% endif %}
+                                                        <thead>
+                                                            <tr>
+                                                                {% for column in block.columns %}
+                                                                    <th scope="col">{{ column|course_inline }}</th>
+                                                                {% endfor %}
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {% for row in block.rows %}
+                                                                <tr>
+                                                                    {% for cell in row %}
+                                                                        <td>{{ cell|course_inline }}</td>
+                                                                    {% endfor %}
+                                                                </tr>
+                                                            {% endfor %}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
                                             {% else %}
                                                 <p class="course-paragraph">{{ block.text|course_inline|linebreaksbr }}</p>
                                             {% endif %}
                                         {% endfor %}
                                     </section>
                                 {% endfor %}
+                                {% if activity.pages|length > 1 %}
+                                    <nav class="course-nav" aria-label="Navigation des pages du cours">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-course-prev>
+                                            ← Précédent
+                                        </button>
+                                        <span class="small text-muted" data-course-status aria-live="polite">
+                                            Page 1 / {{ activity.pages|length }}
+                                        </span>
+                                        <button type="button" class="btn btn-sm btn-primary rounded-pill course-next-btn" data-course-next>
+                                            Suivant →
+                                        </button>
+                                    </nav>
+                                {% endif %}
                             </div>
-                            {% if activity.pages|length > 1 %}
-                                <div class="d-flex justify-content-between align-items-center mt-3">
-                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-course-prev>
-                                        ← Précédent
-                                    </button>
-                                    <span class="small text-muted" data-course-status>
-                                        Page 1 / {{ activity.pages|length }}
-                                    </span>
-                                    <button type="button" class="btn btn-sm btn-primary rounded-pill" data-course-next style="background-color: #6a1b9a; border-color: #6a1b9a;">
-                                        Suivant →
-                                    </button>
-                                </div>
-                            {% endif %}
                         {% else %}
                             <div class="mb-3">
                                 <h3 class="h6 fw-bold text-muted mb-1">Description</h3>
@@ -125,32 +155,22 @@
     {% endif %}
 
     {% if activity.pages %}
-        <style>
-            .course-pages { max-width: 40rem; margin: 0 auto; }
-            .course-page { display: none; }
-            .course-page.is-active { display: block; }
-            .course-page__title { color: #6a1b9a; font-size: 1.35rem; font-weight: 700; margin-bottom: .75rem; }
-            .course-page__heading { color: #1565c0; font-size: 1.05rem; font-weight: 700; margin: 1rem 0 .4rem; }
-            .course-paragraph { color: #27313b; font-size: 1rem; line-height: 1.55; margin-bottom: .65rem; }
-            .course-callout { border-radius: .75rem; padding: .75rem 1rem; margin: .85rem 0; border-left: 4px solid #1565c0; background: #e8f1fb; }
-            .course-callout--primary { border-left-color: #6a1b9a; background: #f3eaf8; }
-            .course-callout--success { border-left-color: #2e7d32; background: #eaf5eb; }
-            .course-callout--warning { border-left-color: #ef6c00; background: #fff4e6; }
-            .course-callout__title { font-weight: 700; margin-bottom: .25rem; }
-        </style>
         <script>
             (function () {
                 const container = document.querySelector('[data-course-pages]');
                 if (!container) return;
                 const pages = Array.from(container.querySelectorAll('[data-course-page]'));
-                const status = document.querySelector('[data-course-status]');
-                const prev = document.querySelector('[data-course-prev]');
-                const next = document.querySelector('[data-course-next]');
+                const status = container.querySelector('[data-course-status]');
+                const prev = container.querySelector('[data-course-prev]');
+                const next = container.querySelector('[data-course-next]');
                 let index = 0;
                 function show(nextIndex) {
                     index = Math.max(0, Math.min(pages.length - 1, nextIndex));
                     pages.forEach((page, pageIndex) => {
-                        page.classList.toggle('is-active', pageIndex === index);
+                        const active = pageIndex === index;
+                        page.classList.toggle('is-active', active);
+                        page.hidden = !active;
+                        if (active) page.scrollTop = 0;
                     });
                     if (status) status.textContent = `Page ${index + 1} / ${pages.length}`;
                     if (prev) prev.disabled = index === 0;
@@ -158,7 +178,12 @@
                 }
                 if (prev) prev.addEventListener('click', () => show(index - 1));
                 if (next) next.addEventListener('click', () => show(index + 1));
+                container.addEventListener('keydown', (event) => {
+                    if (event.key === 'ArrowLeft') show(index - 1);
+                    if (event.key === 'ArrowRight') show(index + 1);
+                });
                 show(0);
+                container.dataset.courseReady = '1';
             })();
         </script>
     {% endif %}

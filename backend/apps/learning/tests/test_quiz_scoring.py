@@ -30,14 +30,93 @@ class QuizScoringTests(QuizApiMixin, RevisetechTestCase):
     def setUp(self):
         super().setUp()
         self.sequence, self.session, self.quiz = self.make_published_quiz(questions=4)
+        self.questions = list(self.quiz.questions.order_by("order"))
+        for index, question in enumerate(self.questions, start=1):
+            question.notion = f"Notion {index}"
+            question.correction = f"Correction {index}"
+            question.save(update_fields=["notion", "correction"])
         self.login(self.student)
 
     def test_all_correct_answers_give_the_full_score(self):
-        response = self.submit(self.quiz, self.answers(self.quiz))
+        data = self.submit(self.quiz, self.answers(self.quiz)).json()
         self.assertEqual(
-            response.json(),
-            {"status": "success", "score": 4, "max_score": 4, "feedback": []},
+            (data["status"], data["score"], data["max_score"], data["feedback"]),
+            ("success", 4, 4, []),
         )
+        self.assertEqual(
+            [item["status"] for item in data["questions"]],
+            ["correct", "correct", "correct", "correct"],
+        )
+        self.assertEqual(
+            data["bilan"]["summary"],
+            "Tout est juste : les notions de l'exercice sont maîtrisées.",
+        )
+        self.assertEqual(data["bilan"]["mastered"], [
+            "Notion 1", "Notion 2", "Notion 3", "Notion 4",
+        ])
+
+    def test_first_correct_second_skipped_targets_the_second_notion(self):
+        first = self.questions[0]
+        correct = first.choices.get(is_correct=True)
+
+        response = self.submit(self.quiz, {str(first.id): correct.id})
+
+        data = response.json()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(data["score"], 1)
+        self.assertEqual(
+            [item["status"] for item in data["questions"]],
+            ["correct", "skipped", "skipped", "skipped"],
+        )
+        self.assertIn("Les questions précédentes sont justes", data["bilan"]["summary"])
+        self.assertIn("Notion 2", data["bilan"]["summary"])
+        self.assertIn("n'est pas maîtrisée", data["bilan"]["summary"])
+        self.assertEqual(data["bilan"]["priority"]["notion"], "Notion 2")
+        self.assertEqual(data["bilan"]["priority"]["status"], "skipped")
+        self.assertEqual(data["questions"][1]["correction"], "Correction 2")
+
+    def test_first_skipped_targets_the_first_notion(self):
+        second = self.questions[1]
+        correct = second.choices.get(is_correct=True)
+
+        data = self.submit(self.quiz, {str(second.id): correct.id}).json()
+
+        self.assertEqual(data["questions"][0]["status"], "skipped")
+        self.assertIn("La première question n'a pas été répondue", data["bilan"]["summary"])
+        self.assertIn("Notion 1", data["bilan"]["summary"])
+        self.assertEqual(data["bilan"]["priority"]["notion"], "Notion 1")
+
+    def test_first_wrong_targets_the_first_notion(self):
+        first = self.questions[0]
+        wrong = first.choices.get(is_correct=False)
+
+        data = self.submit(self.quiz, {str(first.id): wrong.id}).json()
+
+        self.assertEqual(data["questions"][0]["status"], "incorrect")
+        self.assertIn("La première question est fausse", data["bilan"]["summary"])
+        self.assertIn("Notion 1", data["bilan"]["summary"])
+        self.assertEqual(data["questions"][0]["expected"], "Bonne réponse")
+
+    def test_first_correct_second_wrong_targets_the_second_notion(self):
+        first, second = self.questions[:2]
+        answers = {
+            str(first.id): first.choices.get(is_correct=True).id,
+            str(second.id): second.choices.get(is_correct=False).id,
+        }
+
+        data = self.submit(self.quiz, answers).json()
+
+        self.assertIn("Les questions précédentes sont justes", data["bilan"]["summary"])
+        self.assertIn("Notion 2", data["bilan"]["summary"])
+        self.assertIn("est à reprendre", data["bilan"]["summary"])
+        self.assertEqual(data["questions"][1]["status"], "incorrect")
+
+    def test_attempt_details_are_saved_on_the_result(self):
+        self.submit(self.quiz, {str(self.questions[0].id): self.questions[0].choices.get(is_correct=True).id})
+        result = Result.objects.get()
+
+        self.assertEqual(result.details["questions"][0]["status"], "correct")
+        self.assertEqual(result.details["bilan"]["priority"]["notion"], "Notion 2")
 
     def test_a_choice_quiz_returns_no_feedback(self):
         response = self.submit(self.quiz, self.answers(self.quiz))
@@ -179,6 +258,32 @@ class OrderWordsQuizTests(QuizApiMixin, RevisetechTestCase):
         self.assertEqual(response.json()["score"], 0)
         self.assertEqual(response.json()["max_score"], 1)
 
+    def test_a_wrong_order_points_at_the_mismatched_positions(self):
+        data = self.submit(
+            self.quiz,
+            {str(self.question.id): ["le", "dort", "chat"]},
+        ).json()
+
+        record = data["questions"][0]
+        self.assertEqual(record["status"], "incorrect")
+        self.assertEqual(record["submitted"], "le dort chat")
+        self.assertEqual(record["expected"], "le chat dort")
+        self.assertEqual(
+            record["errors"],
+            [
+                {
+                    "label": "Position 2",
+                    "submitted": "dort",
+                    "expected": "chat",
+                },
+                {
+                    "label": "Position 3",
+                    "submitted": "chat",
+                    "expected": "dort",
+                },
+            ],
+        )
+
 
 
 class FillBlankQuizTests(QuizApiMixin, RevisetechTestCase):
@@ -238,6 +343,56 @@ class FillBlankQuizTests(QuizApiMixin, RevisetechTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["score"], 0)
         self.assertEqual(response.json()["max_score"], 1)
+
+    def test_a_wrong_blank_locates_the_wrong_blank(self):
+        data = self.submit(
+            self.quiz,
+            {str(self.question.id): ["chien", "canapé"]},
+        ).json()
+
+        record = data["questions"][0]
+        self.assertEqual(record["status"], "incorrect")
+        self.assertEqual(
+            record["errors"],
+            [
+                {
+                    "label": "Trou 1",
+                    "submitted": "chien",
+                    "expected": "chat",
+                }
+            ],
+        )
+
+    def test_position_slots_locate_each_wrong_position(self):
+        self.question.question_type = "POSITION_SLOTS"
+        self.question.text = "Complète les poids."
+        self.question.payload = {
+            "positions": [
+                {"label": "2²", "answer": "4"},
+                {"label": "2¹", "answer": "2"},
+            ],
+            "input_mode": "numeric",
+        }
+        self.question.save(update_fields=["question_type", "text", "payload"])
+
+        data = self.submit(
+            self.quiz,
+            {str(self.question.id): ["4", "3"]},
+        ).json()
+
+        record = data["questions"][0]
+        self.assertEqual(data["score"], 0)
+        self.assertEqual(record["status"], "incorrect")
+        self.assertEqual(
+            record["errors"],
+            [
+                {
+                    "label": "2¹",
+                    "submitted": "3",
+                    "expected": "2",
+                }
+            ],
+        )
 
 
 

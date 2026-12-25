@@ -29,6 +29,7 @@ BACKUP_S3_BUCKET="${BACKUP_S3_BUCKET:-palneo-revisetech-backups}"
 BACKUP_S3_PREFIX="${BACKUP_S3_PREFIX:-revisetech}"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/backups/revisetech}"
 BACKUP_KEEP="${BACKUP_KEEP:-7}"
+BACKUP_GPG_RECIPIENT="${BACKUP_GPG_RECIPIENT:-}"
 DEMO_ADMIN_USER="${DEMO_ADMIN_USER:-admin}"
 
 POD=revisetech-demo
@@ -537,17 +538,30 @@ ok "AWS CLI présent ($(aws --version 2>&1 | awk '{print $1}'))"
 mkdir -p "$BACKUP_DIR" "$HOME/.config/systemd/user"
 chmod 700 "$BACKUP_DIR"
 
+if [ -z "$BACKUP_GPG_RECIPIENT" ] && [ -r "$ENV_DIR/backup.env" ]; then
+    BACKUP_GPG_RECIPIENT="$(sed -n 's/^BACKUP_GPG_RECIPIENT=//p' "$ENV_DIR/backup.env" | tail -n 1)"
+fi
+if [ -n "$BACKUP_S3_BUCKET" ]; then
+    command -v gpg >/dev/null 2>&1 \
+        || die "gpg est requis pour chiffrer les sauvegardes S3."
+    [ -n "$BACKUP_GPG_RECIPIENT" ] \
+        || die "BACKUP_GPG_RECIPIENT est requis pour chiffrer les sauvegardes S3 (importez la clé publique puis indiquez son empreinte)."
+    gpg --batch --list-keys "$BACKUP_GPG_RECIPIENT" >/dev/null 2>&1 \
+        || die "Clé publique GPG introuvable pour $BACKUP_GPG_RECIPIENT (gpg --import backup-public.asc)."
+fi
+
 write_env "$ENV_DIR/backup.env" <<EOF
 BACKUP_DIR=$BACKUP_DIR
 BACKUP_KEEP=$BACKUP_KEEP
 BACKUP_S3_BUCKET=$BACKUP_S3_BUCKET
 BACKUP_S3_PREFIX=$BACKUP_S3_PREFIX
+BACKUP_GPG_RECIPIENT=$BACKUP_GPG_RECIPIENT
 EOF
 chmod 600 "$ENV_DIR/backup.env"
 
 cat >"$HOME/.config/systemd/user/revisetech-backup.service" <<EOF
 [Unit]
-Description=Sauvegarde Revisetech (PostgreSQL, médias, S3)
+Description=Sauvegarde Revisetech (PostgreSQL, médias, S3 chiffré)
 
 [Service]
 Type=oneshot

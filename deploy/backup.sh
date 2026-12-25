@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 #
-# Sauvegarde Revisetech : PostgreSQL, médias, vérification et copie S3.
+# Sauvegarde Revisetech : PostgreSQL, médias, vérification et copie S3 chiffrée.
 #
 #   bash deploy/backup.sh
 #
 # Appelé chaque nuit par le timer systemd utilisateur revisetech-backup.timer.
 # Configuration dans ~/.config/revisetech-demo/backup.env (écrite par
 # deploy/ec2-demo.sh) :
-#   BACKUP_DIR, BACKUP_KEEP, BACKUP_S3_BUCKET, BACKUP_S3_PREFIX
+#   BACKUP_DIR, BACKUP_KEEP, BACKUP_S3_BUCKET, BACKUP_S3_PREFIX,
+#   BACKUP_GPG_RECIPIENT
+#
+# La copie locale reste lisible par le seul compte ubuntu (chmod 600). La copie
+# S3 est toujours un bundle tar.gz chiffré avec la clé publique GPG de
+# BACKUP_GPG_RECIPIENT ; la clé privée ne réside jamais sur le serveur.
 
 set -Eeuo pipefail
 export PATH="$PATH:/snap/bin"
@@ -22,6 +27,7 @@ BACKUP_DIR="${BACKUP_DIR:-$HOME/backups/revisetech}"
 BACKUP_KEEP="${BACKUP_KEEP:-7}"
 BACKUP_S3_BUCKET="${BACKUP_S3_BUCKET:-}"
 BACKUP_S3_PREFIX="${BACKUP_S3_PREFIX:-revisetech}"
+BACKUP_GPG_RECIPIENT="${BACKUP_GPG_RECIPIENT:-}"
 
 WEB=revisetech-web
 DB=revisetech-db
@@ -39,6 +45,15 @@ die()  { printf '\n%s✘ %s%s\n' "$R" "$1" "$N" >&2; exit 1; }
 command -v podman >/dev/null 2>&1 || die "podman est requis."
 podman container exists "$DB" >/dev/null 2>&1 || die "Le conteneur $DB n'existe pas."
 podman container exists "$WEB" >/dev/null 2>&1 || die "Le conteneur $WEB n'existe pas."
+
+if [ -n "$BACKUP_S3_BUCKET" ]; then
+    command -v aws >/dev/null 2>&1 || die "aws CLI est requis pour la copie S3."
+    command -v gpg >/dev/null 2>&1 || die "gpg est requis pour chiffrer la copie S3."
+    [ -n "$BACKUP_GPG_RECIPIENT" ] \
+        || die "BACKUP_GPG_RECIPIENT est requis pour chiffrer la sauvegarde S3."
+    gpg --batch --list-keys "$BACKUP_GPG_RECIPIENT" >/dev/null 2>&1 \
+        || die "Clé publique GPG introuvable pour $BACKUP_GPG_RECIPIENT."
+fi
 
 stamp=$(date -u +%Y%m%d-%H%M%S)
 dest="$BACKUP_DIR/$stamp"
@@ -76,12 +91,26 @@ printf '%s\n' "$stamp" >"$BACKUP_DIR/latest"
 chmod 600 "$BACKUP_DIR/latest"
 
 if [ -n "$BACKUP_S3_BUCKET" ]; then
-    command -v aws >/dev/null 2>&1 || die "aws CLI est requis pour la copie S3."
+    info "chiffrement du bundle pour S3 (GPG)…"
+    bundle_name="revisetech-backup-$stamp.tar.gz"
+    bundle="$tmp/$bundle_name"
+    encrypted="$tmp/$bundle_name.gpg"
+    tar -C "$dest" -czf "$bundle" postgres.dump media.tar.gz SHA256SUMS \
+        || die "La création du bundle a échoué."
+    gpg --batch --yes --trust-model always --cipher-algo AES256 \
+        --output "$encrypted" --encrypt --recipient "$BACKUP_GPG_RECIPIENT" \
+        "$bundle" \
+        || die "Le chiffrement GPG de la sauvegarde a échoué."
+    test -s "$encrypted" || die "Le fichier chiffré est vide."
+    gpg --batch --list-packets "$encrypted" >/dev/null 2>&1 \
+        || die "Le fichier chiffré GPG est illisible."
+    ok "bundle chiffré : $bundle_name.gpg"
+
     key="s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/$stamp/"
-    info "copie vers $key…"
-    aws s3 cp --only-show-errors "$dest" "$key" --recursive \
+    info "copie chiffrée vers $key…"
+    aws s3 cp --only-show-errors "$encrypted" "$key" \
         || die "La copie S3 a échoué."
-    ok "sauvegarde envoyée vers $key"
+    ok "sauvegarde chiffrée envoyée vers $key"
 else
     warn "BACKUP_S3_BUCKET non défini : sauvegarde locale seulement."
 fi

@@ -181,6 +181,23 @@ body {
 .text-published { color: #0dcaf0 !important; }
 .border-published { border-color: #0dcaf0 !important; }
 
+/* Pastilles des activités : violet pour l'apprentissage, bleu pour la pratique */
+.badge-type-learning,
+.badge-type-practice {
+    color: #fff !important;
+}
+
+.badge-nature-learning {
+    background-color: #f3e8ff !important;
+    color: #5b167d !important;
+    border: 1px solid #c084fc !important;
+}
+.badge-nature-practice {
+    background-color: #e0f2fe !important;
+    color: #075985 !important;
+    border: 1px solid #38bdf8 !important;
+}
+
 /*buttons for folding and unfolding the content of a sequence*/
 button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-chevron-down {
     display: inline-block;
@@ -519,19 +536,6 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
     }
 }
 
-.pwa-install {
-    position: fixed;
-    right: 1rem;
-    bottom: max(1rem, env(safe-area-inset-bottom));
-    z-index: 1040;
-}
-
-@media (max-width: 767.98px) {
-    .pwa-install {
-        bottom: calc(4.5rem + env(safe-area-inset-bottom));
-    }
-}
-
-#pwa-install-dialog {
-    max-width: min(420px, calc(100% - 2rem));
+[data-pwa-standalone] [data-pwa-install] {
+    display: none !important;
 }

@@ -11,14 +11,16 @@
         <title>{% block title %}Revisetech{% endblock %}</title>
 
         {% user_role user as pwa_role %}
-        <link rel="manifest" href="{% if user.is_authenticated and pwa_role == 'Élève' %}{% static 'pwa/manifest-eleve.webmanifest' %}{% else %}{% static 'pwa/manifest.webmanifest' %}{% endif %}">
         <meta name="theme-color" content="#6a1b9a">
         <link rel="icon" type="image/svg+xml" href="{% static 'pwa/favicon.svg' %}">
-        <link rel="apple-touch-icon" sizes="180x180" href="{% static 'pwa/apple-touch-icon.png' %}">
-        <meta name="mobile-web-app-capable" content="yes">
-        <meta name="apple-mobile-web-app-title" content="Revisetech">
-        <meta name="apple-mobile-web-app-capable" content="yes">
-        <meta name="apple-mobile-web-app-status-bar-style" content="default">
+        {% if not user.is_authenticated or pwa_role == 'Élève' %}
+            <link rel="manifest" href="{% if user.is_authenticated %}{% static 'pwa/manifest-eleve.webmanifest' %}{% else %}{% static 'pwa/manifest.webmanifest' %}{% endif %}">
+            <link rel="apple-touch-icon" sizes="180x180" href="{% static 'pwa/apple-touch-icon.png' %}">
+            <meta name="mobile-web-app-capable" content="yes">
+            <meta name="apple-mobile-web-app-title" content="Revisetech">
+            <meta name="apple-mobile-web-app-capable" content="yes">
+            <meta name="apple-mobile-web-app-status-bar-style" content="default">
+        {% endif %}
 
         <link rel="stylesheet" href="{% static 'vendor/roboto/roboto.css' %}">
         <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
@@ -113,34 +115,17 @@
                                             </li>
                                         {% endif %}
 
-                                        <li class="d-flex justify-content-between align-items-center gap-2 px-4 py-2 border-bottom">
-                                            <span>Langue</span>
-                                            {% get_current_language as LANGUAGE_CODE %}
-                                            <form
-                                                method="post"
-                                                action="{% url 'set_language' %}"
-                                                class="btn-group btn-group-sm"
-                                            >
-                                                {% csrf_token %}
-                                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        {% if not user.is_authenticated or pwa_role == 'Élève' %}
+                                            <li>
                                                 <button
-                                                    type="submit"
-                                                    name="language"
-                                                    value="fr"
-                                                    class="btn {% if LANGUAGE_CODE == 'fr' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+                                                    type="button"
+                                                    class="d-block w-100 border-0 bg-transparent text-start px-4 py-2 text-body text-decoration-none border-bottom"
+                                                    data-pwa-install
                                                 >
-                                                    FR
+                                                    Installer l’application
                                                 </button>
-                                                <button
-                                                    type="submit"
-                                                    name="language"
-                                                    value="en"
-                                                    class="btn {% if LANGUAGE_CODE == 'en' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
-                                                >
-                                                    EN
-                                                </button>
-                                            </form>
-                                        </li>                                        
+                                            </li>
+                                        {% endif %}
 
                                         <li>
                                             <a href="{% url 'help_page' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
@@ -187,10 +172,10 @@
             </div>
         </main>
 
-        {% include 'partials/pwa_install.html' %}
-
         <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
-        <script src="{% static 'js/pwa-install.js' %}" defer></script>
+        {% if not user.is_authenticated or pwa_role == 'Élève' %}
+            <script src="{% static 'js/pwa-install.js' %}" defer></script>
+        {% endif %}
         <script>
             (() => {
                 const menu = document.getElementById("dashboardMenu");

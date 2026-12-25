@@ -13,6 +13,65 @@ from apps.pedagogy.services import clone_activity
 from apps.testing import RevisetechTestCase
 
 
+class ActivityBadgeClassTests(RevisetechTestCase):
+    def test_learning_uses_violet_shades_and_practice_blue_shades(self):
+        course = Activity.objects.create(
+            title="Cours sur le binaire",
+            activity_type="COURSE",
+            nature="LEARNING",
+        )
+        exercise = Activity.objects.create(
+            title="Exercice sur le binaire",
+            activity_type="EXERCISE",
+            nature="LEARNING",
+        )
+        quiz = Activity.objects.create(
+            title="Quiz sur le binaire",
+            activity_type="QUIZ",
+            nature="PRACTICE",
+        )
+        tp = Activity.objects.create(
+            title="TP sur le binaire",
+            activity_type="TP",
+            nature="PRACTICE",
+        )
+
+        self.assertEqual(course.type_badge_class, "badge-type-learning")
+        self.assertEqual(exercise.type_badge_class, "badge-type-learning")
+        self.assertEqual(quiz.type_badge_class, "badge-type-practice")
+        self.assertEqual(tp.type_badge_class, "badge-type-practice")
+        self.assertEqual(course.nature_badge_class, "badge-nature-learning")
+        self.assertEqual(quiz.nature_badge_class, "badge-nature-practice")
+        self.assertNotEqual(course.nature_badge_class, quiz.nature_badge_class)
+
+        learning_colors = {
+            course.type_badge_color, exercise.type_badge_color,
+        }
+        practice_colors = {quiz.type_badge_color, tp.type_badge_color}
+        self.assertEqual(len(learning_colors), 2)
+        self.assertEqual(len(practice_colors), 2)
+        self.assertEqual(len(learning_colors | practice_colors), 4)
+        for color in learning_colors | practice_colors:
+            self.assertRegex(color, r"^hsl\(\d+, \d+%, \d+%\)$")
+        self.assertIn("background-color:", course.type_badge_style)
+
+    def test_future_activity_types_receive_their_own_shade(self):
+        project = Activity(
+            title="Projet",
+            activity_type="PROJECT",
+            nature="LEARNING",
+        )
+        oral = Activity(
+            title="Oral",
+            activity_type="ORAL",
+            nature="LEARNING",
+        )
+
+        self.assertEqual(project.type_badge_class, "badge-type-learning")
+        self.assertEqual(oral.type_badge_class, "badge-type-learning")
+        self.assertNotEqual(project.type_badge_color, oral.type_badge_color)
+
+
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="revisetech-tests-"))
 class ActivityCloneTests(RevisetechTestCase):
     def build_source(self):

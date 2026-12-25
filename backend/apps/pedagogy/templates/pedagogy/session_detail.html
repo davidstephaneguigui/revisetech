@@ -14,7 +14,7 @@
                     <div class="card py-3 px-3 shadow-sm border-0" 
                          style="border-left: 6px solid {{ session.sequence.chapter.matiere.color_hex }}; border-radius: 12px; background-color: white;">
                         <span class="text-dark">{{ activity.title }}</span>
-                        <span class="text-muted small mt-1">{{ activity.get_activity_type_display }}</span>
+                        <span class="badge {{ activity.type_badge_class }} mt-1 align-self-start" style="{{ activity.type_badge_style }}">{{ activity.get_activity_type_display }}</span>
                     </div>
                 </a>
             {% empty %}

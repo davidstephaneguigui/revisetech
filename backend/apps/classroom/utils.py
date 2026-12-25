@@ -137,6 +137,21 @@ def get_assignable_sequences(teacher):
     )
 
 
+def prepare_sequence_for_class(classe, sequence):
+    """Create missing tracking and activity selections for an assigned sequence."""
+    for session in sequence.sessions.all():
+        SessionCompletion.objects.get_or_create(classe=classe, session=session)
+    activities = Activity.objects.filter(
+        sessions__sequence=sequence,
+        is_local=False,
+    ).distinct()
+    for activity in activities:
+        ActivitySelection.objects.get_or_create(
+            classe=classe,
+            activity=activity,
+        )
+
+
 def can_student_access_sequence(student, sequence):
     """Check whether a student can access a sequence."""
     assigned_classes = student.student_classes.filter(sequences=sequence)

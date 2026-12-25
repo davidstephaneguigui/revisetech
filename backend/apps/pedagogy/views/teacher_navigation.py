@@ -6,7 +6,10 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_teacher
 from apps.classroom.models import Classe
-from apps.classroom.utils import get_assignable_sequences
+from apps.classroom.utils import (
+    get_assignable_sequences,
+    prepare_sequence_for_class,
+)
 
 from ..models import Chapter, Matiere, Sequence, Session
 from .navigation import (
@@ -234,6 +237,7 @@ def assign_sequence(request, subject_id, chapter_id, sequence_id):
             request,
             f"« {sequence.name} » a été affectée à {classe.name}.",
         )
+    prepare_sequence_for_class(classe, sequence)
     target = reverse(
         "teacher_catalogue_sequence",
         args=[subject_id, chapter_id, sequence_id],

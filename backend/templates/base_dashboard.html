@@ -1,6 +1,5 @@
 {% load django_vite %}
 {% load static %}
-{% load i18n %}
 {% load auth_extras %}
 
 <!DOCTYPE html>
@@ -129,7 +128,7 @@
 
                                         <li>
                                             <a href="{% url 'help_page' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
-                                                {% trans "Aide" %}
+                                                Aide
                                             </a>
                                         </li>                                        
 
@@ -138,7 +137,7 @@
                                                 <form method="post" action="{% url 'logout' %}" class="m-0">
                                                     {% csrf_token %}
                                                     <button type="submit" class="d-block w-100 border-0 bg-transparent text-start px-4 py-2 text-danger text-decoration-none">
-                                                        {% trans "Déconnexion" %}
+                                                        Déconnexion
                                                     </button>
                                                 </form>
                                             </li>

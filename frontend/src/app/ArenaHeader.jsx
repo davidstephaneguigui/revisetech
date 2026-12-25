@@ -201,9 +201,8 @@ export default function ArenaHeader({ student = {} }) {
             </button>
 
             {/* Aide */}
-            <a href="/help/" className="d-flex justify-content-between align-items-center border-bottom pb-2 text-decoration-none text-dark" onClick={closeMenu}>
+            <a href="/help/" className="d-block border-bottom pb-2 text-decoration-none text-dark" onClick={closeMenu}>
               <span className="text-muted fw-bold">Aide</span>
-              <span className="btn btn-light rounded-circle p-2 fs-5"><Icon name="help" /></span>
             </a>
 
             {/* Logout */}

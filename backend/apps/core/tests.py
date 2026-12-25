@@ -245,6 +245,19 @@ class MenuTests(RevisetechTestCase):
         self.assertNotIn("Espace enseignant", menu)
         self.assertIn("Notifications", menu)
 
+    def test_the_menu_stays_french_whatever_the_browser_language(self):
+        self.login(self.teacher)
+        self.client.cookies["django_language"] = "en"
+        response = self.client.get(
+            reverse("teacher_space_home"),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        self.assertContains(response, "Aide")
+        self.assertContains(response, "Déconnexion")
+        self.assertNotContains(response, "Help")
+        self.assertNotContains(response, "Logout")
+
     def test_the_menu_has_no_language_selector(self):
         for user, page in (
             (self.teacher, "teacher_space_home"),

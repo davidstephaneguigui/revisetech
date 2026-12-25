@@ -38,8 +38,8 @@ class SessionActivityInline(admin.TabularInline):
 
 @admin.register(Activity)
 class ActivityAdmin(admin.ModelAdmin):
-    list_display = ('title', 'activity_type')
-    list_filter = ('activity_type',)
+    list_display = ('title', 'activity_type', 'nature')
+    list_filter = ('activity_type', 'nature')
     inlines = (SessionActivityInline,)
 
 @admin.register(Question)

@@ -4,6 +4,7 @@ from apps.authoring.documents import read_editable_document
 from apps.authoring.importing import validate_plan
 from apps.pedagogy.models import (
     Activity,
+    ActivityNature,
     Chapter,
     Choice,
     PlannedSession,
@@ -222,18 +223,25 @@ class ActivityImportForm(forms.Form):
 class PlannedSessionForm(forms.ModelForm):
     class Meta:
         model = PlannedSession
-        fields = ['order', 'name', 'objective', 'session_type']
+        fields = [
+            'order', 'name', 'objective', 'session_type',
+            'is_movable', 'is_postponable',
+        ]
         widgets = {
             'order': forms.NumberInput(attrs={'class': 'form-control', 'style': 'width: 80px;'}),
             'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: Découverte du binaire'}),
             'objective': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Objectif principal...'}),
             'session_type': forms.Select(attrs={'class': 'form-select'}),
+            'is_movable': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_postponable': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
         labels = {
             'order': 'N°',
             'name': 'Titre',
             'objective': 'Objectif',
             'session_type': 'Type',
+            'is_movable': 'Déplaçable',
+            'is_postponable': 'Reportable',
         }
 
 
@@ -262,15 +270,30 @@ class SessionCreationForm(SessionForm):
     
 
 class ActivityForm(forms.ModelForm):
+    nature = forms.ChoiceField(
+        choices=ActivityNature.choices,
+        required=False,
+        initial=ActivityNature.LEARNING,
+        label="Nature de l'activité",
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
     class Meta:
         model = Activity
         fields = [
-            'title', 'activity_type', 'is_challenge', 'difficulty', 'objective',
+            'title', 'activity_type', 'nature', 'modalities',
+            'is_challenge', 'difficulty', 'objective',
             'content', 'external_url', 'file_upload',
         ]
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: Exercice de conversion'}),
             'activity_type': forms.Select(attrs={'class': 'form-select'}),
+            'nature': forms.Select(attrs={'class': 'form-select'}),
+            'modalities': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 2,
+                'placeholder': 'Matériel, organisation, conditions de mise en œuvre...',
+            }),
             'is_challenge': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'difficulty': forms.Select(attrs={'class': 'form-select'}),
             'objective': forms.Textarea(attrs={
@@ -285,6 +308,8 @@ class ActivityForm(forms.ModelForm):
         labels = {
             'title': 'Titre de l\'activité',
             'activity_type': 'Type d\'activité',
+            'nature': 'Nature de l\'activité',
+            'modalities': 'Modalités de mise en œuvre',
             'is_challenge': 'Défi',
             'difficulty': 'Difficulté du défi',
             'objective': 'Objectif du défi',
@@ -292,6 +317,9 @@ class ActivityForm(forms.ModelForm):
             'external_url': 'Lien externe (optionnel)',
             'file_upload': 'Fichier joint (optionnel)',
         }
+
+    def clean_nature(self):
+        return self.cleaned_data.get('nature') or ActivityNature.LEARNING
 
 
 class QuestionForm(forms.ModelForm):

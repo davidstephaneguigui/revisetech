@@ -40,6 +40,26 @@
       "properties": {
         "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ", "WHITEBOARD"]},
         "title": {"$ref": "#/$defs/text", "maxLength": 200},
+        "nature": {
+          "enum": ["LEARNING", "PRACTICE"],
+          "description": "Nature de l'activité : apprentissage ou pratique."
+        },
+        "modalities": {
+          "type": "string",
+          "description": "Modalités de mise en œuvre et matériel nécessaire."
+        },
+        "is_movable": {
+          "type": "boolean",
+          "description": "Indique si l'élève peut déplacer cette activité dans la séance."
+        },
+        "is_postponable": {
+          "type": "boolean",
+          "description": "Indique si l'élève peut mettre cette activité en attente."
+        },
+        "is_deletable": {
+          "type": "boolean",
+          "description": "Indique si le concepteur peut retirer cette activité de la séance."
+        },
         "content": {
           "$ref": "#/$defs/text",
           "description": "Texte du cours, énoncé ou protocole directement utilisable."

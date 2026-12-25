@@ -10,7 +10,7 @@ from apps.accounts.decorators import is_designer, is_teacher
 from apps.classroom.models import ActivitySelection
 from apps.classroom.utils import get_assignable_sequences
 from apps.learning.catalogue import catalogue_all_activities
-from apps.pedagogy.models import Activity, Session
+from apps.pedagogy.models import Activity, Session, SessionActivity
 from apps.pedagogy.services import (
     READ_ONLY_SEQUENCE_STATUSES,
     activity_is_read_only,
@@ -253,7 +253,17 @@ def clone_bank_activity(request, activity_id):
 
     clone = clone_activity(activity, creator=request.user)
     if session is not None:
-        clone.sessions.add(session)
+        last_order = (
+            session.session_activities.order_by("-order")
+            .values_list("order", flat=True)
+            .first()
+            or 0
+        )
+        SessionActivity.objects.create(
+            session=session,
+            activity=clone,
+            order=last_order + 1,
+        )
         flag_activity_sequences_for_review(clone)
     messages.success(request, f"L'activité '{activity.title}' a été clonée.")
     return redirect("edit_activity", activity_id=clone.pk)
@@ -281,7 +291,17 @@ def attach_activity_to_session(request, activity_id):
         messages.error(request, "Choisissez une séance disponible.")
         return redirect("edit_activity", activity_id=activity.pk)
 
-    activity.sessions.add(session)
+    last_order = (
+        session.session_activities.order_by("-order")
+        .values_list("order", flat=True)
+        .first()
+        or 0
+    )
+    SessionActivity.objects.create(
+        session=session,
+        activity=activity,
+        order=last_order + 1,
+    )
     flag_activity_sequences_for_review(activity)
     messages.success(
         request,

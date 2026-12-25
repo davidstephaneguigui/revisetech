@@ -159,6 +159,16 @@ class PlannedSession(models.Model):
     name = models.CharField(max_length=200, verbose_name="Titre de la séance")
     objective = models.TextField(verbose_name="Objectif de la séance", blank=True)
     session_type = models.CharField(max_length=20, choices=SESSION_TYPES, default='COURSE', verbose_name="Type de séance")
+    is_movable = models.BooleanField(
+        default=True,
+        verbose_name="Séance déplaçable",
+        help_text="Si décoché, l'élève ne peut pas déplacer cette séance.",
+    )
+    is_postponable = models.BooleanField(
+        default=True,
+        verbose_name="Séance reportable",
+        help_text="Si décoché, l'élève ne peut pas mettre cette séance en attente.",
+    )
 
     class Meta:
         verbose_name = "Séance prévisionnelle"
@@ -229,6 +239,13 @@ class ChallengeDifficulty(models.IntegerChoices):
     CLOSING = 3, "Trois étoiles — clôture de séquence"
 
 
+class ActivityNature(models.TextChoices):
+    """Whether an activity teaches or practises."""
+
+    LEARNING = "LEARNING", "Apprentissage"
+    PRACTICE = "PRACTICE", "Pratique"
+
+
 class Activity(models.Model):
     ACTIVITY_TYPES = [
         ('COURSE', 'Cours'),
@@ -240,6 +257,18 @@ class Activity(models.Model):
     
     title = models.CharField(max_length=200, verbose_name="Titre de l'activité")
     activity_type = models.CharField(max_length=20, choices=ACTIVITY_TYPES, verbose_name="Type d'activité")
+    nature = models.CharField(
+        max_length=20,
+        choices=ActivityNature.choices,
+        default=ActivityNature.LEARNING,
+        verbose_name="Nature de l'activité",
+        help_text="Apprentissage (cours) ou pratique (exercice, quiz, TP).",
+    )
+    modalities = models.TextField(
+        blank=True,
+        verbose_name="Modalités de mise en œuvre",
+        help_text="Matériel nécessaire, organisation et conditions de mise en œuvre.",
+    )
     is_challenge = models.BooleanField(
         default=False,
         verbose_name="Défi",
@@ -332,6 +361,22 @@ class SessionActivity(models.Model):
         related_name="session_activities",
         verbose_name="Activité",
     )
+    order = models.PositiveIntegerField(default=1, verbose_name="Ordre dans la séance")
+    is_movable = models.BooleanField(
+        default=True,
+        verbose_name="Activité déplaçable",
+        help_text="Si décoché, l'élève ne peut pas déplacer cette activité.",
+    )
+    is_postponable = models.BooleanField(
+        default=True,
+        verbose_name="Activité reportable",
+        help_text="Si décoché, l'élève ne peut pas mettre cette activité en attente.",
+    )
+    is_deletable = models.BooleanField(
+        default=True,
+        verbose_name="Activité supprimable",
+        help_text="Si décoché, le concepteur ne peut pas retirer cette activité de la séance.",
+    )
     is_validated = models.BooleanField(default=False, verbose_name="Activité validée")
     validated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -346,6 +391,7 @@ class SessionActivity(models.Model):
     class Meta:
         verbose_name = "Activité de séance"
         verbose_name_plural = "Activités de séance"
+        ordering = ["order", "pk"]
         constraints = [
             models.UniqueConstraint(
                 fields=["session", "activity"],

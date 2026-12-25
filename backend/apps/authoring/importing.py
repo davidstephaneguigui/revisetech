@@ -6,7 +6,14 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from jsonschema import Draft202012Validator
 
-from apps.pedagogy.models import Activity, Sequence, Session, SessionPhase
+from apps.pedagogy.models import (
+    Activity,
+    ActivityNature,
+    Sequence,
+    Session,
+    SessionActivity,
+    SessionPhase,
+)
 from apps.pedagogy.services import create_activity_questions
 
 SCHEMA_DIR = Path(__file__).resolve().parent / "schemas"
@@ -56,6 +63,8 @@ def import_sequence_plan(user, chapter, data):
                     name=session["name"].strip(),
                     objective=session.get("objective", ""),
                     session_type=session.get("session_type", "COURSE"),
+                    is_movable=session.get("is_movable", True),
+                    is_postponable=session.get("is_postponable", True),
                 )
                 for order, session in enumerate(data["planned_sessions"], start=1)
             ]
@@ -78,6 +87,8 @@ def append_sessions(user, sequence, data):
                     name=item["name"].strip(),
                     objective=item.get("objective", ""),
                     session_type=item.get("session_type", "COURSE"),
+                    is_movable=item.get("is_movable", True),
+                    is_postponable=item.get("is_postponable", True),
                 )
                 for order, item in enumerate(
                     data["sessions"], start=(last_order or 0) + 1
@@ -96,9 +107,16 @@ def import_activity_plan(user, session, data):
             pk=session.sequence_id
         )
         locked_session = Session.objects.select_for_update().get(pk=session.pk)
+        nature = data.get("nature") or (
+            ActivityNature.LEARNING
+            if data["type"] == "COURSE"
+            else ActivityNature.PRACTICE
+        )
         activity = Activity.objects.create(
             title=data["title"].strip(),
             activity_type=data["type"],
+            nature=nature,
+            modalities=data.get("modalities", ""),
             is_challenge=data["is_challenge"],
             difficulty=data.get("difficulty") if data["is_challenge"] else None,
             objective=data.get("objective", ""),
@@ -106,7 +124,20 @@ def import_activity_plan(user, session, data):
             creator=user,
         )
         create_activity_questions(activity, data.get("questions", []))
-        activity.sessions.add(locked_session)
+        last_order = (
+            locked_session.session_activities.order_by("-order")
+            .values_list("order", flat=True)
+            .first()
+            or 0
+        )
+        SessionActivity.objects.create(
+            session=locked_session,
+            activity=activity,
+            order=last_order + 1,
+            is_movable=data.get("is_movable", True),
+            is_postponable=data.get("is_postponable", True),
+            is_deletable=data.get("is_deletable", True),
+        )
         sequence.has_unreviewed_changes = True
         sequence.save(update_fields=["has_unreviewed_changes"])
     return activity
@@ -120,18 +151,39 @@ def import_session_detail(user, session, data):
         last_order = (
             locked.phases.order_by("-order").values_list("order", flat=True).first()
         )
+        last_activity_order = (
+            locked.session_activities.order_by("-order")
+            .values_list("order", flat=True)
+            .first()
+            or 0
+        )
         created = []
         for order, phase in enumerate(data["phases"], start=(last_order or 0) + 1):
             activity = None
             activity_data = phase.get("activity")
             if activity_data:
+                nature = activity_data.get("nature") or (
+                    ActivityNature.LEARNING
+                    if activity_data["type"] == "COURSE"
+                    else ActivityNature.PRACTICE
+                )
                 activity = Activity.objects.create(
                     title=activity_data["title"].strip(),
                     activity_type=activity_data["type"],
+                    nature=nature,
+                    modalities=activity_data.get("modalities", ""),
                     content=activity_data.get("content", ""),
                     creator=user,
                 )
-                activity.sessions.add(locked)
+                last_activity_order += 1
+                SessionActivity.objects.create(
+                    session=locked,
+                    activity=activity,
+                    order=last_activity_order,
+                    is_movable=activity_data.get("is_movable", True),
+                    is_postponable=activity_data.get("is_postponable", True),
+                    is_deletable=activity_data.get("is_deletable", True),
+                )
                 create_activity_questions(
                     activity,
                     activity_data.get("questions", []),

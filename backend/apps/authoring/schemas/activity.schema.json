@@ -9,6 +9,17 @@
     "schema_version": {"const": 1},
     "title": {"$ref": "#/$defs/text", "maxLength": 200},
     "type": {"enum": ["COURSE", "EXERCISE", "TP", "QUIZ", "WHITEBOARD"]},
+    "nature": {
+      "enum": ["LEARNING", "PRACTICE"],
+      "description": "Nature de l'activité : apprentissage ou pratique."
+    },
+    "modalities": {
+      "type": "string",
+      "description": "Modalités de mise en œuvre et matériel nécessaire."
+    },
+    "is_movable": {"type": "boolean"},
+    "is_postponable": {"type": "boolean"},
+    "is_deletable": {"type": "boolean"},
     "is_challenge": {"type": "boolean"},
     "difficulty": {
       "type": "integer",

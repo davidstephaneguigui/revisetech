@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 
 from ai_services.services import GenerationError
 from apps.accounts.decorators import is_designer
-from apps.pedagogy.models import Sequence, Session
+from apps.pedagogy.models import Sequence, Session, SessionActivity
 from apps.pedagogy.services import (
     flag_activity_sequences_for_review,
     is_sequence_read_only,
@@ -368,7 +368,14 @@ def manage_session(request, session_id, sequence_id=None):
             session_id=session.pk,
         )
 
-    activities = session.activities.all()
+    links = list(
+        SessionActivity.objects.filter(session=session)
+        .select_related("activity")
+        .order_by("order", "pk")
+    )
+    for link in links:
+        link.activity.session_link = link
+    activities = [link.activity for link in links]
 
     read_only = is_sequence_read_only(session.sequence)
 
@@ -390,7 +397,17 @@ def manage_session(request, session_id, sequence_id=None):
             activity = form.save(commit=False)
             activity.creator = request.user
             activity.save()
-            activity.sessions.add(session)
+            last_order = (
+                session.session_activities.order_by("-order")
+                .values_list("order", flat=True)
+                .first()
+                or 0
+            )
+            SessionActivity.objects.create(
+                session=session,
+                activity=activity,
+                order=last_order + 1,
+            )
             flag_activity_sequences_for_review(activity)
             messages.success(request, "L'activité a été créée avec succès.")
             return redirect(
@@ -468,6 +485,50 @@ def edit_session(request, session_id):
     }
     
     return render(request, 'authoring/edit_session.html', context)
+
+
+@require_POST
+@login_required
+@is_designer
+def detach_activity_from_session(request, session_id, activity_id):
+    """Remove one activity from a draft session without deleting it."""
+    session = get_object_or_404(
+        Session,
+        pk=session_id,
+        sequence__creator=request.user,
+    )
+    if is_sequence_read_only(session.sequence):
+        messages.error(
+            request,
+            "Cette séance appartient à une séquence validée ou archivée : "
+            "elle est en lecture seule.",
+        )
+        return redirect(
+            "manage_session",
+            sequence_id=session.sequence_id,
+            session_id=session.pk,
+        )
+
+    link = get_object_or_404(
+        SessionActivity,
+        session=session,
+        activity_id=activity_id,
+    )
+    if not link.is_deletable:
+        messages.error(
+            request,
+            "Cette activité ne peut pas être retirée de la séance.",
+        )
+    else:
+        link.delete()
+        session.sequence.has_unreviewed_changes = True
+        session.sequence.save(update_fields=["has_unreviewed_changes"])
+        messages.success(request, "L'activité a été retirée de la séance.")
+    return redirect(
+        "manage_session",
+        sequence_id=session.sequence_id,
+        session_id=session.pk,
+    )
 
 
 @require_POST

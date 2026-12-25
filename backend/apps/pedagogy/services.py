@@ -85,16 +85,26 @@ def flag_activity_sequences_for_review(activity):
     ).update(has_unreviewed_changes=True)
 
 
+def _question_feedback_fields(question_data):
+    """Return the optional feedback metadata carried by a question."""
+    return {
+        "notion": question_data.get("notion", ""),
+        "correction": question_data.get("correction", ""),
+    }
+
+
 def create_activity_questions(activity, questions):
     """Create typed questions and choices from a validated activity schema."""
     for question_order, question_data in enumerate(questions, start=1):
         question_type = question_data.get("question_type", "CHOICE")
+        feedback = _question_feedback_fields(question_data)
         if question_type == "ORDER_WORDS":
             activity.questions.create(
                 text=question_data["text"],
                 order=question_order,
                 question_type="ORDER_WORDS",
                 payload={"words": list(question_data["words"])},
+                **feedback,
             )
             continue
         if question_type == "FILL_BLANK":
@@ -106,6 +116,7 @@ def create_activity_questions(activity, questions):
                 order=question_order,
                 question_type="FILL_BLANK",
                 payload=payload,
+                **feedback,
             )
             continue
         if question_type == "POSITION_SLOTS":
@@ -117,12 +128,14 @@ def create_activity_questions(activity, questions):
                     "positions": list(question_data["positions"]),
                     "input_mode": question_data.get("input_mode", "numeric"),
                 },
+                **feedback,
             )
             continue
         question = activity.questions.create(
             text=question_data["text"],
             order=question_order,
             question_type="CHOICE",
+            **feedback,
         )
         Choice.objects.bulk_create(
             [
@@ -184,6 +197,9 @@ def clone_activity(original, *, creator, is_local=False, classe=None):
             question_type=question.question_type,
             expected_answer=question.expected_answer,
             keywords=question.keywords,
+            notion=question.notion,
+            correction=question.correction,
+            payload=question.payload,
         )
         Choice.objects.bulk_create(
             Choice(

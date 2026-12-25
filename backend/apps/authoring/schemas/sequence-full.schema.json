@@ -248,6 +248,14 @@
             "$ref": "#/$defs/text"
           },
           "description": "Réponses attendues pour une question FILL_BLANK, dans l'ordre des ___."
+        },
+        "notion": {
+          "type": "string",
+          "description": "Notion courte évaluée, utilisée dans le bilan (ex. « Conversion décimal → binaire »)."
+        },
+        "correction": {
+          "type": "string",
+          "description": "Courte phrase de correction affichée en cas d'erreur ou de question passée."
         }
       },
       "allOf": [

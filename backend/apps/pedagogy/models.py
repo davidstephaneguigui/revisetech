@@ -498,6 +498,17 @@ class Question(models.Model):
         verbose_name="Vocabulaire attendu",
         help_text="Mots-clés séparés par des virgules.",
     )
+    notion = models.CharField(
+        max_length=200,
+        blank=True,
+        verbose_name="Notion évaluée",
+        help_text="Notion courte utilisée dans le bilan, par exemple « Conversion décimal → binaire ».",
+    )
+    correction = models.TextField(
+        blank=True,
+        verbose_name="Phrase de correction",
+        help_text="Courte phrase expliquant la bonne réponse en cas d'erreur ou de question passée.",
+    )
     payload = models.JSONField(
         default=dict,
         blank=True,

@@ -36,6 +36,8 @@ class ActivityCloneTests(RevisetechTestCase):
             question_type="WRITTEN",
             expected_answer="On divise par deux successivement.",
             keywords="binaire, division",
+            notion="Conversion par divisions",
+            correction="On divise par deux et on lit les restes à l'envers.",
         )
         choice_question = Question.objects.create(
             activity=source,
@@ -74,6 +76,11 @@ class ActivityCloneTests(RevisetechTestCase):
         self.assertEqual(written.question_type, "WRITTEN")
         self.assertEqual(written.expected_answer, "On divise par deux successivement.")
         self.assertEqual(written.keywords, "binaire, division")
+        self.assertEqual(written.notion, "Conversion par divisions")
+        self.assertEqual(
+            written.correction,
+            "On divise par deux et on lit les restes à l'envers.",
+        )
         choice_question = clone.questions.get(order=2)
         self.assertEqual(choice_question.choices.count(), 2)
         self.assertTrue(choice_question.choices.get(text="5").is_correct)

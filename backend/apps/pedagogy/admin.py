@@ -150,9 +150,9 @@ class ActivityAdmin(admin.ModelAdmin):
 
 @admin.register(Question)
 class QuestionAdmin(admin.ModelAdmin):
-    list_display = ("__str__", "activity", "question_type", "order")
+    list_display = ("__str__", "activity", "question_type", "notion", "order")
     list_filter = ("question_type", "activity")
-    search_fields = ("text", "activity__title")
+    search_fields = ("text", "notion", "correction", "activity__title")
     list_select_related = ("activity",)
 
 

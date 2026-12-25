@@ -84,8 +84,9 @@ The script persists `net.ipv4.ip_unprivileged_port_start = 80` in
 `/etc/sysctl.d/99-revisetech.conf` so rootless Podman can publish 80 and 443
 across reboots. Django's port 8000 is published only on `127.0.0.1` for local
 health checks. Override `DEMO_DOMAIN`, `ACME_EMAIL`, `BACKUP_S3_BUCKET`,
-`BACKUP_S3_PREFIX`, `BACKUP_KEEP`, `BACKUP_DIR`, `DEMO_ADMIN_USER`,
-`DEMO_ADMIN_PASSWORD` or `DEMO_STATE_DIR` through the environment.
+`BACKUP_S3_PREFIX`, `BACKUP_KEEP`, `BACKUP_DIR`, `BACKUP_GPG_RECIPIENT`,
+`DEMO_ADMIN_USER`, `DEMO_ADMIN_PASSWORD` or `DEMO_STATE_DIR` through the
+environment.
 
 systemd owns the containers, not the script. It writes:
 
@@ -158,18 +159,36 @@ would break the assets.
 `backup.sh` runs each night through the user timer `revisetech-backup.timer`
 (enabled by the install; `linger` keeps user timers running without a
 session). It runs `pg_dump`, verifies the custom archive with
-`pg_restore --list`, archives the media volume, writes `SHA256SUMS`, keeps the
-last `BACKUP_KEEP` local copies in `~/backups/revisetech`, and uploads each
-copy to `s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/<timestamp>/`. Run it
-manually with `bash deploy/backup.sh`; list the timer with
-`systemctl --user list-timers revisetech-backup.timer`.
+`pg_restore --list`, archives the media volume, writes `SHA256SUMS`, and keeps
+the last `BACKUP_KEEP` local copies in `~/backups/revisetech` (mode 600).
+Before any upload, it builds a single `tar.gz` bundle of the dump, media and
+checksums and encrypts it with GPG for `BACKUP_GPG_RECIPIENT`; only the
+`.tar.gz.gpg` file is sent to
+`s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/<timestamp>/`. The private key must
+stay outside the server. Run a backup manually with `bash deploy/backup.sh`;
+list the timer with `systemctl --user list-timers revisetech-backup.timer`.
+
+The public key is imported once into the `ubuntu` keyring and its fingerprint
+is stored in `~/.config/revisetech-demo/backup.env`:
+
+```bash
+gpg --import backup-public.asc
+gpg --list-keys backup@revisetech.palneo.fr
+# renseigner ensuite BACKUP_GPG_RECIPIENT dans backup.env ou via l'environnement
+BACKUP_GPG_RECIPIENT=<empreinte> bash deploy/ec2-demo.sh
+```
+
+`backup.sh` refuses to upload if `BACKUP_GPG_RECIPIENT` is missing or if the
+public key is not present. Keep `backup-private.asc` offline (password manager
+or encrypted external storage), never on the EC2 instance.
 
 On Ubuntu, `ec2-demo.sh` installs AWS CLI with `snap install aws-cli --classic`
 and links it to `/usr/local/bin/aws`; systems without snap use the `dnf` or
 `apt` package instead.
 
-Create the S3 bucket and attach an instance profile with a least-privilege
-policy, for example:
+Create the S3 bucket in an European Union region (for example
+`eu-west-3`, Paris), enable Block Public Access, and attach an instance
+profile with a least-privilege policy, for example:
 
 ```json
 {
@@ -191,15 +210,20 @@ policy, for example:
 ```
 
 Add a lifecycle rule on the bucket prefix to expire old backups if needed.
-To restore, download a timestamp directory from S3 and load the dump into a
-fresh database, for example:
+To restore, download the `.tar.gz.gpg` bundle, decrypt it with the private key
+kept outside the server, verify `SHA256SUMS`, and load the dump into a fresh
+database:
 
 ```bash
+gpg --output revisetech-backup.tar.gz --decrypt revisetech-backup-<stamp>.tar.gz.gpg
+tar -xzf revisetech-backup.tar.gz
+sha256sum -c SHA256SUMS
 podman exec -i revisetech-db pg_restore --clean --if-exists -U revisetech \
   -d revisetech < postgres.dump
 ```
 
-Test the restore on a temporary database before relying on it.
+Test a complete restore on a temporary database once per quarter before
+relying on it.
 
 To rehearse the whole install away from AWS, `debian-demo.sh` runs the same
 sequence on a Debian/Ubuntu machine, as root, with no cloud metadata, on the

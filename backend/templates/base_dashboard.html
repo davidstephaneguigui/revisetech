@@ -198,6 +198,24 @@
 
                 if (!menu || !toggle) return;
 
+                const hideMenu = () => {
+                    if (!menu.classList.contains("show")) {
+                        return;
+                    }
+                    bootstrap.Collapse.getOrCreateInstance(menu, { toggle: false }).hide();
+                };
+
+                document.addEventListener("pointerdown", (event) => {
+                    if (
+                        !menu.classList.contains("show")
+                        || toggle.contains(event.target)
+                        || menu.contains(event.target)
+                    ) {
+                        return;
+                    }
+                    hideMenu();
+                }, true);
+
                 document.addEventListener("click", (event) => {
                     if (
                         !menu.classList.contains("show")
@@ -205,16 +223,14 @@
                     ) {
                         return;
                     }
-
-                    bootstrap.Collapse.getOrCreateInstance(menu, { toggle: false }).hide();
+                    hideMenu();
                 });
 
-                document.addEventListener("keydown", () => {
-                    if (!menu.classList.contains("show")) {
+                document.addEventListener("keydown", (event) => {
+                    if (event.key !== "Escape") {
                         return;
                     }
-
-                    bootstrap.Collapse.getOrCreateInstance(menu, { toggle: false }).hide();
+                    hideMenu();
                 });
             })();
         </script>

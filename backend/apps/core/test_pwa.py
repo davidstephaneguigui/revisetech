@@ -58,16 +58,39 @@ class PwaTemplateTests(RevisetechTestCase):
         self.assertContains(response, 'name="theme-color" content="#6a1b9a"')
         self.assertContains(response, "pwa/apple-touch-icon.png")
 
-    def test_a_teacher_gets_the_standard_manifest(self):
-        self.login(self.teacher)
-        response = self.client.get(reverse("teacher_space_home"))
+    def test_a_teacher_gets_no_pwa_manifest_or_install_prompt(self):
+        for user, page in (
+            (self.teacher, "teacher_space_home"),
+            (self.designer, "designer_space_home"),
+            (self.regulator2, "regulator_dashboard"),
+        ):
+            with self.subTest(account=user.username):
+                self.login(user)
+                response = self.client.get(reverse(page))
+                self.assertNotContains(response, "pwa/manifest")
+                self.assertNotContains(
+                    response,
+                    'rel="apple-touch-icon"',
+                )
+                self.assertNotContains(
+                    response,
+                    'name="apple-mobile-web-app-capable"',
+                )
+                self.assertNotContains(response, "js/pwa-install.js")
+                self.assertNotContains(response, "data-pwa-install")
+                self.assertNotContains(response, "Installer l’application")
+
+    def test_the_login_page_gets_the_manifest_before_sign_in(self):
+        response = self.client.get(reverse("login"))
+
         self.assertContains(response, "pwa/manifest.webmanifest")
-        self.assertNotContains(response, "pwa/manifest-eleve.webmanifest")
+        self.assertContains(response, "pwa/apple-touch-icon.png")
+        self.assertContains(response, "js/pwa-install.js")
+        self.assertContains(response, "data-pwa-install-root")
 
     def test_the_templates_carry_the_ios_install_metadata_and_prompt(self):
         for user, page in (
             (self.student, "student_home"),
-            (self.teacher, "teacher_space_home"),
             (None, "login"),
         ):
             with self.subTest(account=user.username if user else "anonymous"):
@@ -96,19 +119,19 @@ class PwaTemplateTests(RevisetechTestCase):
                 self.assertContains(response, "data-pwa-install-root")
                 self.assertContains(response, "Sur l’écran d’accueil")
 
-    def test_the_login_and_home_pages_offer_an_install_button(self):
+    def test_the_login_and_student_home_offer_an_install_button(self):
         login = self.client.get(reverse("login"))
         self.assertContains(login, 'data-pwa-install')
         self.assertContains(login, "Installer l’application")
+        self.assertGreaterEqual(
+            login.content.decode().count("data-pwa-install"),
+            2,
+        )
 
-        self.login(self.teacher)
-        home = self.client.get(reverse("teacher_space_home"))
-        self.assertContains(home, 'data-pwa-install')
-        self.assertContains(home, "Installer l’application")
-
-        self.login(self.designer)
-        designer_home = self.client.get(reverse("designer_space_home"))
-        self.assertContains(designer_home, 'data-pwa-install')
+        self.login(self.student)
+        student_home = self.client.get(reverse("student_home"))
+        self.assertContains(student_home, "pwa/manifest-eleve.webmanifest")
+        self.assertContains(student_home, "js/pwa-install.js")
 
         student_hub = (
             Path(settings.BASE_DIR).parent

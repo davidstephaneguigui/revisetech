@@ -117,8 +117,8 @@ class PwaTemplateTests(RevisetechTestCase):
                     'name="apple-mobile-web-app-status-bar-style" content="default"',
                 )
                 self.assertContains(response, "js/pwa-install.js")
-                self.assertContains(response, 'id="pwa-install-dialog"')
-                self.assertContains(response, "Sur l’écran d’accueil")
+                self.assertNotContains(response, 'id="pwa-install-dialog"')
+                self.assertNotContains(response, "Sur l’écran d’accueil")
 
     def test_the_install_button_lives_in_the_burger_menu(self):
         login = self.client.get(reverse("login"))
@@ -150,6 +150,19 @@ class PwaTemplateTests(RevisetechTestCase):
             / "StudentHub.jsx"
         ).read_text(encoding="utf-8")
         self.assertNotIn("data-pwa-install", student_hub)
+
+    def test_the_install_button_uses_the_native_prompt_without_help(self):
+        script = (
+            Path(settings.BASE_DIR)
+            / "static"
+            / "js"
+            / "pwa-install.js"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("promptEvent.prompt()", script)
+        self.assertIn("navigator.share", script)
+        self.assertNotIn("openInstructions", script)
+        self.assertNotIn("showModal", script)
 
     def test_the_service_worker_is_served_from_the_root(self):
         response = self.client.get("/sw.js")

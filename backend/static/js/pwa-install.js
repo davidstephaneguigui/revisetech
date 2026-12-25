@@ -4,31 +4,10 @@
     || window.navigator.standalone === true;
   if (standalone) {
     document.documentElement.dataset.pwaStandalone = 'true';
+    return;
   }
-
-  const dialog = document.getElementById('pwa-install-dialog');
-  const dialogClose = dialog?.querySelector('[data-pwa-install-close]');
 
   let deferredPrompt = null;
-
-  const openInstructions = () => {
-    if (!dialog || dialog.open) return;
-    if (typeof dialog.showModal === 'function') {
-      dialog.showModal();
-    } else {
-      dialog.setAttribute('open', '');
-    }
-  };
-
-  if (dialogClose) {
-    dialogClose.addEventListener('click', () => {
-      if (typeof dialog.close === 'function') {
-        dialog.close();
-      } else {
-        dialog.removeAttribute('open');
-      }
-    });
-  }
 
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
@@ -43,18 +22,30 @@
   document.addEventListener('click', async (event) => {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest('[data-pwa-install]');
-    if (!button || standalone) return;
+    if (!button) return;
+
     if (deferredPrompt) {
-      deferredPrompt.prompt();
+      const promptEvent = deferredPrompt;
+      deferredPrompt = null;
+      promptEvent.prompt();
       try {
-        await deferredPrompt.userChoice;
+        await promptEvent.userChoice;
       } catch {
         // The browser refused the prompt; nothing else to do.
       }
-      deferredPrompt = null;
       return;
     }
-    openInstructions();
+
+    if (typeof window.navigator.share === 'function') {
+      try {
+        await window.navigator.share({
+          title: 'Revisetech',
+          url: window.location.origin,
+        });
+      } catch {
+        // The share sheet was dismissed; nothing else to do.
+      }
+    }
   });
 
   if ('serviceWorker' in window.navigator) {

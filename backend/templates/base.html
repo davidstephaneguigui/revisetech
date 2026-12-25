@@ -76,10 +76,6 @@
         {% endblock %}
     </div>
 
-    {% if not user.is_authenticated or pwa_role == 'Élève' %}
-        {% include 'partials/pwa_install.html' %}
-    {% endif %}
-
     <!-- Bootstrap 5 JS -->
     <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
     {% if not user.is_authenticated or pwa_role == 'Élève' %}

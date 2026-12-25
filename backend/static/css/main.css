@@ -536,10 +536,6 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
     }
 }
 
-#pwa-install-dialog {
-    max-width: min(420px, calc(100% - 2rem));
-}
-
 [data-pwa-standalone] [data-pwa-install] {
     display: none !important;
 }

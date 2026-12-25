@@ -201,10 +201,6 @@
             </div>
         </main>
 
-        {% if not user.is_authenticated or pwa_role == 'Élève' %}
-            {% include 'partials/pwa_install.html' %}
-        {% endif %}
-
         <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
         {% if not user.is_authenticated or pwa_role == 'Élève' %}
             <script src="{% static 'js/pwa-install.js' %}" defer></script>

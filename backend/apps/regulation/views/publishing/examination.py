@@ -64,7 +64,7 @@ def regulator_sequence_exam(request, sequence_id):
     
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Espace Régulateur', 'url': reverse('regulator_publishing_dashboard')},
+        {'label': 'Espace Régulateur', 'url': reverse('regulator_dashboard')},
         {'label': sequence.name, 'url': None}
     ]
 

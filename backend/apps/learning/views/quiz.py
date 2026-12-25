@@ -18,13 +18,15 @@ from ai_services.services import (
     score_written_answer,
 )
 from apps.accounts.decorators import is_student
-from apps.classroom.utils import can_student_access_activity
+from apps.classroom.utils import (
+    can_student_access_activity,
+    can_view_activity_content,
+)
 from apps.learning.badges import refresh_sequence_badge
 from apps.learning.catalogue import can_catalogue_access_activity
 from apps.learning.preview import is_catalogue, is_read_only, resolve_subject
 from apps.learning.serializers import QuizSerializer
 from apps.pedagogy.models import Activity, Choice
-from apps.pedagogy.views.activities import can_view_unpublished
 
 from ..models import Result
 from .challenges import is_challenge_locked, started_sequence_ids
@@ -245,9 +247,9 @@ def api_get_quiz(request, activity_id):
         subject = None
     else:
         subject = resolve_subject(request)
-        allowed = can_view_unpublished(subject) or can_student_access_activity(
+        allowed = can_view_activity_content(
             subject, activity
-        )
+        ) or can_student_access_activity(subject, activity)
 
     if not allowed:
         return Response({"error": "Vous n’avez pas accès à ce quiz."}, status=403)

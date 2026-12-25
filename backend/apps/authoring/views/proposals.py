@@ -4,6 +4,7 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer, is_teacher
@@ -39,7 +40,14 @@ def propose_activity(request, activity_id):
             messages.success(request, "Votre activité a été proposée au concepteur.")
         else:
             messages.warning(request, "Cette activité est déjà en attente de validation.")
-    return redirect(request.META.get('HTTP_REFERER', 'dashboard_home'))
+    referer = request.META.get("HTTP_REFERER", "")
+    if referer and url_has_allowed_host_and_scheme(
+        referer,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(referer)
+    return redirect("dashboard_home")
 
 
 @transaction.atomic
@@ -47,7 +55,11 @@ def propose_activity(request, activity_id):
 @login_required
 @is_designer
 def handle_proposal(request, proposal_id, action):
-    proposal = get_object_or_404(ActivityProposal, id=proposal_id)
+    proposal = get_object_or_404(
+        ActivityProposal,
+        id=proposal_id,
+        status="PENDING",
+    )
     
     if action == 'accept':
         activity = proposal.activity

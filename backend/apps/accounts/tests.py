@@ -1,6 +1,7 @@
 """Roles: hierarchy and access control for reserved spaces."""
 
 from django.contrib.auth.models import AnonymousUser, Group, Permission
+from django.core.cache import cache
 from django.urls import reverse
 
 from apps.accounts.decorators import get_user_roles
@@ -11,8 +12,7 @@ from apps.testing import RevisetechTestCase, make_user
 SPACES = {
         "teacher_classes": "teacher",
         "designer_dashboard": "designer",
-        "regulator_dashboard": "regulator2",       
-        "regulator_publishing_dashboard": "regulator",
+        "regulator_dashboard": "regulator2",
     }
 
 class RoleTests(RevisetechTestCase):
@@ -77,15 +77,16 @@ class SpaceAccessTests(RevisetechTestCase):
 
     def test_teacher_cannot_open_higher_spaces(self):
         self.login(self.teacher)
-        for url_name in ("designer_dashboard", "regulator_dashboard", "regulator_publishing_dashboard"):
+        for url_name in ("designer_dashboard", "regulator_dashboard"):
             with self.subTest(space=url_name):
                 self.assertEqual(self.client.get(reverse(url_name)).status_code, 403)
 
-    def test_designer_cannot_open_review_or_publishing(self):
+    def test_designer_cannot_open_regulator_space(self):
         self.login(self.designer)
-        for url_name in ("regulator_dashboard", "regulator_publishing_dashboard"):
-            with self.subTest(space=url_name):
-                self.assertEqual(self.client.get(reverse(url_name)).status_code, 403)
+        self.assertEqual(
+            self.client.get(reverse("regulator_dashboard")).status_code,
+            403,
+        )
 
     def test_regulator_opens_lower_spaces_by_inheritance(self):
         self.login(self.regulator)
@@ -142,3 +143,40 @@ class AdminAccountCreationTests(RevisetechTestCase):
     def test_the_administrator_group_holds_every_permission(self):
         group = Group.objects.get(name="Administrateur")
         self.assertEqual(group.permissions.count(), Permission.objects.count())
+
+
+class LoginRateLimitTests(RevisetechTestCase):
+    def test_login_is_locked_after_five_failures(self):
+        user = make_user("locked_student", "Élève")
+        user.set_password("password")
+        user.save()
+
+        for _ in range(5):
+            self.client.post(
+                reverse("login"),
+                {"username": "locked_student", "password": "mauvais"},
+            )
+
+        response = self.client.post(
+            reverse("login"),
+            {"username": "locked_student", "password": "password"},
+        )
+
+        self.assertNotEqual(response.status_code, 500)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_activation_is_locked_after_five_failures(self):
+        cache.clear()
+        url = reverse("student_first_login")
+        payload = {
+            "username": "inconnu",
+            "code": "mauvais-code",
+            "password1": "mot-de-passe-solide-42",
+            "password2": "mot-de-passe-solide-42",
+        }
+        for _ in range(5):
+            self.client.post(url, payload)
+
+        response = self.client.post(url, payload)
+
+        self.assertContains(response, "Trop de tentatives")

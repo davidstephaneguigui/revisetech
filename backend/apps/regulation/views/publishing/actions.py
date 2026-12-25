@@ -3,7 +3,6 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_regulator
@@ -37,4 +36,4 @@ def request_second_review(request, sequence_id):
     except (ValueError, PermissionDenied) as exc:
         messages.error(request, str(exc))
 
-    return redirect(reverse("regulator_publishing_dashboard") + "?section=second_reviews")
+    return redirect("regulator_dashboard")

@@ -28,7 +28,7 @@ export default function SequenceDetail() {
   const [sessions, setSessions] = useState(null);
   const [activities, setActivities] = useState(null);
   const [error, setError] = useState('');
-  const [openSessions, setOpenSessions] = useState(null);
+  const [openState, setOpenState] = useState({ sequenceId: null, ids: null });
   const [keepOpen, setKeepOpen] = useState(false);
 
   useEffect(() => {
@@ -82,8 +82,20 @@ export default function SequenceDetail() {
     (session) => !session.is_postponed
   );
 
-  const currentOpenSessions =
-    openSessions ?? (visibleSessions.length > 0 ? [visibleSessions[0].id] : []);
+  const openSessions =
+    openState.sequenceId === sequenceId ? openState.ids : null;
+  const highlightedVisibleId = visibleSessions.some(
+    (session) => session.id === highlightedSessionId,
+  )
+    ? highlightedSessionId
+    : null;
+  const currentOpenSessions = openSessions ?? (
+    highlightedVisibleId ? [highlightedVisibleId] : []
+  );
+
+  const setOpenSessions = (ids) => {
+    setOpenState({ sequenceId, ids });
+  };
 
   const toggleSession = (sessionId) => {
     if (currentOpenSessions.includes(sessionId)) {

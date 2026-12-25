@@ -104,6 +104,20 @@ class ProposalTests(RevisetechTestCase):
         proposal.refresh_from_db()
         self.assertEqual(proposal.status, "REJECTED")
 
+    def test_an_already_handled_proposal_is_refused(self):
+        proposal = ActivityProposal.objects.create(
+            activity=self.local,
+            teacher=self.teacher,
+            status="REJECTED",
+        )
+        self.login(self.designer)
+        response = self.client.post(
+            reverse("handle_proposal", args=[proposal.id, "accept"])
+        )
+        proposal.refresh_from_db()
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(proposal.status, "REJECTED")
+
 
 
 class PromptLibraryTests(RevisetechTestCase):

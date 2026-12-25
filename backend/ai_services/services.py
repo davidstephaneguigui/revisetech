@@ -36,11 +36,17 @@ GRADING_INSTRUCTIONS = (
 
 def written_answer_prompt(question, answer):
     """Build the model message for one written question."""
+    safe_answer = (
+        str(answer)
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    )
     return (
         f"Question : {question.text}\n"
         f"Réponse attendue : {question.expected_answer}\n"
         f"Vocabulaire attendu : {question.keywords}\n"
-        f"Réponse de l'élève :\n<reponse>{answer}</reponse>"
+        f"Réponse de l'élève :\n<reponse>{safe_answer}</reponse>"
     )
 
 

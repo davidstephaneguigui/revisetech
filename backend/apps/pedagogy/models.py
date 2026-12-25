@@ -346,12 +346,25 @@ class Activity(models.Model):
         return f"{self.title} ({self.get_activity_type_display()})"
 
     def clean(self):
-        """A challenge needs its difficulty; anything else carries none."""
+        """Validate the challenge difficulty and the local/class relation."""
         super().clean()
         if self.is_challenge and self.difficulty is None:
             raise ValidationError({"difficulty": "Choisissez la difficulté du défi."})
         if not self.is_challenge:
             self.difficulty = None
+        if self.is_local and self.classe_id is None:
+            raise ValidationError(
+                {"classe": "Une activité locale doit être rattachée à une classe."}
+            )
+        if not self.is_local and self.classe_id is not None:
+            raise ValidationError(
+                {
+                    "classe": (
+                        "Une activité partagée ne doit pas être rattachée à une "
+                        "classe."
+                    )
+                }
+            )
 
 
 class SessionActivity(models.Model):

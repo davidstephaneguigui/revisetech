@@ -1,6 +1,7 @@
 from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 
+from apps.accounts.decorators import get_user_roles
 from apps.classroom.models import ActivitySelection, Classe, SessionCompletion, Suggestion
 from apps.learning.models import Badge, Result, StudentSequencePlan
 from apps.learning.scoring import progress_band, sequence_progress, summarize_sequences
@@ -173,6 +174,32 @@ def get_sequences_available_to_student(student):
         (Q(status="VALIDATED") & Exists(assigned_classes))
         | (Q(status="SUBMITTED") & Exists(classes_taught_by_creator))
     ).distinct()
+
+
+def can_view_activity_content(user, activity):
+    """Return whether an account may open an activity outside student rules.
+
+    Global activities are visible to the staff roles that can view unpublished
+    content. A local activity belongs to one class: only its author, the class
+    main teacher, regulators and administrators may read it.
+    """
+    if not user or not user.is_authenticated:
+        return False
+    roles = get_user_roles(user)
+    if user.is_staff or user.is_superuser or "Administrateur" in roles:
+        return True
+    if activity.is_local:
+        if "Régulateur" in roles:
+            return True
+        if activity.creator_id == user.pk:
+            return True
+        return bool(
+            activity.classe_id
+            and activity.classe.main_teacher_id == user.pk
+        )
+    return bool(
+        roles & {"Enseignant", "Concepteur", "Régulateur", "Administrateur"}
+    )
 
 
 def can_student_access_activity(student, activity):

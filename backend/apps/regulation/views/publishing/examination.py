@@ -61,11 +61,18 @@ def sequence_stats(request, sequence_id):
 def regulator_sequence_exam(request, sequence_id):
     sequence = get_object_or_404(Sequence, id=sequence_id)
     exam_type = request.GET.get('type', 'to_publish')
-    
+
+    if exam_type == 'validated' or sequence.status == 'VALIDATED':
+        section_label = 'Séquences validées'
+        section_url = reverse('regulator_validated')
+    else:
+        section_label = 'À valider'
+        section_url = reverse('regulator_to_validate')
+
     breadcrumbs = [
-        {'label': 'Accueil', 'url': reverse('dashboard_home')},
-        {'label': 'Espace Régulateur', 'url': reverse('regulator_dashboard')},
-        {'label': sequence.name, 'url': None}
+        {'label': 'Accueil', 'url': reverse('regulator_space_home')},
+        {'label': section_label, 'url': section_url},
+        {'label': sequence.name, 'url': None},
     ]
 
     # Fetch regulators for the second-review request
@@ -78,6 +85,8 @@ def regulator_sequence_exam(request, sequence_id):
     context = {
         'sequence': sequence,
         'exam_type': exam_type,
+        'section_label': section_label,
+        'back_url': section_url,
         'breadcrumbs': breadcrumbs,
         'sessions': sequence.sessions.annotate(
             activity_count=Count('activities', distinct=True)

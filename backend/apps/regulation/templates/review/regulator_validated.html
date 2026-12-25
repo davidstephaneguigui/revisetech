@@ -1,0 +1,82 @@
+{% extends 'base_dashboard.html' %}
+{% load static %}
+
+{% block title %}Séquences validées - Revisetech{% endblock %}
+
+{% block content %}
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    {% if chapter_tabs %}
+        <ul class="nav nav-pills flex-wrap gap-2 mb-4" id="regulatorValidatedTabs" role="tablist">
+            {% for tab in chapter_tabs %}
+                <li class="nav-item" role="presentation">
+                    <button
+                        class="nav-link {% if forloop.first %}active{% endif %}"
+                        type="button"
+                        role="tab"
+                        data-bs-toggle="pill"
+                        data-bs-target="#validees-{{ tab.chapter.pk }}"
+                        aria-controls="validees-{{ tab.chapter.pk }}"
+                        aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"
+                    >
+                        {% icon "book" %} {{ tab.chapter.name }}
+                    </button>
+                </li>
+            {% endfor %}
+        </ul>
+
+        <div class="tab-content" id="regulatorValidatedTabContent">
+            {% for tab in chapter_tabs %}
+                <div
+                    class="tab-pane fade {% if forloop.first %}show active{% endif %}"
+                    id="validees-{{ tab.chapter.pk }}"
+                    role="tabpanel"
+                >
+                    <div class="card shadow-sm border-start border-4 mb-4 border-validated">
+                        <div class="card-header bg-white border-0 pt-3 pb-0">
+                            <h5 class="fw-bold text-validated">Séquences validées ({{ tab.published|length }})</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-3">
+                                {% for seq in tab.published %}
+                                    <div class="col">
+                                        <article class="card h-100 border-0 shadow-sm rounded-4">
+                                            <div class="card-body d-flex flex-column">
+                                                <h6 class="fw-bold mb-1">{{ seq.name }}</h6>
+                                                <p class="text-muted small mb-2">
+                                                    Par {{ seq.creator.username }}
+                                                </p>
+                                                {% if seq.has_unreviewed_changes %}
+                                                    <p class="mb-2">
+                                                        <span class="badge bg-warning text-dark">Modifications à vérifier</span>
+                                                    </p>
+                                                {% endif %}
+                                                <p class="small text-muted mb-3">
+                                                    Prescrit à {{ seq.prescription_count }} classe{{ seq.prescription_count|pluralize }}
+                                                </p>
+                                                <a href="{% url 'regulator_sequence_exam' seq.id %}?type=validated" class="btn btn-sm btn-outline-success rounded-pill px-3 mt-auto align-self-start">
+                                                    Lire
+                                                </a>
+                                            </div>
+                                        </article>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="bg-white rounded-4 shadow-sm text-muted p-4 mb-0">
+            Aucune séquence validée.
+        </p>
+    {% endif %}
+{% endblock %}

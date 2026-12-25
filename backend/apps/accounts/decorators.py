@@ -29,7 +29,7 @@ ROLE_PRIORITY = ('Administrateur', 'Régulateur', 'Concepteur', 'Enseignant', '�
 # Entry page for each space: its tile grid, or the admin.
 PRIMARY_SPACES = {
     'Administrateur': 'admin:index',
-    'Régulateur': 'regulator_dashboard',
+    'Régulateur': 'regulator_space_home',
     'Concepteur': 'designer_space_home',
     'Enseignant': 'teacher_space_home',
     'Élève': 'student_home',

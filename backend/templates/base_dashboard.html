@@ -127,35 +127,6 @@
                                             </li>
                                         {% endif %}
 
-                                        <li class="d-flex justify-content-between align-items-center gap-2 px-4 py-2 border-bottom">
-                                            <span>Langue</span>
-                                            {% get_current_language as LANGUAGE_CODE %}
-                                            <form
-                                                method="post"
-                                                action="{% url 'set_language' %}"
-                                                class="btn-group btn-group-sm"
-                                            >
-                                                {% csrf_token %}
-                                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                                                <button
-                                                    type="submit"
-                                                    name="language"
-                                                    value="fr"
-                                                    class="btn {% if LANGUAGE_CODE == 'fr' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
-                                                >
-                                                    FR
-                                                </button>
-                                                <button
-                                                    type="submit"
-                                                    name="language"
-                                                    value="en"
-                                                    class="btn {% if LANGUAGE_CODE == 'en' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
-                                                >
-                                                    EN
-                                                </button>
-                                            </form>
-                                        </li>                                        
-
                                         <li>
                                             <a href="{% url 'help_page' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
                                                 {% trans "Aide" %}

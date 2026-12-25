@@ -234,6 +234,23 @@ class MenuTests(RevisetechTestCase):
         self.assertNotIn("Espace enseignant", menu)
         self.assertIn("Notifications", menu)
 
+    def test_the_menu_has_no_language_selector(self):
+        for user, page in (
+            (self.teacher, "teacher_space_home"),
+            (self.designer, "designer_space_home"),
+            (self.student, "join_class"),
+            (None, "login"),
+        ):
+            with self.subTest(account=user.username if user else "anonymous"):
+                if user:
+                    menu = self.menu(user, page)
+                else:
+                    self.client.logout()
+                    html = self.client.get(reverse(page)).content.decode()
+                    menu = html.split('id="dashboardMenu"', 1)[1].split("</nav>", 1)[0]
+                self.assertNotIn("Langue", menu)
+                self.assertNotIn("setlang", menu)
+
     def test_an_administrator_sees_five_spaces(self):
         self.admin.is_staff = True
         self.admin.save()

@@ -200,15 +200,6 @@ export default function ArenaHeader({ student = {} }) {
               <span className="text-muted fw-bold">Installer l’application</span>
             </button>
 
-            {/* Langue */}
-            <div className="d-flex justify-content-between align-items-center border-bottom pb-2">
-              <span className="text-muted fw-bold">Langue</span>
-              <div>
-                <a href="/i18n/setlang/?language=fr" className="btn btn-sm btn-outline-secondary me-1" onClick={closeMenu}>FR</a>
-                <a href="/i18n/setlang/?language=en" className="btn btn-sm btn-outline-secondary" onClick={closeMenu}>EN</a>
-              </div>
-            </div>
-
             {/* Aide */}
             <a href="/help/" className="d-flex justify-content-between align-items-center border-bottom pb-2 text-decoration-none text-dark" onClick={closeMenu}>
               <span className="text-muted fw-bold">Aide</span>

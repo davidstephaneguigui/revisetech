@@ -1,5 +1,17 @@
+from unicodedata import normalize
+
 from django.contrib.auth.models import Group
 from django.db import transaction
+
+
+def student_username(first_name, last_name):
+    """Build the prenomnom identifier without accents, punctuation or spaces."""
+    name = f"{first_name}{last_name}".lower()
+    name = name.replace("œ", "oe").replace("æ", "ae")
+    return "".join(
+        char for char in normalize("NFKD", name)
+        if char.isascii() and char.isalnum()
+    )[:150]
 
 
 @transaction.atomic

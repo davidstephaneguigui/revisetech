@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import StudentProfileModal from './StudentProfileModal';
 import SuggestionBell from './SuggestionBell';
@@ -7,13 +7,73 @@ import Icon from '../shared/Icon';
 export default function ArenaHeader({ student = {} }) {
   const profileDialog = useRef(null);
   const profileButton = useRef(null);
+  const menu = useRef(null);
+  const menuButton = useRef(null);
   const nameParts = [student.firstName, student.lastName].map((part) => part?.trim()).filter(Boolean);
   const initials = (nameParts.map((part) => [...part][0]).join('')
     || [...(student.username || 'É')].slice(0, 2).join('')).toLocaleUpperCase('fr');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
-  const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
+  const toggleMenu = () => {
+    if (profileDialog.current?.open) {
+      profileDialog.current.close();
+    }
+    setIsMenuOpen((open) => !open);
+  };
   const closeMenu = () => setIsMenuOpen(false);
+
+  useEffect(() => {
+    if (!isMenuOpen) {
+      return undefined;
+    }
+
+    const handleOutsidePointer = (event) => {
+      if (
+        menu.current?.contains(event.target)
+        || menuButton.current?.contains(event.target)
+      ) {
+        return;
+      }
+      setIsMenuOpen(false);
+    };
+
+    document.addEventListener('pointerdown', handleOutsidePointer, true);
+    return () => document.removeEventListener(
+      'pointerdown',
+      handleOutsidePointer,
+      true,
+    );
+  }, [isMenuOpen]);
+
+  useEffect(() => {
+    if (!isProfileOpen) {
+      return undefined;
+    }
+
+    const handleOutsidePointer = (event) => {
+      const dialog = profileDialog.current;
+      if (!dialog) {
+        return;
+      }
+      if (
+        dialog.contains(event.target)
+        || profileButton.current?.contains(event.target)
+      ) {
+        return;
+      }
+      if (dialog.open) {
+        dialog.close();
+      }
+    };
+
+    document.addEventListener('pointerdown', handleOutsidePointer, true);
+    return () => document.removeEventListener(
+      'pointerdown',
+      handleOutsidePointer,
+      true,
+    );
+  }, [isProfileOpen]);
 
   // Retrieve the CSRF token
   const getCookie = (name) => {
@@ -65,6 +125,7 @@ export default function ArenaHeader({ student = {} }) {
         
         <div className="d-flex align-items-center gap-3">
           <button
+            ref={menuButton}
             onClick={toggleMenu}
             aria-label={isMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
             aria-expanded={isMenuOpen}
@@ -106,6 +167,7 @@ export default function ArenaHeader({ student = {} }) {
               dialog.style.right = 'max(1rem, calc((100% - 420px) / 2))';
               dialog.style.maxHeight = `calc(100dvh - ${top + 16}px)`;
               dialog.show();
+              setIsProfileOpen(true);
             }}
           >
             {initials}
@@ -115,24 +177,28 @@ export default function ArenaHeader({ student = {} }) {
 
       <StudentProfileModal
         dialogRef={profileDialog}
-        onClose={() => profileButton.current?.focus()}
+        onClose={() => {
+          setIsProfileOpen(false);
+          profileButton.current?.focus();
+        }}
         student={student}
         name={nameParts.join(' ') || student.username || 'Élève'}
         initials={initials}
       />
 
       {isMenuOpen && (
-        <div className="position-absolute w-100 bg-white shadow border-top border-bottom">
+        <div ref={menu} className="position-absolute w-100 bg-white shadow border-top border-bottom">
           <div className="d-flex flex-column p-3 gap-3">
-            
-            {/* Langue */}
-            <div className="d-flex justify-content-between align-items-center border-bottom pb-2">
-              <span className="text-muted fw-bold">Langue</span>
-              <div>
-                <a href="/i18n/setlang/?language=fr" className="btn btn-sm btn-outline-secondary me-1" onClick={closeMenu}>FR</a>
-                <a href="/i18n/setlang/?language=en" className="btn btn-sm btn-outline-secondary" onClick={closeMenu}>EN</a>
-              </div>
-            </div>
+
+            {/* Installer l'application */}
+            <button
+              type="button"
+              onClick={closeMenu}
+              data-pwa-install
+              className="d-flex justify-content-between align-items-center border-bottom pb-2 bg-transparent border-0 w-100 text-start text-dark"
+            >
+              <span className="text-muted fw-bold">Installer l’application</span>
+            </button>
 
             {/* Aide */}
             <a href="/help/" className="d-flex justify-content-between align-items-center border-bottom pb-2 text-decoration-none text-dark" onClick={closeMenu}>

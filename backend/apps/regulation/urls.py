@@ -1,24 +1,47 @@
 from django.urls import path
 from django.views.generic import RedirectView
 
+from apps.core.views import space_home
+
 from .views import publishing as publishing_views
 from .views import review as review_views
 
 urlpatterns = [
-    path('', review_views.regulator_dashboard, name='regulator_dashboard'),
+    path('', space_home, {'space': 'Régulateur'}, name='regulator_space_home'),
     path(
         'home/',
-        RedirectView.as_view(pattern_name='regulator_dashboard'),
+        RedirectView.as_view(pattern_name='regulator_space_home'),
         name='regulator_home_legacy',
     ),
-    # Legacy duplicated dashboards now lead to the single regulator home.
+    path(
+        'tovalidate/',
+        review_views.regulator_to_validate,
+        name='regulator_to_validate',
+    ),
+    path(
+        'validated/',
+        review_views.regulator_validated,
+        name='regulator_validated',
+    ),
+    path(
+        'results/',
+        review_views.regulator_results,
+        name='regulator_results',
+    ),
+    # Legacy regulator queues lead to their dedicated pages.
     path(
         'review/',
-        RedirectView.as_view(pattern_name='regulator_dashboard', permanent=True),
+        RedirectView.as_view(
+            pattern_name='regulator_to_validate', permanent=True
+        ),
+        name='regulator_review_legacy',
     ),
     path(
         'publishing/',
-        RedirectView.as_view(pattern_name='regulator_dashboard', permanent=True),
+        RedirectView.as_view(
+            pattern_name='regulator_validated', permanent=True
+        ),
+        name='regulator_publishing_legacy',
     ),
     path(
         'sequence/<int:sequence_id>/reject/',

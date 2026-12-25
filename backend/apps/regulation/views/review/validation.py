@@ -35,7 +35,7 @@ def reject_sequence(request, sequence_id):
     else:
         messages.error(request, "Vous devez obligatoirement justifier votre rejet par un commentaire.")
     
-    return redirect('regulator_dashboard')
+    return redirect('regulator_to_validate')
 
 
 @require_POST
@@ -53,7 +53,7 @@ def invalidate_sequence(request, sequence_id):
 
     if sequence.status != "VALIDATED":
         messages.error(request, "Cette action n'est pas autorisée pour cette séquence.")
-        return redirect("regulator_dashboard")
+        return redirect("regulator_validated")
 
     form = DevalidationForm(request.POST)
     if form.is_valid():
@@ -67,7 +67,7 @@ def invalidate_sequence(request, sequence_id):
     else:
         messages.error(request, "Vous devez obligatoirement justifier cette annulation par un commentaire.")
 
-    return redirect("regulator_dashboard")
+    return redirect("regulator_validated")
 
 
 @require_POST
@@ -83,7 +83,7 @@ def validate_content(request, sequence_id):
     comment = request.POST.get('regulator_comment', '')
 
     if sequence.status != 'SUBMITTED':
-        return redirect("regulator_dashboard")
+        return redirect("regulator_to_validate")
 
     try:
         request_comment = (sequence.regulator_comment or "").strip()
@@ -109,7 +109,7 @@ def validate_content(request, sequence_id):
     except (ValueError, PermissionDenied) as e:
         messages.error(request, str(e))
 
-    return redirect("regulator_dashboard")
+    return redirect("regulator_to_validate")
 
 
 @require_POST

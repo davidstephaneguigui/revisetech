@@ -11,6 +11,7 @@ from apps.pedagogy.models import Activity, Choice, Question
 from apps.pedagogy.services import (
     activity_is_read_only,
     flag_activity_sequences_for_review,
+    position_slots_input_mode,
 )
 
 from ..forms import ActivityForm, ChoiceForm, QuestionForm
@@ -158,6 +159,26 @@ def _apply_question_form(question, form):
         for part in form.cleaned_data.get('fill_answers', '').split('|')
         if part.strip()
     ]
+    position_slots = []
+    for line in form.cleaned_data.get('position_slots', '').splitlines():
+        if not line.strip():
+            continue
+        if '|' not in line:
+            form.add_error(
+                'position_slots',
+                "Écrivez une position par ligne au format étiquette | réponse.",
+            )
+            return False
+        label, answer = [
+            part.strip() for part in line.split('|', 1)
+        ]
+        if not label or not answer:
+            form.add_error(
+                'position_slots',
+                "Chaque position doit avoir une étiquette et une réponse.",
+            )
+            return False
+        position_slots.append({"label": label, "answer": answer})
     blank_count = question.text.count('___')
 
     if question.question_type == 'CHOICE':
@@ -178,6 +199,17 @@ def _apply_question_form(question, form):
             )
             return False
         question.payload = {"answers": fill_answers}
+    elif question.question_type == 'POSITION_SLOTS':
+        if not position_slots:
+            form.add_error(
+                'position_slots',
+                "Indiquez au moins une position au format étiquette | réponse.",
+            )
+            return False
+        question.payload = {
+            "positions": position_slots,
+            "input_mode": position_slots_input_mode(position_slots),
+        }
     return True
 
 

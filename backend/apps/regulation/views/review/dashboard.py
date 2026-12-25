@@ -4,17 +4,17 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
 from apps.accounts.decorators import is_regulator
+from apps.core.views.views import apprenticeship_stats
 from apps.pedagogy.models import Chapter, Sequence
 
 
 @login_required
 @is_regulator
-def regulator_dashboard(request):
-    """Show the regulator queues: to validate, second review and validated."""
-    chapters = Chapter.objects.all().order_by("name")
+def regulator_to_validate(request):
+    """List submitted sequences by chapter, with second review requests."""
     chapter_tabs = []
 
-    for chapter in chapters:
+    for chapter in Chapter.objects.all().order_by("name"):
         sequences = Sequence.objects.filter(chapter=chapter)
         pending_contents = list(
             sequences.filter(status="SUBMITTED", needs_second_review=False)
@@ -26,40 +26,75 @@ def regulator_dashboard(request):
         )
         second_reviews = list(
             sequences.filter(status="SUBMITTED", needs_second_review=True)
+            .annotate(
+                session_count=Count("sessions", distinct=True),
+                activity_count=Count("sessions__activities", distinct=True),
+            )
             .order_by("created_at", "pk")
-        )
-        published = list(
-            sequences.filter(status="VALIDATED")
-            .annotate(prescription_count=Count("classes", distinct=True))
-            .order_by("-id")
         )
         all_sequences = list(sequences.order_by("name", "pk"))
 
-        if all_sequences:
+        if pending_contents or second_reviews:
             chapter_tabs.append(
                 {
                     "chapter": chapter,
                     "pending_contents": pending_contents,
                     "second_reviews": second_reviews,
-                    "published": published,
                     "all_sequences": all_sequences,
                     "total_actions": len(pending_contents) + len(second_reviews),
                 }
             )
 
-    chapter_tabs = sorted(
-        chapter_tabs, key=lambda item: item["total_actions"], reverse=True
-    )
+    chapter_tabs.sort(key=lambda item: item["total_actions"], reverse=True)
 
     context = {
         "role": "Régulateur",
         "chapter_tabs": chapter_tabs,
         "breadcrumbs": [
-            {"label": "Accueil", "url": reverse("dashboard_home")},
-            {"label": "Espace Régulateur", "url": None},
+            {"label": "Accueil", "url": reverse("regulator_space_home")},
+            {"label": "À valider", "url": None},
         ],
     }
-    return render(request, "review/regulator_home.html", context)
+    return render(request, "review/regulator_to_validate.html", context)
+
+
+@login_required
+@is_regulator
+def regulator_validated(request):
+    """List validated sequences by chapter for the regulator."""
+    chapter_tabs = []
+
+    for chapter in Chapter.objects.all().order_by("name"):
+        published = list(
+            Sequence.objects.filter(chapter=chapter, status="VALIDATED")
+            .select_related("creator")
+            .annotate(prescription_count=Count("classes", distinct=True))
+            .order_by("-id")
+        )
+        if published:
+            chapter_tabs.append(
+                {
+                    "chapter": chapter,
+                    "published": published,
+                }
+            )
+
+    context = {
+        "role": "Régulateur",
+        "chapter_tabs": chapter_tabs,
+        "breadcrumbs": [
+            {"label": "Accueil", "url": reverse("regulator_space_home")},
+            {"label": "Séquences validées", "url": None},
+        ],
+    }
+    return render(request, "review/regulator_validated.html", context)
+
+
+@login_required
+@is_regulator
+def regulator_results(request):
+    """Show the learning statistics from the regulator space."""
+    return apprenticeship_stats(request)
 
 
 @login_required
@@ -74,8 +109,7 @@ def regulator_chapter_detail(request, chapter_id):
         "chapter": chapter,
         "sequences": sequences,
         "breadcrumbs": [
-            {"label": "Accueil", "url": reverse("dashboard_home")},
-            {"label": "Espace Régulateur", "url": reverse("regulator_dashboard")},
+            {"label": "Accueil", "url": reverse("regulator_space_home")},
             {"label": chapter.name, "url": None},
         ],
     }

@@ -1,3 +1,5 @@
+import hashlib
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
@@ -344,6 +346,52 @@ class Activity(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.get_activity_type_display()})"
+
+    @property
+    def type_badge_class(self):
+        """Colour family of the activity type: violet or blue."""
+        if self.nature == "PRACTICE":
+            return "badge-type-practice"
+        return "badge-type-learning"
+
+    @property
+    def type_badge_color(self):
+        """Stable shade in the nature colour family, including future types."""
+        code = str(self.activity_type or "")
+        known_types = {
+            "COURSE": 0,
+            "TP": 1,
+            "EXERCISE": 2,
+            "QUIZ": 3,
+            "WHITEBOARD": 4,
+        }
+        if code in known_types:
+            seed = known_types[code]
+            hue_offset = seed * 6
+            lightness = 32 + (seed * 2) % 8
+            saturation = 62 + (seed * 3) % 12
+        else:
+            digest = hashlib.sha1(code.encode("utf-8")).digest()
+            hue_offset = digest[0] % 30
+            lightness = 30 + digest[1] % 10
+            saturation = 58 + digest[2] % 16
+        if self.nature == "PRACTICE":
+            hue = 200 + hue_offset
+        else:
+            hue = 270 + hue_offset
+        return f"hsl({hue}, {saturation}%, {lightness}%)"
+
+    @property
+    def type_badge_style(self):
+        """Inline style of the activity type badge shade."""
+        return f"background-color: {self.type_badge_color}; color: #fff;"
+
+    @property
+    def nature_badge_class(self):
+        """CSS class that distinguishes learning from practice."""
+        if self.nature == "PRACTICE":
+            return "badge-nature-practice"
+        return "badge-nature-learning"
 
     def clean(self):
         """Validate the challenge difficulty and the local/class relation."""

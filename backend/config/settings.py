@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -81,6 +82,9 @@ if env_flag('DJANGO_BEHIND_PROXY'):
 SECURE_COOKIES = env_flag('DJANGO_SECURE_COOKIES')
 SESSION_COOKIE_SECURE = SECURE_COOKIES
 CSRF_COOKIE_SECURE = SECURE_COOKIES
+# Shared classroom computers: close the session with the browser and cap it.
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_COOKIE_AGE = 4 * 3600
 
 # django-debug-toolbar is a development aid and must stay out of production.
 INTERNAL_IPS = ['127.0.0.1']
@@ -108,6 +112,7 @@ INSTALLED_APPS = [
     
     # Third-party apps
     'rest_framework',
+    'axes',
 ]
 
 
@@ -121,6 +126,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'axes.middleware.AxesMiddleware',
 ]
 
 if DEBUG:
@@ -247,6 +253,22 @@ MAILERS = {
 }
 
 AUTH_USER_MODEL = 'accounts.User'
+
+REST_FRAMEWORK = {
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+}
+
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
+# Lock out after five failed attempts for a username/IP pair.
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=30)
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
 
 # Authentication settings
 LOGIN_REDIRECT_URL = 'dashboard_redirect'  # On redirige direct vers la SPA React

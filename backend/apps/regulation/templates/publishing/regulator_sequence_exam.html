@@ -11,7 +11,7 @@
             {% endif %}
         </div>
 
-        <a href="{% if sequence.status == 'SUBMITTED' %}{% url 'regulator_dashboard' %}?section=contents{% else %}{% url 'regulator_publishing_dashboard' %}?section={{ exam_type|urlencode }}{% endif %}" class="btn btn-outline-secondary rounded-pill">
+        <a href="{% url 'regulator_dashboard' %}" class="btn btn-outline-secondary rounded-pill">
             <i class="bi bi-arrow-left" aria-hidden="true"></i> Retour
         </a>
     </div>

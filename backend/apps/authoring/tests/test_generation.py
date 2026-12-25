@@ -69,6 +69,42 @@ class GenerationTests(SimpleTestCase):
         with self.assertRaisesMessage(GenerationError, "pas configuré"):
             generate_document("activity", "support")
 
+    @override_settings(AI_GENERATION_ENABLED=True)
+    def test_a_sequence_is_generated_as_a_complete_document(self):
+        plan = {
+            "schema_version": 1,
+            "sequence": {"name": "Binaire"},
+            "sessions": [
+                {
+                    "name": "Découverte",
+                    "phases": [
+                        {
+                            "name": "Cours",
+                            "instructions": "Lire.",
+                            "activity": {
+                                "type": "COURSE",
+                                "title": "Le binaire",
+                                "content": "On compte en base 2.",
+                            },
+                        }
+                    ],
+                }
+            ],
+        }
+        service = StubDeepSeekService(json.dumps(plan))
+        data = generate_document("sequence", "Support binaire.", service=service)
+
+        self.assertEqual(data, plan)
+        system = service.calls[0][0]
+        self.assertIn(prompt_text("sequence"), system)
+        self.assertIn('"sessions"', system)
+
+    @override_settings(AI_GENERATION_ENABLED=True)
+    def test_a_plan_only_sequence_is_refused(self):
+        service = StubDeepSeekService(json.dumps(SEQUENCE_PLAN))
+        with self.assertRaises(GenerationError):
+            generate_document("sequence", "Support binaire.", service=service)
+
 
 
 class SequenceGenerationTests(RevisetechTestCase):
@@ -103,9 +139,46 @@ class SequenceGenerationTests(RevisetechTestCase):
         upload = SimpleUploadedFile(
             "cours.tex", "Cours sur le binaire.".encode("utf-8")
         )
+        complete_plan = {
+            "schema_version": 1,
+            "sequence": {
+                "name": "Binaire",
+                "objectives": "Compter en binaire.",
+            },
+            "sessions": [
+                {
+                    "name": "Découverte",
+                    "phases": [
+                        {
+                            "name": "Cours",
+                            "instructions": "Lire la page.",
+                            "activity": {
+                                "type": "COURSE",
+                                "title": "Le binaire",
+                                "content": "On compte en base 2.",
+                            },
+                        }
+                    ],
+                },
+                {
+                    "name": "Travaux pratiques",
+                    "phases": [
+                        {
+                            "name": "Pratique",
+                            "instructions": "Convertir.",
+                            "activity": {
+                                "type": "EXERCISE",
+                                "title": "Conversion",
+                                "content": "Convertir 5 en binaire.",
+                            },
+                        }
+                    ],
+                },
+            ],
+        }
         with patch(
             "apps.authoring.views.sequences.generate_document",
-            return_value=SEQUENCE_PLAN,
+            return_value=complete_plan,
         ) as generate:
             response = self.client.post(
                 reverse("sequence_generation"),
@@ -120,6 +193,12 @@ class SequenceGenerationTests(RevisetechTestCase):
         )
         self.assertEqual(sequence.status, "DRAFT")
         self.assertEqual(sequence.sessions.count(), 2)
+        self.assertEqual(
+            Activity.objects.filter(
+                session_activities__session__sequence=sequence
+            ).count(),
+            2,
+        )
         generate.assert_called_once_with("sequence", "Cours sur le binaire.")
 
     def test_a_pdf_is_refused_before_calling_the_model(self):

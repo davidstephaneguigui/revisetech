@@ -98,11 +98,25 @@ def create_activity_questions(activity, questions):
             )
             continue
         if question_type == "FILL_BLANK":
+            payload = {"answers": list(question_data["answers"])}
+            if question_data.get("input_mode"):
+                payload["input_mode"] = question_data["input_mode"]
             activity.questions.create(
                 text=question_data["text"],
                 order=question_order,
                 question_type="FILL_BLANK",
-                payload={"answers": list(question_data["answers"])},
+                payload=payload,
+            )
+            continue
+        if question_type == "POSITION_SLOTS":
+            activity.questions.create(
+                text=question_data["text"],
+                order=question_order,
+                question_type="POSITION_SLOTS",
+                payload={
+                    "positions": list(question_data["positions"]),
+                    "input_mode": question_data.get("input_mode", "numeric"),
+                },
             )
             continue
         question = activity.questions.create(

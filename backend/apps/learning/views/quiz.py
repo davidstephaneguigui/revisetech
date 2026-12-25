@@ -18,13 +18,15 @@ from ai_services.services import (
     score_written_answer,
 )
 from apps.accounts.decorators import is_student
-from apps.classroom.utils import can_student_access_activity
+from apps.classroom.utils import (
+    can_student_access_activity,
+    can_view_activity_content,
+)
 from apps.learning.badges import refresh_sequence_badge
 from apps.learning.catalogue import can_catalogue_access_activity
 from apps.learning.preview import is_catalogue, is_read_only, resolve_subject
 from apps.learning.serializers import QuizSerializer
 from apps.pedagogy.models import Activity, Choice
-from apps.pedagogy.views.activities import can_view_unpublished
 
 from ..models import Result
 from .challenges import is_challenge_locked, started_sequence_ids
@@ -117,6 +119,10 @@ def api_submit_quiz(request, activity_id):
             if isinstance(answer, list):
                 graded.append((question, answer))
             continue
+        if question.question_type == "POSITION_SLOTS":
+            if isinstance(answer, list):
+                graded.append((question, answer))
+            continue
         try:
             graded.append((question, question.choices.get(id=answer)))
         except (Choice.DoesNotExist, ValueError, TypeError):
@@ -163,6 +169,17 @@ def api_submit_quiz(request, activity_id):
             expected = [
                 str(item).strip().casefold()
                 for item in question.payload.get("answers", [])
+            ]
+            submitted = [
+                str(item).strip().casefold()
+                for item in answer
+            ]
+            if expected and submitted == expected:
+                points += 1
+        elif question.question_type == "POSITION_SLOTS":
+            expected = [
+                str(item.get("answer", "")).strip().casefold()
+                for item in question.payload.get("positions", [])
             ]
             submitted = [
                 str(item).strip().casefold()
@@ -230,9 +247,9 @@ def api_get_quiz(request, activity_id):
         subject = None
     else:
         subject = resolve_subject(request)
-        allowed = can_view_unpublished(subject) or can_student_access_activity(
+        allowed = can_view_activity_content(
             subject, activity
-        )
+        ) or can_student_access_activity(subject, activity)
 
     if not allowed:
         return Response({"error": "Vous n’avez pas accès à ce quiz."}, status=403)

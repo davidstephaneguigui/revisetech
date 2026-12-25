@@ -3,7 +3,6 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import is_designer, is_regulator
@@ -84,7 +83,7 @@ def validate_content(request, sequence_id):
     comment = request.POST.get('regulator_comment', '')
 
     if sequence.status != 'SUBMITTED':
-        return redirect(reverse('regulator_dashboard') + '?section=contents')
+        return redirect("regulator_dashboard")
 
     try:
         request_comment = (sequence.regulator_comment or "").strip()
@@ -110,7 +109,7 @@ def validate_content(request, sequence_id):
     except (ValueError, PermissionDenied) as e:
         messages.error(request, str(e))
 
-    return redirect(reverse('regulator_dashboard') + '?section=contents')
+    return redirect("regulator_dashboard")
 
 
 @require_POST

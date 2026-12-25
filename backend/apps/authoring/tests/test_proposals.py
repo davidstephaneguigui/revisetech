@@ -104,6 +104,20 @@ class ProposalTests(RevisetechTestCase):
         proposal.refresh_from_db()
         self.assertEqual(proposal.status, "REJECTED")
 
+    def test_an_already_handled_proposal_is_refused(self):
+        proposal = ActivityProposal.objects.create(
+            activity=self.local,
+            teacher=self.teacher,
+            status="REJECTED",
+        )
+        self.login(self.designer)
+        response = self.client.post(
+            reverse("handle_proposal", args=[proposal.id, "accept"])
+        )
+        proposal.refresh_from_db()
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(proposal.status, "REJECTED")
+
 
 
 class PromptLibraryTests(RevisetechTestCase):
@@ -127,7 +141,7 @@ class PromptLibraryTests(RevisetechTestCase):
     def test_each_prompt_schema_can_be_downloaded(self):
         self.login(self.designer)
         expected = {
-            "sequence": "sequence.schema.json",
+            "sequence": "sequence-full.schema.json",
             "sessions": "session.schema.json",
             "session_detail": "session-detail.schema.json",
             "activity": "activity.schema.json",
@@ -198,6 +212,21 @@ class PromptLibraryTests(RevisetechTestCase):
 
     def test_the_activity_prompt_documents_fill_blank(self):
         self.assertIn("FILL_BLANK", prompt_text("activity"))
+
+    def test_the_activity_prompt_documents_position_slots_and_pages(self):
+        text = prompt_text("activity")
+        self.assertIn("POSITION_SLOTS", text)
+        self.assertIn("pages", text)
+        self.assertIn("context", text)
+        self.assertIn("input_mode", text)
+
+    def test_the_sequence_prompt_asks_for_a_complete_sequence(self):
+        text = prompt_text("sequence")
+        self.assertIn("ne renvoie jamais un plan seul", text)
+        self.assertIn("Chaque séance doit comporter au moins une activité", text)
+        self.assertIn("POSITION_SLOTS", text)
+        self.assertIn("pages", text)
+        self.assertIn("sessions", text)
 
 
 
@@ -382,6 +411,51 @@ class ImportGuideTests(RevisetechTestCase):
         self.assertEqual(response["Location"], reverse("manage_sequence", args=[sequence.pk]))
         self.assertEqual(sequence.status, "DRAFT")
         self.assertEqual(sequence.sessions.count(), 2)
+
+    def test_the_sequence_guide_imports_the_complete_sequence(self):
+        plan = {
+            "schema_version": 1,
+            "sequence": {"name": "Numération complète"},
+            "sessions": [
+                {
+                    "name": "Séance 1",
+                    "phases": [
+                        {
+                            "name": "Cours",
+                            "instructions": "Lire la page.",
+                            "activity": {
+                                "type": "COURSE",
+                                "title": "Les bases",
+                                "pages": [
+                                    {
+                                        "title": "Page 1",
+                                        "blocks": [
+                                            {
+                                                "type": "paragraph",
+                                                "text": "En base 2, on compte avec **0** et **1**.",
+                                            }
+                                        ],
+                                    }
+                                ],
+                            },
+                        }
+                    ],
+                }
+            ],
+        }
+        response = self.client.post(
+            reverse("construction_guide"),
+            {"chapter": self.chapter.pk, "sequence_json": json.dumps(plan)},
+        )
+
+        sequence = Sequence.objects.get(creator=self.designer)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(sequence.sessions.count(), 1)
+        session = sequence.sessions.get()
+        self.assertEqual(session.phases.count(), 1)
+        activity = session.phases.get().activity
+        self.assertEqual(activity.title, "Les bases")
+        self.assertEqual(activity.pages[0]["title"], "Page 1")
 
     def test_the_session_guide_still_appends_sessions(self):
         sequence = self.make_sequence()

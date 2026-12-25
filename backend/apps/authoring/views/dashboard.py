@@ -8,7 +8,7 @@ from apps.accounts.decorators import get_user_roles, is_designer
 from apps.pedagogy.models import Chapter, Sequence
 
 from ..forms import SequenceForm
-from ..importing import SCHEMAS, schema_path
+from ..importing import PROMPT_SCHEMAS, schema_path
 from ..models import ActivityProposal
 from ..prompts import PROMPTS
 
@@ -265,9 +265,10 @@ def prompt_library(request):
 @is_designer
 def prompt_schema(request, kind):
     """Download the JSON schema attached to one prompt."""
-    if kind not in SCHEMAS:
+    if kind not in PROMPT_SCHEMAS:
         raise Http404
-    path = schema_path(kind)
+    schema_kind = "sequence_full" if kind == "sequence" else kind
+    path = schema_path(schema_kind)
     return FileResponse(
         path.open("rb"),
         as_attachment=True,

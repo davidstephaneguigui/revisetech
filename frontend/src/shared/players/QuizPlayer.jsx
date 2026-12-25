@@ -88,6 +88,15 @@ export default function QuizPlayer({
         )
       );
     }
+    if (question.question_type === 'POSITION_SLOTS') {
+      return (
+        Array.isArray(answer)
+        && answer.length === question.positions.length
+        && answer.every(
+          (value) => typeof value === 'string' && value.trim().length > 0,
+        )
+      );
+    }
     return Boolean(answer);
   };
 
@@ -206,8 +215,17 @@ export default function QuizPlayer({
         <h5 className="fw-bold text-muted mb-0">Question {currentQuestionIndex + 1} / {questions.length}</h5>
       </div>
 
+      <div
+        className="rounded-3 p-3 p-md-4 mb-4"
+        style={{
+          backgroundColor: '#f8f5ff',
+          borderLeft: '4px solid #6a1b9a',
+          fontSize: '1.05rem',
+          lineHeight: 1.55,
+        }}
+      >
       {currentQuestion.question_type !== 'FILL_BLANK' && (
-        <h4 className="fw-bold mb-4">{currentQuestion.text}</h4>
+        <h4 className="fw-bold mb-3">{currentQuestion.text}</h4>
       )}
 
       {currentQuestion.question_type === 'ORDER_WORDS' ? (
@@ -248,18 +266,19 @@ export default function QuizPlayer({
           </div>
         </div>
       ) : currentQuestion.question_type === 'FILL_BLANK' ? (
-        <div className="mb-4 fs-5 fw-bold lh-lg">
+        <div className="mb-2 fw-semibold lh-lg">
           {currentQuestion.text.split('___').map((part, index, parts) => (
             <span
               key={index}
-              className="d-inline-flex align-items-center gap-2 me-2"
+              className="d-inline-flex align-items-center flex-wrap gap-2 me-2"
             >
               <span>{part}</span>
               {index < parts.length - 1 && (
                 <input
                   type="text"
-                  className="form-control d-inline-block"
-                  style={{ width: '10rem' }}
+                  inputMode={currentQuestion.input_mode === 'numeric' ? 'numeric' : 'text'}
+                  className="form-control d-inline-block text-center"
+                  style={{ width: '8rem' }}
                   value={blankAnswer[index] || ''}
                   onChange={(event) =>
                     handleBlankChange(
@@ -274,6 +293,32 @@ export default function QuizPlayer({
               )}
             </span>
           ))}
+        </div>
+      ) : currentQuestion.question_type === 'POSITION_SLOTS' ? (
+        <div className="mb-2">
+          <div className="d-flex flex-wrap align-items-end justify-content-center gap-2">
+            {currentQuestion.positions.map((label, index) => (
+              <label key={index} className="text-center">
+                <div className="small fw-semibold mb-1">{label}</div>
+                <input
+                  type="text"
+                  inputMode={currentQuestion.input_mode === 'text' ? 'text' : 'numeric'}
+                  className="form-control text-center"
+                  style={{ width: '3.5rem' }}
+                  value={blankAnswer[index] || ''}
+                  onChange={(event) =>
+                    handleBlankChange(
+                      currentQuestion.id,
+                      index,
+                      event.target.value,
+                    )
+                  }
+                  disabled={isSubmitting}
+                  aria-label={`Position ${label}`}
+                />
+              </label>
+            ))}
+          </div>
         </div>
       ) : currentQuestion.question_type === 'WRITTEN' ? (
         <textarea
@@ -302,6 +347,7 @@ export default function QuizPlayer({
           })}
         </div>
       )}
+      </div>
 
       <div className="d-flex justify-content-between mt-4 border-top pt-3">
         <button 

@@ -16,4 +16,5 @@ def course_inline(value):
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"<em>\1</em>", text)
     text = re.sub(r"==(.+?)==", r"<mark>\1</mark>", text)
+    text = re.sub(r"=[ \t]*", "=<br>", text)
     return mark_safe(text)

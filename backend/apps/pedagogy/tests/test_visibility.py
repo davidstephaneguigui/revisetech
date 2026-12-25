@@ -134,7 +134,7 @@ class CoursePageRenderingTests(RevisetechTestCase):
                             "type": "callout",
                             "title": "À retenir",
                             "tone": "primary",
-                            "text": "Le **binaire** est ==essentiel== et *rapide*.",
+                            "text": "Le **binaire** est ==essentiel== et *rapide*.\n13 = 8 + 4 + 1 = 1101.",
                         },
                         {
                             "type": "table",
@@ -185,6 +185,8 @@ class CoursePageRenderingTests(RevisetechTestCase):
             "<strong>binaire</strong>",
             "<em>rapide</em>",
             "<mark>essentiel</mark>",
+            "13 =<br>8 + 4 + 1 =<br>1101.",
+            'class="course-page" data-course-page hidden',
         ):
             self.assertContains(response, expected)
 

@@ -4,12 +4,35 @@
 from django.urls import reverse
 
 from apps.pedagogy.models import Activity, Sequence, Session
+from apps.regulation.models import ReviewAction
 from apps.testing import RevisetechTestCase
 
 from .helpers import INTENTION
 
 
 class SequenceTests(RevisetechTestCase):
+    def test_review_history_is_collapsed_by_default(self):
+        sequence = self.make_sequence(status="SUBMITTED")
+        ReviewAction.objects.create(
+            sequence=sequence,
+            user=self.regulator,
+            action_type="SUBMIT_CONTENT",
+            reason="OTHER",
+            comment="Soumission initiale.",
+        )
+        self.login(self.designer)
+
+        response = self.client.get(
+            reverse("manage_sequence", args=[sequence.id])
+        )
+
+        self.assertContains(response, "Historique des révisions")
+        self.assertContains(response, 'data-bs-target="#collapseReviewHistory"')
+        self.assertContains(response, 'aria-expanded="false"')
+        self.assertContains(response, 'id="collapseReviewHistory" class="collapse"')
+        self.assertNotContains(response, 'id="collapseReviewHistory" class="collapse show"')
+        self.assertContains(response, "Soumission initiale.")
+
     def test_designer_creates_a_draft_sequence(self):
         self.login(self.designer)
         self.client.post(

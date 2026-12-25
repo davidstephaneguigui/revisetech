@@ -28,7 +28,7 @@ export default function ArenaHeader({ student = {} }) {
       return undefined;
     }
 
-    const handleOutsideClick = (event) => {
+    const handleOutsidePointer = (event) => {
       if (
         menu.current?.contains(event.target)
         || menuButton.current?.contains(event.target)
@@ -38,8 +38,12 @@ export default function ArenaHeader({ student = {} }) {
       setIsMenuOpen(false);
     };
 
-    document.addEventListener('click', handleOutsideClick);
-    return () => document.removeEventListener('click', handleOutsideClick);
+    document.addEventListener('pointerdown', handleOutsidePointer, true);
+    return () => document.removeEventListener(
+      'pointerdown',
+      handleOutsidePointer,
+      true,
+    );
   }, [isMenuOpen]);
 
   useEffect(() => {
@@ -47,7 +51,7 @@ export default function ArenaHeader({ student = {} }) {
       return undefined;
     }
 
-    const handleOutsideClick = (event) => {
+    const handleOutsidePointer = (event) => {
       const dialog = profileDialog.current;
       if (!dialog) {
         return;
@@ -63,8 +67,12 @@ export default function ArenaHeader({ student = {} }) {
       }
     };
 
-    document.addEventListener('click', handleOutsideClick);
-    return () => document.removeEventListener('click', handleOutsideClick);
+    document.addEventListener('pointerdown', handleOutsidePointer, true);
+    return () => document.removeEventListener(
+      'pointerdown',
+      handleOutsidePointer,
+      true,
+    );
   }, [isProfileOpen]);
 
   // Retrieve the CSRF token

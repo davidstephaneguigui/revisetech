@@ -166,21 +166,49 @@
         ]
       },
       "else": {
-        "properties": {
-          "questions": false
-        },
-        "anyOf": [
-          {
-            "required": [
-              "content"
-            ]
-          },
-          {
-            "required": [
-              "pages"
-            ]
+        "if": {
+          "properties": {
+            "type": {
+              "const": "EXERCISE"
+            }
           }
-        ]
+        },
+        "then": {
+          "anyOf": [
+            {
+              "required": [
+                "questions"
+              ]
+            },
+            {
+              "required": [
+                "content"
+              ]
+            },
+            {
+              "required": [
+                "pages"
+              ]
+            }
+          ]
+        },
+        "else": {
+          "properties": {
+            "questions": false
+          },
+          "anyOf": [
+            {
+              "required": [
+                "content"
+              ]
+            },
+            {
+              "required": [
+                "pages"
+              ]
+            }
+          ]
+        }
       }
     },
     "question": {
@@ -198,7 +226,8 @@
             "CHOICE",
             "ORDER_WORDS",
             "FILL_BLANK",
-            "POSITION_SLOTS"
+            "POSITION_SLOTS",
+            "WRITTEN"
           ],
           "description": "Type de question ; CHOICE par défaut."
         },
@@ -256,9 +285,40 @@
         "correction": {
           "type": "string",
           "description": "Courte phrase de correction affichée en cas d'erreur ou de question passée."
+        },
+        "expected_answer": {
+          "type": "string",
+          "description": "Réponse attendue pour une question WRITTEN (réponse écrite)."
+        },
+        "keywords": {
+          "type": "string",
+          "description": "Vocabulaire attendu d'une question WRITTEN, séparé par des virgules."
         }
       },
       "allOf": [
+        {
+          "if": {
+            "required": [
+              "question_type"
+            ],
+            "properties": {
+              "question_type": {
+                "const": "WRITTEN"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "expected_answer"
+            ],
+            "properties": {
+              "choices": false,
+              "words": false,
+              "answers": false,
+              "positions": false
+            }
+          }
+        },
         {
           "if": {
             "required": [

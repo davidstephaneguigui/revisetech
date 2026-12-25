@@ -37,7 +37,7 @@
                         {% if activity.pages %}
                             <div class="course-reader" data-course-pages>
                                 {% for page in activity.pages %}
-                                    <section class="course-page{% if forloop.first %} is-active{% endif %}" data-course-page>
+                                    <section class="course-page{% if forloop.first %} is-active{% endif %}" data-course-page{% if not forloop.first %} hidden{% endif %}>
                                         {% if page.title %}
                                             <h2 class="course-page__title">{{ page.title|course_inline }}</h2>
                                         {% endif %}
@@ -169,6 +169,7 @@
                     pages.forEach((page, pageIndex) => {
                         const active = pageIndex === index;
                         page.classList.toggle('is-active', active);
+                        page.hidden = !active;
                         if (active) page.scrollTop = 0;
                     });
                     if (status) status.textContent = `Page ${index + 1} / ${pages.length}`;
@@ -182,6 +183,7 @@
                     if (event.key === 'ArrowRight') show(index + 1);
                 });
                 show(0);
+                container.dataset.courseReady = '1';
             })();
         </script>
     {% endif %}

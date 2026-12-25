@@ -131,6 +131,16 @@ def create_activity_questions(activity, questions):
                 **feedback,
             )
             continue
+        if question_type == "WRITTEN":
+            activity.questions.create(
+                text=question_data["text"],
+                order=question_order,
+                question_type="WRITTEN",
+                expected_answer=question_data["expected_answer"],
+                keywords=question_data.get("keywords", ""),
+                **feedback,
+            )
+            continue
         question = activity.questions.create(
             text=question_data["text"],
             order=question_order,

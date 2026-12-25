@@ -333,6 +333,10 @@ button[data-bs-target="#collapseCharacteristics"][aria-expanded="false"] .bi-che
     display: block;
 }
 
+.course-page[hidden] {
+    display: none !important;
+}
+
 .course-page__title {
     color: #6a1b9a;
     font-size: 1.35rem;

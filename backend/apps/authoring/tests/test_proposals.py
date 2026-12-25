@@ -225,6 +225,15 @@ class PromptLibraryTests(RevisetechTestCase):
         self.assertIn("list", text)
         self.assertIn("table", text)
         self.assertIn("surlignage", text)
+        self.assertIn("retour à la ligne après chaque signe =", text)
+        self.assertIn("WRITTEN", text)
+        self.assertIn("expected_answer", text)
+
+    def test_the_sequence_prompt_documents_written_questions_and_line_breaks(self):
+        text = prompt_text("sequence")
+        self.assertIn("WRITTEN", text)
+        self.assertIn("expected_answer", text)
+        self.assertIn("retour à la ligne après chaque signe =", text)
 
     def test_the_activity_guide_imports_question_notion_and_correction(self):
         plan = {
@@ -383,6 +392,35 @@ class ActivityGuideTests(RevisetechTestCase):
         question = activity.questions.get()
         self.assertEqual(question.question_type, "FILL_BLANK")
         self.assertEqual(question.payload, {"answers": ["chat"]})
+
+    def test_the_activity_guide_imports_written_questions(self):
+        plan = {
+            "schema_version": 1,
+            "title": "Question écrite",
+            "type": "EXERCISE",
+            "is_challenge": False,
+            "content": "Explique la conversion.",
+            "questions": [
+                {
+                    "text": "Explique pourquoi 13 = 1101 en binaire.",
+                    "question_type": "WRITTEN",
+                    "expected_answer": "13 = 8 + 4 + 1.",
+                    "keywords": "poids, somme",
+                    "notion": "Décomposition en puissances de 2",
+                    "correction": "On décompose 13 en somme de puissances de 2.",
+                }
+            ],
+        }
+        response = self.client.post(
+            reverse("activity_construction_guide", args=[self.session.pk]),
+            {"activity_json": json.dumps(plan)},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        question = Activity.objects.get(title="Question écrite").questions.get()
+        self.assertEqual(question.question_type, "WRITTEN")
+        self.assertEqual(question.expected_answer, "13 = 8 + 4 + 1.")
+        self.assertEqual(question.keywords, "poids, somme")
 
     def test_the_activity_guide_imports_a_whiteboard_activity(self):
         plan = {

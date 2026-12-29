@@ -258,6 +258,14 @@ class MenuTests(RevisetechTestCase):
         self.assertNotContains(response, "Help")
         self.assertNotContains(response, "Logout")
 
+    def test_the_anonymous_menu_has_no_help_entry(self):
+        self.client.logout()
+        html = self.client.get(reverse("login")).content.decode()
+        menu = html.split('id="dashboardMenu"', 1)[1].split("</nav>", 1)[0]
+        self.assertNotIn("Aide", menu)
+        self.assertNotIn(reverse("help_page"), menu)
+        self.assertIn("Installer l’application", menu)        
+
     def test_the_menu_has_no_language_selector(self):
         for user, page in (
             (self.teacher, "teacher_space_home"),

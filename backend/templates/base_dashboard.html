@@ -126,11 +126,13 @@
                                             </li>
                                         {% endif %}
 
-                                        <li>
-                                            <a href="{% url 'help_page' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
-                                                Aide
-                                            </a>
-                                        </li>                                        
+                                        {% if user.is_authenticated %}
+                                            <li>
+                                                <a href="{% url 'help_page' %}" class="d-block px-4 py-2 text-body text-decoration-none border-bottom">
+                                                    Aide
+                                                </a>
+                                            </li>
+                                        {% endif %}
 
                                         {% if user.is_authenticated %}
                                             <li>

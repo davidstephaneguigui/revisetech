@@ -29,5 +29,11 @@ DATABASES = {
 
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.locmem.EmailBackend",
+    },
+}
+
 # WhiteNoise would scan a STATIC_ROOT that tests never build.
 WHITENOISE_AUTOREFRESH = True

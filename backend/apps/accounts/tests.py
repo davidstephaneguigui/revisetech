@@ -109,8 +109,8 @@ class AdminAccountCreationTests(RevisetechTestCase):
             {
                 "username": "nouveau_concepteur",
                 "role": "Concepteur",
-                "password1": "un-mot-de-passe-solide-42",
-                "password2": "un-mot-de-passe-solide-42",
+                "password1": "Un-mot-de-passe-solide-42",
+                "password2": "Un-mot-de-passe-solide-42",
                 "_save": "Enregistrer",
             },
         )
@@ -127,8 +127,8 @@ class AdminAccountCreationTests(RevisetechTestCase):
             {
                 "username": "nouvel_admin",
                 "role": "Administrateur",
-                "password1": "un-mot-de-passe-solide-42",
-                "password2": "un-mot-de-passe-solide-42",
+                "password1": "Un-mot-de-passe-solide-42",
+                "password2": "Un-mot-de-passe-solide-42",
                 "_save": "Enregistrer",
             },
         )

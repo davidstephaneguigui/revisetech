@@ -74,7 +74,6 @@ AI_WRITTEN_GRADING_ENABLED = env_flag('AI_WRITTEN_GRADING_ENABLED')
 # European Union: it stays closed until that processing is allowed.
 AI_GENERATION_ENABLED = env_flag('AI_GENERATION_ENABLED')
 
-
 if env_flag('DJANGO_BEHIND_PROXY'):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     USE_X_FORWARDED_HOST = True
@@ -184,12 +183,19 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 10},
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
     },
     {
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    },
+    {
+        'NAME': 'apps.accounts.password_validation.TwoDigitsValidator',
+    },
+    {
+        'NAME': 'apps.accounts.password_validation.UppercaseValidator',
     },
 ]
 
@@ -249,9 +255,24 @@ SERVE_MEDIA = env_flag('SERVE_MEDIA')
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'dguigui2@gmail.com')
+
+_mail_backend = os.getenv(
+    'EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend'
+)
+_mail_options = {}
+if _mail_backend == 'django.core.mail.backends.smtp.EmailBackend':
+    _mail_options = {
+        'host': os.getenv('EMAIL_HOST', 'smtp.gmail.com'),
+        'port': int(os.getenv('EMAIL_PORT', '587')),
+        'username': os.getenv('EMAIL_HOST_USER', ''),
+        'password': os.getenv('EMAIL_HOST_PASSWORD', ''),
+        'use_tls': env_flag('EMAIL_USE_TLS', default=True),
+    }
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': _mail_backend,
+        'OPTIONS': _mail_options,
     },
 }
 

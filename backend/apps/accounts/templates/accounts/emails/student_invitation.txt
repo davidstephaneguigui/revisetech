@@ -1,0 +1,8 @@
+Bonjour{% if student.first_name %} {{ student.first_name }}{% endif %},
+
+Ton compte Revisetech a été créé. Ton identifiant est : {{ student.username }}.
+
+Pour confirmer ton adresse e-mail et choisir ton mot de passe, ouvre ce lien dans les {{ hours }} heures :
+{{ link }}
+
+Ce lien est à usage unique. Si tu n’es pas à l’origine de cette demande, ignore ce message.

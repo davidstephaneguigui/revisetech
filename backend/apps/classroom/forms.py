@@ -56,6 +56,19 @@ class AddStudentForm(forms.Form):
         label="Nom",
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: Dupont'}),
     )
+    email = forms.EmailField(
+        label="Adresse e-mail",
+        widget=forms.EmailInput(
+            attrs={
+                'class': 'form-control',
+                'placeholder': 'Ex: jean.dupont@example.org',
+            }
+        ),
+        help_text=(
+            "L’élève recevra un lien pour confirmer son adresse et choisir "
+            "son mot de passe."
+        ),
+    )
 
 
 class JoinClassForm(forms.Form):

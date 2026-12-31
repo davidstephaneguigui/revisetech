@@ -22,16 +22,6 @@
             </form>
         </div>
     {% endif %}
-    {% if student.is_active and not student.has_usable_password %}
-        <form method="post"
-            action="{% url 'generate_student_activation' student.pk %}"
-            class="mb-3 text-end">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-primary">
-                Générer un code de première connexion
-            </button>
-        </form>
-    {% endif %}
 
     <div class="d-flex align-items-center mb-4">
         <div class="bg-primary text-white rounded-circle d-flex justify-content-center align-items-center me-3" style="width: 60px; height: 60px; font-size: 24px; font-weight: bold;">

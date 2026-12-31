@@ -47,7 +47,8 @@
                         {{ student_form.as_p }}
                         <p class="form-text">
                             L’identifiant de l’élève est généré automatiquement à partir
-                            de son prénom et de son nom.
+                            de son prénom et de son nom. Un e-mail d’activation lui est
+                            envoyé pour confirmer son adresse et choisir son mot de passe.
                         </p>
                         <div class="mt-3">
                             <h4 class="h6 fw-bold mb-2">Élèves déjà dans la classe ({{ students|length }})</h4>
@@ -76,15 +77,16 @@
                 <div class="card-body p-4">
                     <h3 class="h5 mb-3">Importer plusieurs élèves</h3>
                     <div class="rounded border bg-light p-3 mb-4">
-                        <h4 class="h6 fw-bold mb-2">Un prénom et un nom suffisent</h4>
+                        <h4 class="h6 fw-bold mb-2">Un prénom, un nom et un e-mail suffisent</h4>
                         <ol class="ps-3 mb-3">
                             <li>Téléchargez le modèle Excel.</li>
-                            <li>Renseignez le prénom et le nom de chaque élève, à raison d’un élève par ligne.</li>
+                            <li>Renseignez le prénom, le nom et l’adresse e-mail de chaque élève, à raison d’un élève par ligne.</li>
                             <li>Enregistrez le fichier, puis importez-le ci-dessous.</li>
                         </ol>
                         <p class="mb-3">
                             Laissez la colonne <strong>Identifiant</strong> vide.
-                            Revisetech crée les identifiants lors de l’import dans
+                            Revisetech crée les identifiants et envoie une invitation
+                            par e-mail à chaque élève lors de l’import dans
                             <strong>{{ selected_class.name }}</strong>.
                         </p>
                         <a href="{% static 'classroom/modele_import_eleves.xlsx' %}"
@@ -92,6 +94,23 @@
                             Télécharger le modèle Excel
                         </a>
                     </div>
+
+                    <form method="post"
+                        action="{% url 'import_students_csv' selected_class.pk %}"
+                        enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <label for="student-import-file" class="form-label">Fichier à importer</label>
+                        <input type="file" id="student-import-file" name="csv_file"
+                            class="form-control mb-2" accept=".xlsx,.csv"
+                            aria-describedby="student-import-help" required>
+                        <p id="student-import-help" class="form-text mb-3">
+                            Formats acceptés : Excel (.xlsx) ou CSV (.csv).
+                            Pour un CSV, renseignez les colonnes prénom, nom et
+                            e-mail (ou <code>username</code> pour réinscrire un
+                            compte existant).
+                        </p>
+                        <button type="submit" class="btn btn-primary">Importer les élèves</button>
+                    </form>
 
                     <form method="post"
                         action="{% url 'import_students_csv' selected_class.pk %}"

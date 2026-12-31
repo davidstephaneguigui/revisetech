@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
@@ -8,8 +9,9 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from apps.accounts.activation import issue_student_activation
 from apps.accounts.decorators import is_teacher
+from apps.accounts.invitations import invite_student
+from apps.accounts.models import StudentInvitation
 from apps.classroom.utils import (
     class_tabs,
     get_student_progress,
@@ -33,16 +35,21 @@ from ..models import Classe, Suggestion
 @login_required
 @is_teacher
 @require_POST
-def generate_student_activation(request, student_id):
-    """Generate and display a temporary activation code for a student."""
+def resend_student_invitation(request, student_id):
+    """Send a fresh e-mail invitation to a provisional student."""
     student = get_object_or_404(get_user_model(), pk=student_id)
-    code = issue_student_activation(request.user, student.pk)
-
-    return render(
-        request,
-        "classroom/student_activation_code.html",
-        {"student": student, "activation_code": code},
-    )
+    if not student.student_classes.filter(main_teacher=request.user).exists():
+        return HttpResponseForbidden("Vous n’avez pas accès à cet élève.")
+    try:
+        invite_student(request, student)
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+    else:
+        messages.success(
+            request,
+            f"Une nouvelle invitation a été envoyée à {student.email}.",
+        )
+    return redirect("student_profile", student_id=student.pk)
 
 
 @login_required
@@ -156,6 +163,10 @@ def student_profile(request, student_id):
         'postponed_sequences': postponed_sequences,
         'postponed_sessions': postponed_sessions,
         'attempt_count': results.count(),
+        'invitation': StudentInvitation.objects.filter(student=student).first(),
+        'can_resend_invitation': bool(student.email) and (
+            not student.is_active or not student.has_usable_password()
+        ),
         'breadcrumbs': breadcrumbs
     }
     return render(request, 'classroom/student_profile.html', context)

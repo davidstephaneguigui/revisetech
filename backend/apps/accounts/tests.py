@@ -1,7 +1,6 @@
 """Roles: hierarchy and access control for reserved spaces."""
 
 from django.contrib.auth.models import AnonymousUser, Group, Permission
-from django.core.cache import cache
 from django.urls import reverse
 
 from apps.accounts.decorators import get_user_roles
@@ -109,8 +108,8 @@ class AdminAccountCreationTests(RevisetechTestCase):
             {
                 "username": "nouveau_concepteur",
                 "role": "Concepteur",
-                "password1": "un-mot-de-passe-solide-42",
-                "password2": "un-mot-de-passe-solide-42",
+                "password1": "Un-mot-de-passe-solide-42",
+                "password2": "Un-mot-de-passe-solide-42",
                 "_save": "Enregistrer",
             },
         )
@@ -127,8 +126,8 @@ class AdminAccountCreationTests(RevisetechTestCase):
             {
                 "username": "nouvel_admin",
                 "role": "Administrateur",
-                "password1": "un-mot-de-passe-solide-42",
-                "password2": "un-mot-de-passe-solide-42",
+                "password1": "Un-mot-de-passe-solide-42",
+                "password2": "Un-mot-de-passe-solide-42",
                 "_save": "Enregistrer",
             },
         )
@@ -164,19 +163,3 @@ class LoginRateLimitTests(RevisetechTestCase):
 
         self.assertNotEqual(response.status_code, 500)
         self.assertNotIn("_auth_user_id", self.client.session)
-
-    def test_activation_is_locked_after_five_failures(self):
-        cache.clear()
-        url = reverse("student_first_login")
-        payload = {
-            "username": "inconnu",
-            "code": "mauvais-code",
-            "password1": "mot-de-passe-solide-42",
-            "password2": "mot-de-passe-solide-42",
-        }
-        for _ in range(5):
-            self.client.post(url, payload)
-
-        response = self.client.post(url, payload)
-
-        self.assertContains(response, "Trop de tentatives")

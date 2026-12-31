@@ -5,7 +5,7 @@ from django.contrib.auth.forms import AdminUserCreationForm
 from django.contrib.auth.models import Group
 
 from .decorators import ROLE_DEFAULTS, default_roles
-from .models import StudentActivation, User
+from .models import StudentInvitation, User
 
 
 class RoleUserCreationForm(AdminUserCreationForm):
@@ -52,8 +52,8 @@ class RevisetechUserAdmin(UserAdmin):
 admin.site.register(User, RevisetechUserAdmin)
 
 
-@admin.register(StudentActivation)
-class StudentActivationAdmin(admin.ModelAdmin):
-    list_display = ("student", "expires_at", "code_hash")
-    search_fields = ("student__username",)
+@admin.register(StudentInvitation)
+class StudentInvitationAdmin(admin.ModelAdmin):
+    list_display = ("student", "email", "expires_at", "created_at")
+    search_fields = ("student__username", "email")
     list_select_related = ("student",)

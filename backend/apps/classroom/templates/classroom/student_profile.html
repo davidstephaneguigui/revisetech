@@ -4,6 +4,24 @@
 {% block title %}Profil de {{ student.username }} - Revisetech{% endblock %}
 
 {% block content %}
+    {% if can_resend_invitation %}
+        <div class="mb-3 d-flex flex-wrap justify-content-end align-items-center gap-2">
+            {% if invitation %}
+                <span class="small text-muted">
+                    Invitation en cours, valable jusqu’au
+                    {{ invitation.expires_at|date:"d/m/Y à H:i" }}.
+                </span>
+            {% endif %}
+            <form method="post"
+                action="{% url 'resend_student_invitation' student.pk %}"
+                class="m-0">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-primary">
+                    Renvoyer l’invitation par e-mail
+                </button>
+            </form>
+        </div>
+    {% endif %}
     {% if student.is_active and not student.has_usable_password %}
         <form method="post"
             action="{% url 'generate_student_activation' student.pk %}"

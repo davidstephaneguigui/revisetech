@@ -4,6 +4,7 @@ from io import BytesIO
 from unittest.mock import patch
 
 from django.contrib.messages import get_messages
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from openpyxl import Workbook
@@ -110,6 +111,7 @@ class ClassTests(RevisetechTestCase):
                 "add_student": "1",
                 "first_name": "Prof",
                 "last_name": "Voisin",
+                "email": "prof.voisin@example.org",
             },
         )
 
@@ -133,6 +135,7 @@ class ClassTests(RevisetechTestCase):
         self.outsider.username = "elevevoisin"
         self.outsider.first_name = "Élève"
         self.outsider.last_name = "Voisin"
+        self.outsider.email = "eleve.voisin@example.org"
         self.outsider.save()
         other_class.students.add(self.outsider)
         self.login(self.teacher)
@@ -143,6 +146,7 @@ class ClassTests(RevisetechTestCase):
                 "add_student": "1",
                 "first_name": "Élève",
                 "last_name": "Voisin",
+                "email": "eleve.voisin@example.org",
             },
         )
 
@@ -157,6 +161,7 @@ class ClassTests(RevisetechTestCase):
         self.outsider.username = "elevelibre"
         self.outsider.first_name = "Élève"
         self.outsider.last_name = "Libre"
+        self.outsider.email = "eleve.libre@example.org"
         self.outsider.save()
         self.login(self.teacher)
 
@@ -166,6 +171,7 @@ class ClassTests(RevisetechTestCase):
                 "add_student": "1",
                 "first_name": "Élève",
                 "last_name": "Libre",
+                "email": "eleve.libre@example.org",
             },
         )
 
@@ -181,6 +187,7 @@ class ClassTests(RevisetechTestCase):
                 "username": "identifiant-manuel-ignore",
                 "first_name": "Camille",
                 "last_name": "Martin",
+                "email": "camille.martin@example.org",
             },
         )
 
@@ -199,6 +206,7 @@ class ClassTests(RevisetechTestCase):
                 "add_student": "1",
                 "first_name": "François",
                 "last_name": "Lefèvre",
+                "email": "francois.lefevre@example.org",
             },
         )
 
@@ -215,8 +223,16 @@ class ClassTests(RevisetechTestCase):
         initial_count = self.classe.students.count()
 
         for data in (
-            {"add_student": "1", "first_name": "Camille"},
-            {"add_student": "1", "last_name": "Martin"},
+            {
+                "add_student": "1",
+                "first_name": "Camille",
+                "email": "camille@example.org",
+            },
+            {
+                "add_student": "1",
+                "last_name": "Martin",
+                "email": "martin@example.org",
+            },
         ):
             with self.subTest(data=data):
                 self.client.post(
@@ -235,6 +251,7 @@ class ClassTests(RevisetechTestCase):
         self.assertContains(response, self.student.username)
         self.assertContains(response, 'name="first_name"')
         self.assertContains(response, 'name="last_name"')
+        self.assertContains(response, 'name="email"')
         self.assertNotContains(response, 'name="username"')
         self.assertContains(response, "généré automatiquement")
         self.assertContains(response, "Élèves déjà dans la classe (1)")
@@ -242,6 +259,120 @@ class ClassTests(RevisetechTestCase):
             content.index(self.student.username),
             content.index("Ajouter l’élève"),
         )
+
+    def test_adding_a_student_creates_a_provisional_account_and_invites(self):
+        mail.outbox = []
+        self.login(self.teacher)
+
+        response = self.client.post(
+            reverse("class_students", args=[self.classe.id]),
+            {
+                "add_student": "1",
+                "first_name": "Camille",
+                "last_name": "Martin",
+                "email": "Camille.Martin@example.org",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("class_students", args=[self.classe.id]),
+            fetch_redirect_response=False,
+        )
+        student = self.classe.students.get(email="camille.martin@example.org")
+        self.assertEqual(student.username, "camillemartin")
+        self.assertFalse(student.is_active)
+        self.assertFalse(student.has_usable_password())
+        self.assertTrue(student.groups.filter(name="Élève").exists())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["camille.martin@example.org"])
+        self.assertIn(f"/inscription/{student.pk}/", mail.outbox[0].body)
+
+    def test_adding_a_student_requires_a_valid_email(self):
+        mail.outbox = []
+        self.login(self.teacher)
+        initial_count = self.classe.students.count()
+
+        for email in ("", "pas-un-email"):
+            with self.subTest(email=email):
+                self.client.post(
+                    reverse("class_students", args=[self.classe.id]),
+                    {
+                        "add_student": "1",
+                        "first_name": "Camille",
+                        "last_name": "Martin",
+                        "email": email,
+                    },
+                )
+                self.assertEqual(self.classe.students.count(), initial_count)
+        self.assertEqual(mail.outbox, [])
+
+    def test_an_email_used_by_a_staff_account_is_refused(self):
+        self.other_teacher.email = "prof@example.org"
+        self.other_teacher.save(update_fields=["email"])
+        self.login(self.teacher)
+
+        response = self.client.post(
+            reverse("class_students", args=[self.classe.id]),
+            {
+                "add_student": "1",
+                "first_name": "Prof",
+                "last_name": "Voisin",
+                "email": "prof@example.org",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("email", response.context["student_form"].errors)
+        self.assertNotIn(self.other_teacher, self.classe.students.all())
+
+    def test_the_profile_offers_to_resend_the_invitation(self):
+        mail.outbox = []
+        self.login(self.teacher)
+        self.client.post(
+            reverse("class_students", args=[self.classe.id]),
+            {
+                "add_student": "1",
+                "first_name": "Camille",
+                "last_name": "Martin",
+                "email": "camille.martin@example.org",
+            },
+        )
+        student = self.classe.students.get(email="camille.martin@example.org")
+        mail.outbox = []
+
+        page = self.client.get(reverse("student_profile", args=[student.pk]))
+        self.assertContains(page, "Renvoyer l’invitation par e-mail")
+
+        response = self.client.post(
+            reverse("resend_student_invitation", args=[student.pk])
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("student_profile", args=[student.pk]),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["camille.martin@example.org"])
+
+    def test_a_teacher_cannot_resend_an_invitation_for_another_class(self):
+        mail.outbox = []
+        self.login(self.teacher)
+
+        response = self.client.post(
+            reverse("resend_student_invitation", args=[self.outsider.pk])
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(mail.outbox, [])
+
+    def test_an_active_student_profile_hides_the_resend_button(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("student_profile", args=[self.student.pk])
+        )
+        self.assertNotContains(response, "Renvoyer l’invitation par e-mail")
 
     def test_csv_import_skips_an_account_rejected_by_the_enrollment_rule(self):
         """Verify that CSV imports respect the shared enrollment rule."""

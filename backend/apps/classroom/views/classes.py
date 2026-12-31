@@ -6,18 +6,23 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import make_password
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from apps.accounts.decorators import can_enroll_as_student, is_teacher
+from apps.accounts.invitations import invite_student
 from apps.learning.models import Result
 from apps.pedagogy.models import Sequence
 
 from ..enrollment import (
     enroll_student,
+    find_student_by_email,
     is_enrolled_in_another_class,
+    provision_student,
     student_username,
+    unique_student_username,
 )
 from ..forms import AddStudentForm, ClasseForm, ImportStudentsCSVForm
 from ..models import Classe, SessionCompletion
@@ -174,65 +179,77 @@ def class_students(request, class_id):
         if student_form.is_valid():
             first_name = student_form.cleaned_data['first_name'].strip()
             last_name = student_form.cleaned_data['last_name'].strip()
-            base = student_username(first_name, last_name)
-            if not base:
-                student_form.add_error(
-                    None,
-                    "Impossible de générer un identifiant à partir du prénom et du nom.",
-                )
-            else:
-                User = get_user_model()
-                existing_user = None
-                username = None
-                for index in count(1):
-                    suffix = '' if index == 1 else str(index)
-                    candidate = base[:150 - len(suffix)] + suffix
-                    user = User.objects.filter(username=candidate).first()
-                    if user is None:
-                        username = candidate
-                        break
+            email = student_form.cleaned_data['email'].strip().lower()
+            existing_user = find_student_by_email(email)
+            if existing_user is not None:
+                if not can_enroll_as_student(existing_user):
+                    student_form.add_error(
+                        'email',
+                        "Cette adresse e-mail appartient déjà à un compte du personnel.",
+                    )
+                elif classe.students.filter(id=existing_user.id).exists():
+                    messages.warning(
+                        request,
+                        f"L'élève {first_name} {last_name} est déjà dans cette classe.",
+                    )
+                elif is_enrolled_in_another_class(classe, existing_user):
+                    messages.error(
+                        request,
+                        f"L'élève {first_name} {last_name} appartient déjà à une classe. "
+                        "Il doit rejoindre celle-ci avec le code d'invitation.",
+                    )
+                else:
+                    enroll_student(classe, existing_user)
                     if (
-                        user.first_name == first_name
-                        and user.last_name == last_name
-                        and can_enroll_as_student(user)
+                        not existing_user.is_active
+                        or not existing_user.has_usable_password()
                     ):
-                        existing_user = user
-                        username = candidate
-                        break
-
-                if existing_user is not None:
-                    if classe.students.filter(id=existing_user.id).exists():
-                        messages.warning(
-                            request,
-                            f"L'élève {first_name} {last_name} est déjà dans cette classe.",
-                        )
-                    elif is_enrolled_in_another_class(classe, existing_user):
-                        messages.error(
-                            request,
-                            f"L'élève {first_name} {last_name} appartient déjà à une classe. "
-                            "Il doit rejoindre celle-ci avec le code d'invitation.",
-                        )
+                        try:
+                            invite_student(request, existing_user, email)
+                        except ValidationError as error:
+                            student_form.add_error(None, error.messages[0])
+                        else:
+                            messages.success(
+                                request,
+                                f"L'élève {first_name} {last_name} "
+                                f"({existing_user.username}) a été ajouté à la classe. "
+                                f"Une invitation a été envoyée à {email}.",
+                            )
                     else:
-                        enroll_student(classe, existing_user)
                         messages.success(
                             request,
-                            f"L'élève {first_name} {last_name} ({username}) a été ajouté à la classe.",
+                            f"L'élève {first_name} {last_name} "
+                            f"({existing_user.username}) a été ajouté à la classe.",
                         )
+            else:
+                username = unique_student_username(first_name, last_name)
+                if not username:
+                    student_form.add_error(
+                        None,
+                        "Impossible de générer un identifiant à partir du prénom et du nom.",
+                    )
                 else:
-                    new_student = User.objects.create_user(
+                    new_student = provision_student(
+                        classe,
+                        first_name,
+                        last_name,
+                        email,
                         username=username,
-                        first_name=first_name,
-                        last_name=last_name,
                     )
-                    new_student.set_unusable_password()
-                    new_student.save()
-                    enroll_student(classe, new_student)
-                    messages.success(
-                        request,
-                        f"L'élève {first_name} {last_name} ({username}) a été créé et ajouté à la classe.",
-                    )
+                    try:
+                        invite_student(request, new_student, email)
+                    except ValidationError as error:
+                        student_form.add_error(None, error.messages[0])
+                    else:
+                        messages.success(
+                            request,
+                            f"L'élève {first_name} {last_name} ({username}) a été créé "
+                            "et ajouté à la classe. "
+                            f"Une invitation a été envoyée à {email}.",
+                        )
+            if not student_form.errors:
                 return redirect('class_students', class_id=classe.id)
-                
+
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Mes Classes', 'url': reverse('teacher_classes')},

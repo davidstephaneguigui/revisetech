@@ -16,18 +16,6 @@ class User(AbstractUser):
         return self.username
 
 
-class StudentActivation(models.Model):
-    """Store the current one-time activation code for a student account."""
-
-    student = models.OneToOneField(
-        User,
-        on_delete=models.CASCADE,
-        related_name="student_activation",
-    )
-    code_hash = models.CharField(max_length=128)
-    expires_at = models.DateTimeField()
-
-
 class StudentInvitation(models.Model):
     """One pending e-mail invitation for a provisional student account."""
 

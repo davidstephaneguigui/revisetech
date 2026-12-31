@@ -459,7 +459,8 @@ class ClassTests(RevisetechTestCase):
 
         messages = [str(message) for message in get_messages(response.wsgi_request)]
         self.assertIn(
-            "Le fichier CSV doit contenir une colonne « username » ou « identifiant ».",
+            "Le fichier CSV doit contenir une colonne « username » ou "
+            "« identifiant », ou les colonnes prénom, nom et e-mail.",
             messages,
         )
         self.assertFalse(self.classe.students.filter(pk=self.outsider.pk).exists())
@@ -468,8 +469,10 @@ class ClassTests(RevisetechTestCase):
         """Verify that an Excel upload preserves student identifiers and names."""
         self.login(self.teacher)
         workbook = Workbook()
-        workbook.active.append(["Identifiant", "Prénom", "Nom"])
-        workbook.active.append(["00123", "Camille", "Martin"])
+        workbook.active.append(["Identifiant", "Prénom", "Nom", "E-mail"])
+        workbook.active.append(
+            ["00123", "Camille", "Martin", "camille.martin@example.org"]
+        )
 
         with BytesIO() as buffer:
             workbook.save(buffer)
@@ -492,8 +495,10 @@ class ClassTests(RevisetechTestCase):
         """Verify that an Excel row without a username creates a student."""
         self.login(self.teacher)
         workbook = Workbook()
-        workbook.active.append(["Identifiant", "Prénom", "Nom"])
-        workbook.active.append([None, "Élodie", "Noël"])
+        workbook.active.append(["Identifiant", "Prénom", "Nom", "E-mail"])
+        workbook.active.append(
+            [None, "Élodie", "Noël", "elodie.noel@example.org"]
+        )
 
         with BytesIO() as buffer:
             workbook.save(buffer)
@@ -505,6 +510,72 @@ class ClassTests(RevisetechTestCase):
         student = self.classe.students.get(username="elodienoel")
         self.assertEqual(student.first_name, "Élodie")
         self.assertEqual(student.last_name, "Noël")
+        self.assertFalse(student.is_active)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["elodie.noel@example.org"])
+
+    def test_csv_import_creates_a_provisional_student_and_invites(self):
+        mail.outbox = []
+        self.login(self.teacher)
+        csv_file = SimpleUploadedFile(
+            "eleves.csv",
+            (
+                "prénom;nom;e-mail\n"
+                "Lina;Bernard;lina.bernard@example.org\n"
+            ).encode("utf-8"),
+            content_type="text/csv",
+        )
+
+        self.client.post(
+            reverse("import_students_csv", args=[self.classe.id]),
+            {"csv_file": csv_file},
+        )
+
+        student = self.classe.students.get(email="lina.bernard@example.org")
+        self.assertFalse(student.is_active)
+        self.assertFalse(student.has_usable_password())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["lina.bernard@example.org"])
+
+    def test_csv_import_refuses_a_new_student_without_email(self):
+        mail.outbox = []
+        self.login(self.teacher)
+        csv_file = SimpleUploadedFile(
+            "eleves.csv",
+            "prénom;nom;e-mail\nLina;Bernard;\n".encode("utf-8"),
+            content_type="text/csv",
+        )
+
+        self.client.post(
+            reverse("import_students_csv", args=[self.classe.id]),
+            {"csv_file": csv_file},
+        )
+
+        self.assertFalse(
+            self.classe.students.filter(first_name="Lina").exists()
+        )
+        self.assertEqual(mail.outbox, [])
+
+    def test_xlsx_import_requires_an_email_column(self):
+        self.login(self.teacher)
+        workbook = Workbook()
+        workbook.active.append(["Identifiant", "Prénom", "Nom"])
+        workbook.active.append([None, "Élodie", "Noël"])
+
+        with BytesIO() as buffer:
+            workbook.save(buffer)
+            uploaded_file = SimpleUploadedFile("eleves.xlsx", buffer.getvalue())
+
+        response = self.client.post(
+            reverse("import_students_csv", args=[self.classe.id]),
+            {"csv_file": uploaded_file},
+        )
+
+        messages = [str(message) for message in get_messages(response.wsgi_request)]
+        self.assertTrue(any("E-mail" in message for message in messages))
+        self.assertFalse(
+            self.classe.students.filter(first_name="Élodie").exists()
+        )
 
     def test_the_classes_page_shows_the_global_overview(self):
         self.login(self.teacher)
@@ -650,7 +721,6 @@ class ClassTests(RevisetechTestCase):
         legacy = {
             "student_profile_legacy": "student_profile",
             "student_results_legacy": "student_results",
-            "generate_student_activation_legacy": "generate_student_activation",
         }
         for old_name, new_name in legacy.items():
             with self.subTest(page=old_name):

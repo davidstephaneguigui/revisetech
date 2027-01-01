@@ -111,21 +111,6 @@
                         </p>
                         <button type="submit" class="btn btn-primary">Importer les élèves</button>
                     </form>
-
-                    <form method="post"
-                        action="{% url 'import_students_csv' selected_class.pk %}"
-                        enctype="multipart/form-data">
-                        {% csrf_token %}
-                        <label for="student-import-file" class="form-label">Fichier à importer</label>
-                        <input type="file" id="student-import-file" name="csv_file"
-                            class="form-control mb-2" accept=".xlsx,.csv"
-                            aria-describedby="student-import-help" required>
-                        <p id="student-import-help" class="form-text mb-3">
-                            Formats acceptés : Excel (.xlsx) ou CSV (.csv).
-                            Pour un CSV, renseignez la colonne <code>username</code> ou <code>identifiant</code>.
-                        </p>
-                        <button type="submit" class="btn btn-primary">Importer les élèves</button>
-                    </form>
                 </div>
             </div>
         </section>

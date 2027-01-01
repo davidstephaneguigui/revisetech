@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
@@ -204,28 +205,31 @@ def class_students(request, class_id):
                         "Il doit rejoindre celle-ci avec le code d'invitation.",
                     )
                 else:
-                    enroll_student(classe, existing_user)
-                    if (
+                    needs_invitation = (
                         not existing_user.is_active
                         or not existing_user.has_usable_password()
-                    ):
-                        try:
-                            invite_student(request, existing_user, email)
-                        except ValidationError as error:
-                            student_form.add_error(None, error.messages[0])
-                        else:
+                    )
+                    try:
+                        with transaction.atomic():
+                            enroll_student(classe, existing_user)
+                            if needs_invitation:
+                                invite_student(request, existing_user, email)
+                    except ValidationError as error:
+                        student_form.add_error(None, error.messages[0])
+                    else:
+                        if needs_invitation:
                             messages.success(
                                 request,
                                 f"L'élève {first_name} {last_name} "
                                 f"({existing_user.username}) a été ajouté à la classe. "
                                 f"Une invitation a été envoyée à {email}.",
                             )
-                    else:
-                        messages.success(
-                            request,
-                            f"L'élève {first_name} {last_name} "
-                            f"({existing_user.username}) a été ajouté à la classe.",
-                        )
+                        else:
+                            messages.success(
+                                request,
+                                f"L'élève {first_name} {last_name} "
+                                f"({existing_user.username}) a été ajouté à la classe.",
+                            )
             else:
                 username = unique_student_username(first_name, last_name)
                 if not username:
@@ -234,15 +238,16 @@ def class_students(request, class_id):
                         "Impossible de générer un identifiant à partir du prénom et du nom.",
                     )
                 else:
-                    new_student = provision_student(
-                        classe,
-                        first_name,
-                        last_name,
-                        email,
-                        username=username,
-                    )
                     try:
-                        invite_student(request, new_student, email)
+                        with transaction.atomic():
+                            new_student = provision_student(
+                                classe,
+                                first_name,
+                                last_name,
+                                email,
+                                username=username,
+                            )
+                            invite_student(request, new_student, email)
                     except ValidationError as error:
                         student_form.add_error(None, error.messages[0])
                     else:
@@ -410,24 +415,27 @@ def import_students_csv(request, class_id):
                         "appartient déjà à une autre classe."
                     )
                     continue
-                enroll_student(classe, existing_user)
-                if (
+                needs_invitation = (
                     not existing_user.is_active
                     or not existing_user.has_usable_password()
-                ) and (existing_user.email or email):
-                    try:
-                        invite_student(
-                            request,
-                            existing_user,
-                            existing_user.email or email,
-                        )
-                    except ValidationError:
-                        errors.append(
-                            f"Ligne {row_num} : l’invitation n’a pas pu être envoyée."
-                        )
-                added_count += 1
+                ) and (existing_user.email or email)
+                try:
+                    with transaction.atomic():
+                        enroll_student(classe, existing_user)
+                        if needs_invitation:
+                            invite_student(
+                                request,
+                                existing_user,
+                                existing_user.email or email,
+                            )
+                except ValidationError:
+                    error_count += 1
+                    errors.append(
+                        f"Ligne {row_num} : l’invitation n’a pas pu être envoyée."
+                    )
+                else:
+                    added_count += 1
                 continue
-
             if not first_name or not last_name:
                 error_count += 1
                 errors.append(
@@ -462,20 +470,23 @@ def import_students_csv(request, class_id):
                 )
                 continue
 
-            student = provision_student(
-                classe,
-                first_name,
-                last_name,
-                email,
-                username=chosen_username,
-            )
             try:
-                invite_student(request, student, email)
+                with transaction.atomic():
+                    student = provision_student(
+                        classe,
+                        first_name,
+                        last_name,
+                        email,
+                        username=chosen_username,
+                    )
+                    invite_student(request, student, email)
             except ValidationError:
+                error_count += 1
                 errors.append(
                     f"Ligne {row_num} : l’invitation n’a pas pu être envoyée."
                 )
-            added_count += 1
+            else:
+                added_count += 1
 
         messages.success(
             request,

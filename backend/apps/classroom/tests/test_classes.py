@@ -288,6 +288,59 @@ class ClassTests(RevisetechTestCase):
         self.assertEqual(mail.outbox[0].to, ["camille.martin@example.org"])
         self.assertIn(f"/inscription/{student.pk}/", mail.outbox[0].body)
 
+    def test_adding_a_student_rolls_back_when_the_email_fails(self):
+        self.login(self.teacher)
+        initial_count = self.classe.students.count()
+        with patch(
+            "apps.accounts.invitations.send_mail",
+            side_effect=Exception("SMTP indisponible"),
+        ):
+            response = self.client.post(
+                reverse("class_students", args=[self.classe.id]),
+                {
+                    "add_student": "1",
+                    "first_name": "Camille",
+                    "last_name": "Martin",
+                    "email": "camille.martin@example.org",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "L’invitation n’a pas pu être envoyée : le serveur de courriel "
+            "ne répond pas. Réessaie plus tard.",
+            response.context["student_form"].non_field_errors(),
+        )
+        self.assertFalse(
+            self.classe.students.filter(email="camille.martin@example.org").exists()
+        )
+        self.assertEqual(self.classe.students.count(), initial_count)
+
+    def test_csv_import_rolls_back_a_student_when_the_email_fails(self):
+        self.login(self.teacher)
+        csv_file = SimpleUploadedFile(
+            "eleves.csv",
+            (
+                "prénom;nom;e-mail\n"
+                "Lina;Bernard;lina.bernard@example.org\n"
+            ).encode("utf-8"),
+            content_type="text/csv",
+        )
+        with patch(
+            "apps.accounts.invitations.send_mail",
+            side_effect=Exception("SMTP indisponible"),
+        ):
+            response = self.client.post(
+                reverse("import_students_csv", args=[self.classe.id]),
+                {"csv_file": csv_file},
+            )
+
+        messages = [str(message) for message in get_messages(response.wsgi_request)]
+        self.assertTrue(
+            any("n’a pas pu être envoyée" in message for message in messages)
+        )
+        self.assertFalse(self.classe.students.filter(first_name="Lina").exists())
+
     def test_adding_a_student_requires_a_valid_email(self):
         mail.outbox = []
         self.login(self.teacher)

@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.conf import settings
 from django.core import mail
@@ -203,3 +204,17 @@ class InvitationFlowTests(RevisetechTestCase):
         )
 
         self.assertContains(response, "invalide ou expiré")
+
+    def test_a_mail_failure_rolls_back_the_invitation(self):
+        with patch(
+            "apps.accounts.invitations.send_mail",
+            side_effect=Exception("SMTP indisponible"),
+        ):
+            with self.assertRaisesMessage(ValidationError, "n’a pas pu être envoyée"):
+                invite_student(self.request, self.student)
+
+        self.assertFalse(
+            StudentInvitation.objects.filter(student=self.student).exists()
+        )
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.email, "camille@example.org")

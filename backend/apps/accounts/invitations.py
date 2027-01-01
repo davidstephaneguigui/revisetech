@@ -61,12 +61,18 @@ def invite_student(request, student, email=None):
         "accounts/emails/student_invitation.txt",
         {"student": student, "link": link, "hours": 72},
     )
-    send_mail(
-        "Active ton compte Revisetech",
-        body,
-        settings.DEFAULT_FROM_EMAIL,
-        [email],
-    )
+    try:
+        send_mail(
+            "Active ton compte Revisetech",
+            body,
+            settings.DEFAULT_FROM_EMAIL,
+            [email],
+        )
+    except Exception as error:
+        raise ValidationError(
+            "L’invitation n’a pas pu être envoyée : le serveur de courriel "
+            "ne répond pas. Réessaie plus tard."
+        ) from error
     return invitation
 
 

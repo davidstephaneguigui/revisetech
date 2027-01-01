@@ -248,17 +248,29 @@ class ClassTests(RevisetechTestCase):
             {"class_id": self.classe.id},
         )
         content = response.content.decode()
-        self.assertContains(response, self.student.username)
         self.assertContains(response, 'name="first_name"')
         self.assertContains(response, 'name="last_name"')
         self.assertContains(response, 'name="email"')
         self.assertNotContains(response, 'name="username"')
         self.assertContains(response, "généré automatiquement")
-        self.assertContains(response, "Élèves déjà dans la classe (1)")
         self.assertLess(
             content.index(self.student.username),
             content.index("Ajouter l’élève"),
         )
+
+    def test_the_enrollment_page_shows_the_add_form(self):
+        self.login(self.teacher)
+        response = self.client.get(
+            reverse("student_enrollment"),
+            {"class_id": self.classe.id},
+        )
+        self.assertNotContains(response, "Élèves déjà dans la classe")
+        self.assertNotContains(response, f"<li>{self.student.username}</li>")
+        self.assertContains(response, 'name="first_name"')
+        self.assertContains(response, 'name="last_name"')
+        self.assertContains(response, 'name="email"')
+        self.assertNotContains(response, 'name="username"')
+        self.assertContains(response, "généré automatiquement")
 
     def test_adding_a_student_creates_a_provisional_account_and_invites(self):
         mail.outbox = []

@@ -94,7 +94,7 @@ class InvitationFlowTests(RevisetechTestCase):
         path = self.invite()
         response = self.client.get(path)
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 200)    
         self.assertContains(response, "Activer mon compte")
         self.assertContains(response, 'name="new_password1"')
         self.assertContains(response, "Ton identifiant est")
@@ -136,6 +136,21 @@ class InvitationFlowTests(RevisetechTestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "Le mot de passe doit contenir au moins une majuscule.",
+        )
+        response = self.client.post(
+            path,
+            {
+                "new_password1": "BinaireUnSeul1",
+                "new_password2": "BinaireUnSeul1",
+            },
+        )
+        self.assertContains(
+            response,
+            "Le mot de passe doit contenir au moins deux chiffres.",
+        )        
         self.student.refresh_from_db()
         self.assertFalse(self.student.is_active)
         self.assertTrue(

@@ -258,6 +258,19 @@ def class_students(request, class_id):
             if not student_form.errors:
                 return redirect('class_students', class_id=classe.id)
 
+            if student_form.errors:
+                return render(
+                    request,
+                    'classroom/student_enrollment.html',
+                    {
+                        'selected_class': classe,
+                        'class_choices': [],
+                        'show_class_selector': False,
+                        'student_form': student_form,
+                        'return_url': reverse('class_students', args=[classe.pk]),
+                    },
+                )
+
     breadcrumbs = [
         {'label': 'Accueil', 'url': reverse('dashboard_home')},
         {'label': 'Mes Classes', 'url': reverse('teacher_classes')},

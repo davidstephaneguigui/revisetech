@@ -72,10 +72,11 @@
                             <li>Enregistrez le fichier, puis importez-le ci-dessous.</li>
                         </ol>
                         <p class="mb-3">
-                            Laissez la colonne <strong>Identifiant</strong> vide.
                             Revisetech crée les identifiants et envoie une invitation
                             par e-mail à chaque élève lors de l’import dans
-                            <strong>{{ selected_class.name }}</strong>.
+                            <strong>{{ selected_class.name }}</strong>. Chaque élève
+                            reçoit son identifiant par e-mail ; l’enseignant le
+                            retrouve ensuite sur la fiche de l’élève.
                         </p>
                         <a href="{% static 'classroom/modele_import_eleves.xlsx' %}"
                         class="btn btn-outline-primary btn-sm" download>

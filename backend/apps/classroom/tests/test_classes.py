@@ -323,6 +323,7 @@ class ClassTests(RevisetechTestCase):
             "ne répond pas. Réessaie plus tard.",
             response.context["student_form"].non_field_errors(),
         )
+        self.assertContains(response, "n’a pas pu être envoyée")       
         self.assertFalse(
             self.classe.students.filter(email="camille.martin@example.org").exists()
         )
@@ -560,9 +561,9 @@ class ClassTests(RevisetechTestCase):
         """Verify that an Excel row without a username creates a student."""
         self.login(self.teacher)
         workbook = Workbook()
-        workbook.active.append(["Identifiant", "Prénom", "Nom", "E-mail"])
+        workbook.active.append(["Prénom", "Nom", "E-mail"])
         workbook.active.append(
-            [None, "Élodie", "Noël", "elodie.noel@example.org"]
+            ["Élodie", "Noël", "elodie.noel@example.org"]
         )
 
         with BytesIO() as buffer:

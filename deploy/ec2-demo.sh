@@ -319,6 +319,13 @@ POSTGRES_USER=$DB_USER
 POSTGRES_PASSWORD=$db_password
 EOF
 
+mail_settings=$(
+    if [ -f "$ENV_DIR/web.env" ]; then
+        grep -E '^(DEFAULT_FROM_EMAIL|EMAIL_BACKEND|EMAIL_HOST|EMAIL_PORT|EMAIL_HOST_USER|EMAIL_HOST_PASSWORD|EMAIL_USE_TLS)=' \
+            "$ENV_DIR/web.env" || true
+    fi
+)
+
 write_env "$ENV_DIR/web.env" <<EOF
 SECRET_KEY=$secret_key
 DEBUG=False
@@ -339,6 +346,10 @@ PORT=8000
 GUNICORN_WORKERS=3
 FORWARDED_ALLOW_IPS=*
 EOF
+
+if [ -n "$mail_settings" ]; then
+    printf '%s\n' "$mail_settings" >>"$ENV_DIR/web.env"
+fi
 
 write_env "$ENV_DIR/caddy.env" <<EOF
 DOMAIN=$DEMO_DOMAIN

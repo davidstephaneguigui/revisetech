@@ -1,0 +1,18 @@
+# Local test only: publish the web container and drop the HTTPS-only settings,
+# because Caddy cannot obtain a certificate without a public domain.
+#
+#   sudo podman-compose -f compose.public.yaml -f compose.local.yaml up -d web
+#
+# The port is bound to the loopback interface: this file must never be used on
+# the public server.
+
+services:
+  web:
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DJANGO_CSRF_TRUSTED_ORIGINS: ""
+      DJANGO_BEHIND_PROXY: "0"
+      DJANGO_SECURE_COOKIES: "0"
+      SERVE_MEDIA: "1"

@@ -211,6 +211,17 @@ Quand on donne des numéros de ligne pour un copier-coller, recalculer les
 numéros après chaque ajout ou suppression : on sait combien de lignes on ajoute
 et combien on en retire, donc les indications suivantes doivent en tenir compte.
 
+## Livraison
+
+Une branche par correctif ou fonctionnalité, commitée et poussée avec sa pull
+request. Les pull requests peuvent rester ouvertes et être fusionnées plus
+tard, une fois la CI verte.
+
+Le déploiement en production sur l'EC2 est regroupé : une seule fois par jour,
+en fin de journée, après fusion des pull requests du jour et synchronisation
+`main` → `deploy` → `rebuild`. Ne pas déployer chaque correctif isolément.
+Tant qu'un correctif n'est pas déployé, ne pas le présenter comme en ligne.
+
 ## Sessions
 
 Une session traite **un seul item du plan**, jamais un lot. Son périmètre est
